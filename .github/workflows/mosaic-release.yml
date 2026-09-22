@@ -6,6 +6,7 @@ on:
       - main
       - production
       - hx/rfd3-mosaic-product-core
+      - refactor/product-core-v1
   pull_request:
   workflow_dispatch:
 
@@ -24,6 +25,8 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - name: Validate public documentation boundary
+        run: python scripts/rfd3_mosaic/check_public_surface.py
       - name: Install CPU development environment
         run: |
           # Install the CPU wheel first.  Resolving the unconstrained PyPI
@@ -41,17 +44,18 @@ jobs:
           PDB_MIRROR_PATH: ""
         run: |
           coverage run --source=src/rfd3_mosaic \
-            -m unittest discover \
-            -s tests/rfd3_mosaic/unit \
-            -p 'test_*.py'
+            -m pytest -q tests/rfd3_mosaic/unit \
+            --junitxml=mosaic-test-results.xml
           coverage report --show-missing
           coverage xml -o mosaic-coverage.xml
-      - name: Validate public documentation boundary
-        run: python scripts/rfd3_mosaic/check_public_surface.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: mosaic-cpu-coverage
-          path: mosaic-coverage.xml
+          path: |
+            mosaic-coverage.xml
+            mosaic-test-results.xml
+          if-no-files-found: ignore
       - name: Build and smoke wheel outside checkout
         run: |
           pip install build
