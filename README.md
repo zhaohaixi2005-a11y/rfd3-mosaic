@@ -1,5 +1,11 @@
 <h1 align="center">RFD3-Mosaic</h1>
 
+> **Experimental branch: `research/mosaic-v2-minimal`.** This checkout contains
+> a local-source snapshot plus the minimal locked-C3 control ablation. It is not
+> a union of all remote Ho-Yeung/performance branches and has no V2 GPU benchmark
+> yet. Read the [version comparison](docs/rfd3_mosaic/VERSION_MAP_20261207.zh-CN.md)
+> and [V2 guide](docs/rfd3_mosaic/MOSAIC_V2_MINIMAL.zh-CN.md) before reproducing it.
+
 <p align="center">
   <strong>Constraint-compiled symmetric protein assembly design with RFdiffusion3</strong>
 </p>
@@ -74,7 +80,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install \
-  "rfd3-mosaic[rfd3] @ git+https://github.com/zhaohaixi2005-a11y/rfd3-mosaic.git@refactor/product-core-v1"
+  "rfd3-mosaic[rfd3] @ git+https://github.com/zhaohaixi2005-a11y/rfd3-mosaic.git@research/mosaic-v2-minimal"
 ```
 
 RFD3 model weights are not redistributed by this repository. Place an
