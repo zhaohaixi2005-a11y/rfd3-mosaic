@@ -504,9 +504,15 @@ def _sampler_dispatch_overrides(
 
     In particular, the official control must retain legacy/independent flags;
     the preflight must not silently substitute public exact-Mosaic defaults.
-    Compiler guidance overrides are applied last, as in the inference command.
+    Compiler guidance overrides precede the explicit minimal ablation policy.
+    Both preflight and inference consume this one final mapping.
     """
 
+    if sampling.get("preset") == "exact_minimal" and isinstance(rfd3_input, Path):
+        from rfd3_mosaic.minimal_control import resolve_minimal_control
+
+        for example in json.loads(rfd3_input.read_text()).values():
+            resolve_minimal_control(sampling, example, {})
     rfd3_input = _sampler_example(rfd3_input)
     mobility_enabled, proposal = _motif_mobility_runtime(rfd3_input)
     sampler = {
@@ -546,6 +552,12 @@ def _sampler_dispatch_overrides(
         sampler[name] = yaml.safe_load(value)
     if proposal == "hoyeung_ca_rigid":
         sampler.update(enable_graph_interface_guidance=False, enable_symmetric_scaffold_packing=False, enable_assembly_robust_capture=False, assembly_capture_weight=0.0, scaffold_core_intra_chain_weight=0.0, scaffold_core_inter_chain_excess_penalty=0.0, interface_seed_compactness_weight=0.0, measure_scaffold_core=False)
+    if sampling.get("control_diagnostics", False):
+        sampler["enable_control_diagnostics"] = True
+    if sampling.get("preset") == "exact_minimal":
+        from rfd3_mosaic.minimal_control import resolve_minimal_control
+
+        sampler = resolve_minimal_control(sampling, rfd3_input, sampler)
     return sampler
 
 
@@ -963,6 +975,15 @@ def execute(
         )
 
     requested_designs = int(sampling.get("designs", 1))
+    effective_sampler = _sampler_dispatch_overrides(sampling, assemblies[0].input_path)
+    _atomic_json(
+        run_dir / "effective_sampler.json",
+        {
+            "preset": sampling.get("preset"),
+            "sampler": effective_sampler,
+            "resolution_order": "preset, compiler, final minimal policy when requested",
+        },
+    )
     inference_command = [
         sys.executable,
         "-m",

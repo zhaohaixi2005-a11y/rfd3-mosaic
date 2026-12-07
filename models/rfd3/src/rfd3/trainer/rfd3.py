@@ -31,6 +31,8 @@ global_logger = RankedLogger(__name__, rank_zero_only=False)
 
 
 _SAMPLER_DIAGNOSTIC_KEYS = (
+    "control_diagnostics",
+    "control_policy",
     "hoyeung_ca_rigid_diagnostics",
     "motif_mobility_diagnostics",
     "graph_interface_guidance_diagnostics",
@@ -59,7 +61,18 @@ def _copy_sampler_diagnostics(
         if diagnostics is None:
             continue
         for batch_index, metadata in metadata_dict.items():
-            if key == "final_output_geometry_diagnostics":
+            if key == "control_diagnostics":
+                metadata[key] = {
+                    **diagnostics,
+                    "rows": [
+                        row for row in diagnostics["rows"]
+                        if row["batch"] == batch_index
+                    ],
+                    "batch_index": batch_index,
+                    "batch_count": len(metadata_dict),
+                    "timing_and_call_count_scope": "shared_diffusion_batch",
+                }
+            elif key == "final_output_geometry_diagnostics":
                 # This metadata becomes one design's result JSON. Keep its
                 # own final chemical record, never the whole diffusion batch.
                 valid = (isinstance(diagnostics, list)
@@ -409,6 +422,21 @@ class AADesignTrainer(FabricTrainer):
             association_scheme=self.association_scheme,
         )  # NB: Will be either list (when sequences are saved) or stack
 
+        raw_arrays = None
+        if "pre_repair_coordinates" in network_output:
+            if not self.cleanup_virtual_atoms or np.any(atom_array.is_motif_atom_unindexed):
+                raise ValueError(
+                    "Raw/repaired export requires cleaned indexed motif outputs"
+                )
+            raw_arrays = _build_atom_array_stack(
+                network_output["pre_repair_coordinates"],
+                atom_array.copy(),
+                sequence_logits=network_output.get("sequence_logits_I"),
+                sequence_indices=network_output.get("sequence_indices_I"),
+                allow_sequence_outputs=self.allow_sequence_outputs,
+                read_sequence_from_sequence_head=self.read_sequence_from_sequence_head,
+                association_scheme=self.association_scheme,
+            )
         arrays = atom_array_stack
         metadata_dict: dict[int, dict[str, Any]] = {
             i: {"metrics": {}} for i in range(len(arrays))
@@ -495,6 +523,20 @@ class AADesignTrainer(FabricTrainer):
 
             if self.cleanup_virtual_atoms and "final_output_geometry_diagnostics" in network_output:
                 from rfd3.inference.symmetry.output_geometry_guard import audit_exported_geometry
+                if raw_arrays is not None:
+                    raw = _cleanup_virtual_atoms_and_assign_atom_name_elements(
+                        raw_arrays[i], association_scheme=self.association_scheme
+                    )
+                    if len(raw) != len(atom_array) or any(
+                        not np.array_equal(getattr(raw, key), getattr(atom_array, key))
+                        for key in ("atom_name", "res_name", "res_id", "chain_id")
+                    ):
+                        raise ValueError("Raw and final atom identities differ")
+                    metadata_dict[i]["raw_coordinates_before_repair"] = raw.coord.tolist()
+                    metadata_dict[i]["raw_export_geometry_diagnostics"] = audit_exported_geometry(raw)
+                    metadata_dict[i]["raw_coordinate_stage"] = (
+                        "final_euler_state_before_terminal_corrections"
+                    )
                 scoped = metadata_dict[i].get("final_output_geometry_diagnostics", [])
                 bb_only = len(scoped)==1 and scoped[0].get("quality_scope")=="backbone_only"
                 metadata_dict[i]["final_export_geometry_diagnostics"] = audit_exported_geometry(atom_array,backbone_only=bb_only)

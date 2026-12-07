@@ -276,6 +276,9 @@ class SampleDiffusionConfig:
     graph_interface_guidance_terminal_kinematic_proposals: bool = True
     enable_generated_peptide_geometry_repair: bool = True
     enable_generated_covalent_geometry_repair: bool = True
+    minimal_control: bool = False
+    enable_control_diagnostics: bool = False
+    save_pre_repair_coordinates: bool = False
     # Explicit diagnostic scope; generated sidechains remain UNASSESSED.
     generated_geometry_backbone_only: bool = False
     enable_final_covalent_graph_refinement: bool = False
@@ -679,6 +682,27 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         ), "gamma_0 must be greater than 0.5 for symmetry sampling"
         self.sym_step_frac = sym_step_frac
         super().__init__(**kwargs)
+        if self.minimal_control:
+            from rfd3_mosaic.minimal_control import MINIMAL_SAMPLER
+
+            exceptions = {
+                "kind",
+                "enable_generated_peptide_geometry_repair",
+                "enable_generated_covalent_geometry_repair",
+            }
+            conflicts = [
+                key for key, value in MINIMAL_SAMPLER.items()
+                if key not in exceptions and getattr(self, key) != value
+            ]
+            if conflicts:
+                raise ValueError(
+                    "exact_minimal final sampler conflicts: " + ", ".join(conflicts)
+                )
+            if (
+                self.enable_generated_peptide_geometry_repair
+                or self.enable_generated_covalent_geometry_repair
+            ) and not self.save_pre_repair_coordinates:
+                raise ValueError("exact_minimal repair requires saving raw coordinates")
         self._exact_symmetry_orbit_layout = None
         valid_state_modes = {"legacy_asu", "orbit_average"}
         if self.symmetry_state_mode not in valid_state_modes:
@@ -2790,6 +2814,19 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         feasibility_trace = PhaseFeasibilityTrace.from_environment(seed=torch.initial_seed())
         from rfd3.inference.symmetry.interface_observation_trace import InterfaceObservationTrace
         interface_observation = InterfaceObservationTrace.from_environment(seed=torch.initial_seed(), features=f)
+        if self.minimal_control and (
+            len(f.get("sym_transform", {})) != 3
+            or reference_scaffold_active
+            or "partial_t" in f
+            or bool(f.get("motif_constraint_orbit_mobility_mode", torch.tensor([0])).any())
+            or bool(f.get("cylindrical_keep_mask", torch.tensor([False])).any())
+        ):
+            raise ValueError("exact_minimal runtime requires full C3 without a scaffold reference")
+        control_observer = None
+        if self.enable_control_diagnostics:
+            from rfd3.inference.symmetry.control_diagnostics import ControlDiagnostics
+
+            control_observer = ControlDiagnostics(f)
         scaffold_feasibility_diagnostics = []
 
         def enforce_scaffold_feasibility(stage, coordinates, step):
@@ -2814,6 +2851,8 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             return candidate
 
         def record_feasibility(stage, coordinates, step=-1, **extra):
+            if control_observer is not None:
+                control_observer.record(stage, coordinates, step)
             if interface_observation is not None:
                 interface_observation.record(stage, coordinates, step=step, **extra)
             if feasibility_trace is not None and scaffold_core_topology is not None:
@@ -2911,6 +2950,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     local_symmetry_context.neighbourhood.atom_indices,
                     :,
                 ]
+            record_feasibility("pre_denoiser", X_noisy_L, step_num)
             # Handle chunked mode vs standard mode (same as default sampler)
             if "chunked_pairwise_embedder" in initializer_outputs:
                 # Chunked mode: explicitly provide P_LL=None
@@ -3186,6 +3226,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             t_hats.append(t_hat)
 
         record_feasibility("final_euler_state", X_L, step_num)
+        pre_repair_coordinates = (
+            X_L.detach().clone() if self.save_pre_repair_coordinates else None
+        )
         terminal_geometry_baseline = X_L.clone() if self.generated_geometry_backbone_only else None
         final_geometry_restoration = None
         # Repair the actual final state before packing polish. Diffusion can
@@ -3430,6 +3473,18 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             hoyeung_ca_controller.assert_geometry(X_L)
             result["hoyeung_ca_rigid_diagnostics"]=hoyeung_ca_controller.diagnostics()
         result["final_output_geometry_diagnostics"] = final_output_geometry_diagnostics
+        if pre_repair_coordinates is not None:
+            result["pre_repair_coordinates"] = pre_repair_coordinates
+        if control_observer is not None:
+            result["control_diagnostics"] = control_observer.diagnostics()
+        if self.minimal_control:
+            result["control_policy"] = {
+                "preset": "exact_minimal",
+                "final_geometry_repair": bool(
+                    self.enable_generated_peptide_geometry_repair
+                    or self.enable_generated_covalent_geometry_repair
+                ),
+            }
         if partial_cylindrical_conditioning_diagnostics:
             result["partial_cylindrical_conditioning_diagnostics"] = partial_cylindrical_conditioning_diagnostics
         if peptide_geometry_repair_diagnostics is not None:

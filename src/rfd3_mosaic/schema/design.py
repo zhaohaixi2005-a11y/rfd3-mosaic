@@ -639,7 +639,9 @@ class UserSamplingSpec(StrictModel):
         description="Deprecated: one task shares one input pose; omit this field.",
     )
     seed: Annotated[int, Field(ge=0)] = 42
-    preset: Literal["exact_mosaic"] = "exact_mosaic"
+    preset: Literal["exact_mosaic", "exact_minimal"] = "exact_mosaic"
+    final_geometry_repair: bool = False  # exact_minimal only; other presets unchanged
+    control_diagnostics: bool = False
     low_memory_mode: bool = True
     execution_backend: Literal[
         "explicit_all_copy",
@@ -666,6 +668,17 @@ class UserSamplingSpec(StrictModel):
 
     @model_validator(mode="after")
     def reject_ambiguous_pose_declarations(self) -> "UserSamplingSpec":
+        if self.final_geometry_repair and self.preset != "exact_minimal":
+            raise ValueError("final_geometry_repair is an exact_minimal ablation switch")
+        if self.preset == "exact_minimal" and (
+            self.scaffold_artifact is not None
+            or self.execution_backend != "explicit_all_copy"
+            or self.scaffold_packing != "off"
+            or self.motion_protocol != "mosaic_guided"
+        ):
+            raise ValueError(
+                "exact_minimal supports locked, explicit, full-noise interface tasks only"
+            )
         if self.motion_protocol == "hoyeung_ca_rigid" and (self.scaffold_artifact is not None or self.execution_backend != "explicit_all_copy"):
             raise ValueError("hoyeung_ca_rigid currently supports explicit fullnoise only; partial reference transport is not yet implemented")
         if self.scaffold_artifact is not None and self.execution_backend != "explicit_all_copy":

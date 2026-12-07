@@ -139,6 +139,9 @@ def test_default_preflight_binds_compiled_guidance_not_only_symmetry_kind(compil
     }
     if not Path(example["input"]).is_absolute():
         example["input"] = str(compiled.parent / example["input"])
+    mapping = example["extra"].get("fixed_input_mapping")
+    if mapping and not Path(mapping["file"]).is_absolute():
+        mapping["file"] = str(compiled.parent / mapping["file"])
     copied = tmp_path / "input.json"
     copied.write_text(json.dumps(payload))
     with pytest.raises(ValueError, match="Assembly robust capture requires"):

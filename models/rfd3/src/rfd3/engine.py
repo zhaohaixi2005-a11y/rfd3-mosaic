@@ -8,6 +8,7 @@ from os import PathLike
 from pathlib import Path
 from typing import Any, Dict, List, Optional, cast
 
+import numpy as np
 import torch
 import yaml
 from atomworks.io.utils.io_utils import to_cif_file
@@ -255,9 +256,23 @@ class RFD3Output:
             include_entity_poly=False,
             extra_fields=SAVED_CONDITIONING_ANNOTATIONS,
         )
-        if self.metadata:
+        metadata = dict(self.metadata or {})
+        raw_coordinates = metadata.pop("raw_coordinates_before_repair", None)
+        if raw_coordinates is not None:
+            raw = self.atom_array.copy()
+            raw.coord = np.asarray(raw_coordinates, dtype=raw.coord.dtype)
+            raw_path = base_path.with_name(base_path.name + "_raw")
+            to_cif_file(
+                raw,
+                raw_path,
+                file_type="cif.gz",
+                include_entity_poly=False,
+                extra_fields=SAVED_CONDITIONING_ANNOTATIONS,
+            )
+            metadata["raw_structure_file"] = raw_path.name + ".cif.gz"
+        if metadata:
             with open(f"{base_path}.json", "w") as f:
-                json.dump(self.metadata, f, indent=4)
+                json.dump(metadata, f, indent=4)
 
         # Trajectory saving
         prefix, separator, suffix = base_path.name.rpartition("_model_")

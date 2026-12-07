@@ -21,6 +21,7 @@ from rfd3_mosaic.installation import (
     installation_root,
     source_repository_root,
 )
+from rfd3_mosaic.minimal_control import MINIMAL_SAMPLER
 from rfd3_mosaic.provenance.software import (
     collect_repository_provenance,
     file_identity,
@@ -46,6 +47,7 @@ AUTHORING_SOURCE_ROLES = frozenset(
     }
 )
 SAMPLER_PRESETS: dict[str, dict[str, Any]] = {
+    "exact_minimal": dict(MINIMAL_SAMPLER),
     "exact_mosaic": {
         "kind": "symmetry",
         "allow_realignment": False,
@@ -715,6 +717,8 @@ def resolve_experiment(
             "execution_backend",
             "neighbour_radius",
             "dump_trajectories",
+            "final_geometry_repair",
+            "control_diagnostics",
             "motion_protocol",
             "scaffold_packing",
             "screening",
@@ -724,6 +728,8 @@ def resolve_experiment(
     preset = str(sampling.get("preset", "exact_mosaic"))
     if preset not in SAMPLER_PRESETS:
         raise ValueError("sampling.preset must be one of " f"{sorted(SAMPLER_PRESETS)}")
+    if preset != "exact_minimal" and sampling.get("final_geometry_repair", False):
+        raise ValueError("final_geometry_repair is an exact_minimal ablation switch")
     timesteps = _positive_integer(sampling.get("timesteps", 200), "sampling.timesteps")
     if not 2 <= timesteps <= 200:
         raise ValueError("sampling.timesteps must be between 2 and 200")
@@ -739,6 +745,12 @@ def resolve_experiment(
             "execution_backend=explicit_all_copy"
         )
     resolved_sampling = {
+        "final_geometry_repair": _boolean(
+            sampling.get("final_geometry_repair", False), "sampling.final_geometry_repair"
+        ),
+        "control_diagnostics": _boolean(
+            sampling.get("control_diagnostics", False), "sampling.control_diagnostics"
+        ),
         "preset": preset,
         "motion_protocol": str(sampling.get("motion_protocol", "mosaic_guided")),
         "timesteps": timesteps,
