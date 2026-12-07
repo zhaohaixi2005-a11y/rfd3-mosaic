@@ -15,6 +15,7 @@ from rfd3_mosaic.provenance.software import file_identity, sha256_file
 SOURCE_SNAPSHOT_SCHEMA_VERSION = 1
 SOURCE_SNAPSHOT_MANIFEST = "source_snapshot_manifest.json"
 DEFAULT_SOURCE_ROOTS = (
+    ".project-root",
     "pyproject.toml",
     "src/foundry",
     "src/foundry_cli",
