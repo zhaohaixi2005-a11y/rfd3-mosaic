@@ -173,6 +173,10 @@ class AggregateFeaturesLikeAF3WithoutMSA(Transform):
         # Process ground truth structure
         atom_array = data["atom_array"]
 
+        if data.get("is_inference", False) and np.any(~np.asarray(atom_array.is_protein, dtype=bool)):
+            from rfd3.inference.symmetry.native_export_metadata import capture_native_export_metadata
+            data["feats"].update(capture_native_export_metadata(atom_array))
+
         coord_atom_lvl = atom_array.coord
         mask_atom_lvl = atom_array.occupancy > 0.0
         token_starts = get_token_starts(atom_array)

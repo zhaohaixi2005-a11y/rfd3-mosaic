@@ -46,7 +46,28 @@ class AddSymmetryFeats(Transform):
                 )
             data["feats"]["symmetry_id"] = str(symmetry_ids[0])
         # Get frames from atom_array
-        transforms_dict = self.make_transforms_dict(atom_array)
+        specification = data.get("specification", {})
+        compiler_reference = specification.get("extra", {}).get(
+            "fixed_coordinate_reference"
+        ) == "compiler_float64_v1"
+        if compiler_reference:
+            from rfd3.inference.symmetry.symmetry_utils import (
+                SymmetryConfig, _resolve_symmetry_frames,
+            )
+            config = SymmetryConfig(**specification["symmetry"])
+            if not config.use_declared_frames:
+                raise ValueError("Compiler coordinate reference requires declared symmetry frames")
+            frames = _resolve_symmetry_frames(config, atom_array)
+            ids = sorted(int(i) for i in np.unique(atom_array.sym_transform_id) if i >= 0)
+            if any(i >= len(frames) for i in ids):
+                raise ValueError("Atom transform ID is outside the compiler registry")
+            transforms_dict = {
+                str(i): tuple(torch.as_tensor(v, dtype=torch.float64) for v in frames[i])
+                for i in ids
+            }
+            data["feats"]["fixed_coordinate_reference"] = "compiler_float64_v1"
+        else:
+            transforms_dict = self.make_transforms_dict(atom_array)
         data["feats"]["sym_transform"] = transforms_dict  # {str(id): tuple (R,T)}
         # Else, add symmetry features atomwise
         for feature_name in self.symmetry_feats:
@@ -270,7 +291,17 @@ class AddSymmetryFeats(Transform):
                 keep_mask[atom_mask, column] = True
 
         assert resolved_axis is not None
+        reference_names = [f"cylindrical_reference_{name}" for name in ("x", "y", "z")]
+        if any(name not in categories for name in reference_names):
+            raise ValueError("Cylindrical constraints require preserved source reference coordinates")
+        source_reference = np.stack([atom_array.get_annotation(name) for name in reference_names], axis=-1)
+        active = keep_mask.any(axis=1)
+        if not np.isfinite(source_reference[active]).all():
+            raise ValueError("Cylindrical source reference contains NaN or Inf")
+        # Unselected coordinates carry no reference conditioning information.
+        reference = np.where(active[:, None], source_reference, 0.0)
         return {
+            "cylindrical_reference": torch.tensor(reference, dtype=torch.float32),
             "cylindrical_keep_mask": torch.from_numpy(keep_mask),
             "cylindrical_axis": torch.tensor(
                 resolved_axis,
@@ -768,12 +799,14 @@ class AddSymmetryFeats(Transform):
                 "bounded_se3": 4,
                 "radial_rotation": 5,
                 "radial_axial_rotation": 6,
+                "rigid_translation": 7,
             }
             proposal_codes = {
                 None: 0,
                 "denoiser_fit": 1,
                 "scaffold_objectives": 2,
                 "hoyeung_drag_compat": 3,
+                "hoyeung_ca_rigid": 4,
             }
             subspace = orbit.get(
                 "mobility_subspace",

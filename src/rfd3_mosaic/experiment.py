@@ -715,6 +715,7 @@ def resolve_experiment(
             "execution_backend",
             "neighbour_radius",
             "dump_trajectories",
+            "motion_protocol",
             "scaffold_packing",
             "screening",
         },
@@ -739,6 +740,7 @@ def resolve_experiment(
         )
     resolved_sampling = {
         "preset": preset,
+        "motion_protocol": str(sampling.get("motion_protocol", "mosaic_guided")),
         "timesteps": timesteps,
         "designs": _positive_integer(sampling.get("designs", 1), "sampling.designs"),
         "replicates_per_pose": _positive_integer(
@@ -765,6 +767,8 @@ def resolve_experiment(
         "screening": {},
         "sampler": dict(SAMPLER_PRESETS[preset]),
     }
+    if resolved_sampling["motion_protocol"] not in {"mosaic_guided", "hoyeung_ca_rigid"}:
+        raise ValueError("Unknown sampling.motion_protocol")
     raw_screening = sampling.get("screening") or {}
     if not isinstance(raw_screening, dict):
         raise ValueError("sampling.screening must be a mapping")
@@ -781,6 +785,7 @@ def resolve_experiment(
         "auto",
         "generic_backbone",
         "hoyeung_lhd101",
+        "hoyeung_cohort",
     }:
         raise ValueError(
             "sampling.screening.protocol must be auto, generic_backbone, "
@@ -824,6 +829,7 @@ def resolve_experiment(
             "executor",
             "slurm",
             "setup_commands",
+            "python_executable",
             "checkpoint",
             "checkpoint_sha256",
             "foundry_checkpoint_dirs",
@@ -879,6 +885,9 @@ def resolve_experiment(
         raise ValueError("profile.setup_commands must be a list")
     if not all(isinstance(item, str) and item for item in setup_commands):
         raise ValueError("Every setup command must be a non-empty string")
+    python_executable = _single_line(
+        profile.get("python_executable", "python"), "profile.python_executable"
+    )
     checkpoint = _resolve_path(
         profile.get("checkpoint"),
         base=profile_path.parent,
@@ -923,6 +932,7 @@ def resolve_experiment(
             "executor": executor,
             "slurm": resolved_slurm,
             "setup_commands": list(setup_commands),
+            "python_executable": python_executable,
             "checkpoint": str(checkpoint),
             "checkpoint_sha256": checkpoint_sha256,
             "foundry_checkpoint_dirs": str(foundry_dirs),
@@ -1049,7 +1059,8 @@ def render_submission(
         ]
     )
     worker_arguments = (
-        "python -m rfd3_mosaic.experiment_worker "
+        shlex.quote(resources.get("python_executable", "python"))
+        + " -m rfd3_mosaic.experiment_worker "
         + "--resolved-config "
         + shlex.quote(str(resolved_path))
         + ' --run-dir "$RUN_DIR"'

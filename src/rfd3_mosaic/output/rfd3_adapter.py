@@ -185,11 +185,9 @@ def _fragment_runtime_source_components(
 ) -> list[str]:
     """Return the component labels that survive native RFD3 parsing.
 
-    Polymer components retain their contig selectors (``A12`` etc.). Native
-    RFD3 appends ligands separately and labels them by residue/component name
-    (``RET``), not by the ligand's input-chain selector. Constraint metadata
-    must use those parser-level labels so every ligand atom remains inside
-    the joint-rigid motif contract.
+    Polymer and compiler-owned symmetric ligand components retain their
+    input selectors. Distinct copies of one ligand chemical component must
+    not share a residue-name-only key in a joint fixed group.
     """
 
     records = [
@@ -204,8 +202,8 @@ def _fragment_runtime_source_components(
     source_fragment_id = records[0]["source"]["fragment_id"]
     source_fragment = spec.fragments[source_fragment_id]
     if source_fragment.entity_type.value == "ligand":
-        return list(
-            dict.fromkeys(record["source"]["residue_name"] for record in records)
+        return _selector_source_components(
+            _fragment_selector(mapping, fragment_instance_id)
         )
     return _selector_source_components(
         _fragment_selector(mapping, fragment_instance_id)
@@ -2355,17 +2353,23 @@ def compile_assembly_rfd3_input(
     )
     compact_paths: tuple[tuple[str, ...], ...] | None = None
 
+    # Trace complete physical polymers before selecting their ASU roots.
+    # A path can cross a copy seam and continue along non-copy-zero edges.
+    trace_complete_orbit_paths = not preexpanded_runtime_layout
+
     link_by_id = {
         link.id: link
         for link in instances.scaffold_links.values()
         if (
             (preexpanded_runtime_layout and not compact_mixed_runtime)
+            or trace_complete_orbit_paths
             or link.copy_index == 0
         )
     }
     for segment in instances.generated_segments.values():
         if isinstance(segment, ScaffoldLinkInstance) and (
             (preexpanded_runtime_layout and not compact_mixed_runtime)
+            or trace_complete_orbit_paths
             or segment.copy_index == 0
         ):
             link_by_id.setdefault(segment.id, segment)
@@ -2376,6 +2380,7 @@ def compile_assembly_rfd3_input(
         if isinstance(segment, TerminalExtensionInstance)
         and (
             (preexpanded_runtime_layout and not compact_mixed_runtime)
+            or trace_complete_orbit_paths
             or segment.copy_index == 0
         )
     ]
@@ -2407,6 +2412,7 @@ def compile_assembly_rfd3_input(
         if fragment.source_id not in represented_source_ids
         and (
             (preexpanded_runtime_layout and not compact_mixed_runtime)
+            or trace_complete_orbit_paths
             or fragment.copy_index == 0
         )
     ]
@@ -2563,6 +2569,10 @@ def compile_assembly_rfd3_input(
         manifest_path=standalone.manifest_path,
         linker_length=linker_length,
     )
+    if trace_complete_orbit_paths:
+        segments = tuple(segment for segment in segments if segment.copy_index == 0)
+        if not segments:
+            raise ValueError("Complete symmetry polymer paths have no copy-zero ASU")
     contig = ",/0,".join(
         chain for segment in segments for chain in segment.contig_chains
     )
@@ -2974,33 +2984,17 @@ def compile_assembly_rfd3_input(
         "id": symmetry_id,
         "is_symmetric_motif": True,
     }
-    # A compiler-owned multi-chain ASU may contain identical entities more
-    # than once. Foundry's legacy frame recovery counts those occurrences as
-    # additional symmetry copies. Mosaic has already validated the exact
-    # transform registry, so request declared frames only for that case. Keep
-    # the legacy single-chain JSON byte-level schema free of a redundant false
-    # field.
-    if (
-        finite_action is not None
-        or asu_chain_count > 1
-        or bool(compiled_extensions)
-        or not instances.interfaces
-        or transform_set.type
-        in {
-            SymmetryType.TETRAHEDRAL,
-            SymmetryType.OCTAHEDRAL,
-            SymmetryType.ICOSAHEDRAL,
-        }
-    ):
-        symmetry["use_declared_frames"] = True
-        if finite_action is not None and not preexpanded_stabilizer_asu:
-            symmetry["declared_action_is_quotient"] = True
-        symmetry["declared_transform_order"] = registry_transform_order
-        symmetry["declared_transform_matrices"] = registry_transform_matrices
-        if preexpanded_chain_layout is not None:
-            symmetry["declared_preexpanded_chain_layout"] = preexpanded_chain_layout
-        if compact_chain_layout is not None:
-            symmetry["declared_compact_chain_layout"] = compact_chain_layout
+    # New compiler inputs use one registry for source and native copies,
+    # including single-chain Cn inputs. Historical JSON retains its fallback.
+    symmetry["use_declared_frames"] = True
+    if finite_action is not None and not preexpanded_stabilizer_asu:
+        symmetry["declared_action_is_quotient"] = True
+    symmetry["declared_transform_order"] = registry_transform_order
+    symmetry["declared_transform_matrices"] = registry_transform_matrices
+    if preexpanded_chain_layout is not None:
+        symmetry["declared_preexpanded_chain_layout"] = preexpanded_chain_layout
+    if compact_chain_layout is not None:
+        symmetry["declared_compact_chain_layout"] = compact_chain_layout
     adapter_extra = {
         "compiler": "rfd3_mosaic.static_adapter",
         "native_compiler_path": "assembly_ir_to_rfd3_features",
@@ -3104,11 +3098,14 @@ def compile_assembly_rfd3_input(
             "tolerance": 0.5,
             "projection_iterations": 64,
         },
-        # Spatial ownership is distinct from clash detection. All competitor
-        # corridors receive a positive-clearance hinge, tapered near anchors;
-        # final output is independently audited, including bond midpoints.
+        # A straight endpoint corridor is a diagnostic geometric prior, not
+        # a polymer/topology invariant: valid folded linkers may leave it.
+        # Keep its measurements available without applying force or gating
+        # ordinary designs. Explicit native enabled:true remains opt-in;
+        # prepared scaffold contracts carry their own reference constraints.
         "generated_cross_chain_topology_guidance": {
-            "enabled": symmetry_multiplicity > 1 and bool(compiled_links),
+            "enabled": False,
+            "policy": "advisory",
             "scope": "two_fixed_anchor_generated_runs",
             "routing_ownership_weight": 1.0,
             "normalization_distance": 3.8,
@@ -3196,6 +3193,14 @@ def compile_assembly_rfd3_input(
                 "Invalid supplied-interface polymer connection graph: "
                 + "; ".join(seed_topology.violations)
             )
+    # Default source coordinates and matrices stay in the compiler frame.
+    # Explicit origin strategies retain their existing native route.
+    if native_options.get("infer_ori_strategy") is None:
+        adapter_extra["fixed_coordinate_reference"] = "compiler_float64_v1"
+        adapter_extra["fixed_input_mapping"] = {
+            "file": adapter_mapping_path.name,
+            "sha256": _sha256(adapter_mapping_path),
+        }
     if caller_extra:
         protected = set(adapter_extra) & set(caller_extra)
         if protected:

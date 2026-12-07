@@ -48,6 +48,7 @@ class _CompiledAtom:
     chain_id: str
     entity_id: str
     label_seq_id: int
+    entity_type: str
     coordinate: tuple[float, float, float]
     source_atom: AtomRecord
     fragment_instance_id: str
@@ -1467,6 +1468,7 @@ def _compile_atoms(
                     chain_id=chain_id,
                     entity_id=entity_id,
                     label_seq_id=residue_labels[atom.residue_id],
+                    entity_type=spec.fragments[fragment.source_id].entity_type.value,
                     coordinate=tuple(float(value) for value in coordinate),
                     source_atom=atom,
                     fragment_instance_id=fragment.id,
@@ -1638,12 +1640,17 @@ def _write_cif(path: Path, atoms: list[_CompiledAtom]) -> None:
                         if source.insertion_code
                         else "?"
                     ),
-                    f"{x:.3f}",
-                    f"{y:.3f}",
-                    f"{z:.3f}",
+                    # CIF has no PDB field-width limit. Keep the float64
+                    # compiler reference before native ASU reconstruction.
+                    f"{x:.17g}",
+                    f"{y:.17g}",
+                    f"{z:.17g}",
                     "1.00",
                     "0.00",
-                    str(source.residue_number),
+                    # Native RFD3 resolves non-polymer selectors in the
+                    # author namespace. Keep it aligned with compiled labels;
+                    # original source numbering remains in atom_mappings.
+                    str(atom.label_seq_id if atom.entity_type != "protein" else source.residue_number),
                     _cif_value(source.residue_name),
                     atom.chain_id,
                     _cif_value(source.atom_name),

@@ -94,6 +94,7 @@ def audit_scaffold_geometry(
     max_cn_distance: float = 2.0,
     max_ca_step: float = 4.5,
     max_chain_ca_rg: float = 25.0,
+    gate_compactness: bool = True,
     ca_clash_distance: float = 3.0,
     ca_segment_collision_distance: float = 1.0,
     expected_symmetry_multiplicity: int | None = None,
@@ -616,7 +617,7 @@ def audit_scaffold_geometry(
         "passed": (
             passed_continuity
             and passed_backbone_atom_completeness
-            and passed_compactness
+            and (passed_compactness or not gate_compactness)
             and passed_clashes
             and passed_cross_chain_topology
             and passed_symmetry
@@ -726,6 +727,7 @@ def audit_scaffold_geometry(
             "max_cn_distance": max_cn_distance,
             "max_ca_step": max_ca_step,
             "max_chain_ca_radius_of_gyration": max_chain_ca_rg,
+            "compactness_gate_enabled": gate_compactness,
             "ca_clash_distance": ca_clash_distance,
             "ca_segment_collision_distance": (ca_segment_collision_distance),
             "cross_chain_ca_segment_detail_limit": segment_detail_limit,

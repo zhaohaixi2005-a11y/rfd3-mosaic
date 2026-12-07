@@ -237,6 +237,7 @@ class FixedComponentPoseSpec(StrictModel):
     subspace: (
         Literal[
             "bounded_se3",
+            "rigid_translation",
             "radial",
             "radial_axial",
             "tilt_only",
@@ -245,7 +246,7 @@ class FixedComponentPoseSpec(StrictModel):
         ]
         | None
     ) = None
-    proposal: Literal["denoiser_fit", "scaffold_objectives"] = "denoiser_fit"
+    proposal: Literal["denoiser_fit", "scaffold_objectives", "hoyeung_ca_rigid"] = "denoiser_fit"
     max_translation: Annotated[float, Field(gt=0.0)] | None = None
     max_rotation_deg: (
         Annotated[
@@ -263,12 +264,31 @@ class FixedComponentPoseSpec(StrictModel):
         Field(gt=0.0, le=180.0),
     ] = 1.0
 
+    @model_validator(mode="before")
+    @classmethod
+    def default_mobile_proposal(cls, value):
+        # Native RFD3 EDM copies fixed atoms exactly, so fitting its fixed
+        # coordinates cannot provide a learned rigid-pose proposal. Preserve
+        # explicit legacy declarations for an actionable native preflight
+        # rejection, but give new mobile declarations the working backend.
+        if (
+            isinstance(value, dict)
+            and value.get("mode") == "bounded_mobile"
+            and "proposal" not in value
+        ):
+            return {**value, "proposal": "scaffold_objectives"}
+        return value
+
     @model_validator(mode="after")
     def validate_pose_mode(self) -> "FixedComponentPoseSpec":
         if self.start_fraction >= self.end_fraction:
             raise ValueError(
                 "fixed component pose requires start_fraction < " "end_fraction"
             )
+        if self.proposal == "hoyeung_ca_rigid":
+            if self.mode != "bounded_mobile" or self.subspace != "rigid_translation" or self.max_translation is not None or self.max_rotation_deg is not None:
+                raise ValueError("hoyeung_ca_rigid requires rigid_translation without legacy pose bounds")
+            return self
         bounds = (self.max_translation, self.max_rotation_deg)
         if self.mode == "fixed" and (
             any(value is not None for value in bounds) or self.subspace is not None
@@ -481,17 +501,20 @@ class UserSymmetrySpec(StrictModel):
 
     @model_validator(mode="after")
     def validate_axes(self) -> "UserSymmetrySpec":
-        if sum(value * value for value in self.axis) <= 1e-12:
+        axis_squared_norm = sum(value * value for value in self.axis)
+        if axis_squared_norm <= 1e-12:
             raise ValueError("symmetry axis cannot be zero")
         if self.id.startswith("C") and self.secondary_axis is not None:
             raise ValueError("secondary_axis is not valid for Cn symmetry")
         if self.secondary_axis is not None:
-            if sum(value * value for value in self.secondary_axis) <= 1e-12:
+            secondary_squared_norm = sum(value * value for value in self.secondary_axis)
+            if secondary_squared_norm <= 1e-12:
                 raise ValueError("secondary symmetry axis cannot be zero")
             dot = sum(
                 left * right for left, right in zip(self.axis, self.secondary_axis)
             )
-            if abs(dot) > 1e-6:
+            normalized_dot = abs(dot) / (axis_squared_norm * secondary_squared_norm) ** 0.5
+            if normalized_dot > 1e-6:
                 raise ValueError("secondary symmetry axis must be perpendicular")
         return self
 
@@ -594,6 +617,7 @@ class AdvisoryScreeningSpec(StrictModel):
         "auto",
         "generic_backbone",
         "hoyeung_lhd101",
+        "hoyeung_cohort",
     ] = "auto"
     retain_all_outputs: Literal[True] = True
 
@@ -601,6 +625,7 @@ class AdvisoryScreeningSpec(StrictModel):
 class UserSamplingSpec(StrictModel):
     """Separate pre-diffusion pose choice from RFD3 diffusion sampling."""
 
+    motion_protocol: Literal["mosaic_guided", "hoyeung_ca_rigid"] = "mosaic_guided"
     initial_pose: UserInitialPoseSpec | None = None
     initial_poses: dict[Identifier, UserInitialPoseSpec] = Field(default_factory=dict)
     scaffold_artifact: Path | None = Field(
@@ -641,6 +666,8 @@ class UserSamplingSpec(StrictModel):
 
     @model_validator(mode="after")
     def reject_ambiguous_pose_declarations(self) -> "UserSamplingSpec":
+        if self.motion_protocol == "hoyeung_ca_rigid" and (self.scaffold_artifact is not None or self.execution_backend != "explicit_all_copy"):
+            raise ValueError("hoyeung_ca_rigid currently supports explicit fullnoise only; partial reference transport is not yet implemented")
         if self.scaffold_artifact is not None and self.execution_backend != "explicit_all_copy":
             raise ValueError("Complete-scaffold partial diffusion requires execution_backend=explicit_all_copy")
         if self.initial_pose is not None and self.initial_poses:
@@ -1108,6 +1135,33 @@ class UserDesignSpec(StrictModel):
                     f"Interface {interface.id!r} references unknown "
                     f"{interface_node_kind}: {unknown}"
                 )
+
+        # Ordinary graphs lower to independent component motion groups.
+        # Required supplied geometry spanning those groups has no joint
+        # runtime projector, even when no named task preset was requested.
+        # Finite-action graphs use a separate interface-edge compiler path.
+        if self.task is None and not any(
+            component.finite_orbit_action is not None
+            for component in self.components.values()
+        ):
+            for interface in self.interfaces:
+                if not interface.required or interface.relation.mode != "preserve_input":
+                    continue
+                participants = {
+                    self.ports[node].component if self.ports else node
+                    for node in interface.between
+                }
+                if len(participants) > 1 and any(
+                    self.components[node].pose.mode == "bounded_mobile"
+                    for node in participants
+                ):
+                    raise ValueError(
+                        f"Required supplied interface {interface.id!r} cannot "
+                        "preserve its relative pose across independently mobile "
+                        "components; keep them fixed or combine its participants "
+                        "in one joint-rigid component with separate ports. "
+                        "Declare additional generated interfaces as contact relations."
+                    )
 
         connection_ids: set[str] = set()
         for connection in self.connections:

@@ -120,7 +120,8 @@ class PoseTaskTestCase(unittest.TestCase):
                     root = Path(raw)
                     config = self._input(root, symmetry, motion)
                     result = prepare_pose_tasks(
-                        config, root / "tasks", count=2, candidates=4, seed=10
+                        config, root / "tasks", count=2, candidates=4, seed=10,
+                        selection="legacy_geometry", sampling_strategy="random"
                     )
                     self.assertEqual(result["selected_tasks"], 2)
                     for task in result["tasks"]:
@@ -152,7 +153,8 @@ class PoseTaskTestCase(unittest.TestCase):
             root = Path(raw)
             config = self._input(root)
             result = prepare_pose_tasks(
-                config, root / "tasks", count=3, candidates=3, minimum_separation=1000.0
+                config, root / "tasks", count=3, candidates=3, minimum_separation=1000.0,
+                selection="legacy_geometry", sampling_strategy="random"
             )
             self.assertEqual(result["selected_tasks"], 1)
             with self.assertRaises(FileExistsError):

@@ -286,15 +286,29 @@ def _parser() -> argparse.ArgumentParser:
     )
     prepare.add_argument("config", type=Path)
     prepare.add_argument("--output-dir", required=True, type=Path)
-    prepare.add_argument("--count", type=int, default=4)
-    prepare.add_argument("--candidates", type=int, default=32)
+    prepare.add_argument("--n-selected-poses", "--count", dest="n_selected_poses", type=int, default=4)
+    prepare.add_argument("--n-pose-candidates", "--candidates", dest="n_pose_candidates", type=int, default=32)
+    prepare.add_argument("--designs-per-pose", type=int, help="Diffusion trajectories per selected task; defaults to sampling.designs.")
+    prepare.add_argument("--sampling-strategy", choices=("latin_hypercube", "random"), default="latin_hypercube")
+    prepare.add_argument("--selection", choices=("coverage", "legacy_geometry"), default="coverage")
+    prepare.add_argument("--diffusion-seed-mode", choices=("independent", "paired"), default="independent")
     prepare.add_argument("--seed", type=int, default=0)
     prepare.add_argument(
         "--minimum-separation",
         type=float,
-        default=1.0,
-        help="Minimum RMS difference of inter-seed CA distance spectra, in angstroms.",
+        default=None,
+        help="Legacy selection only: minimum distance-spectrum difference (default 1 A).",
     )
+
+    batch = commands.add_parser("run-poses", help="Dispatch every selected frozen pose task through normal run, with a resume ledger.")
+    batch.add_argument("manifest", type=Path)
+    batch.add_argument("--profile")
+    batch.add_argument("--run-root", type=Path)
+    batch.add_argument("--ledger", type=Path)
+    batch.add_argument("--dry-run", action="store_true")
+    batch.add_argument("--resume", action="store_true")
+    batch.add_argument("--retry-failed", action="store_true", help="With --resume, retry only failures before submission began.")
+    batch.add_argument("--defer-runtime-preflight", action="store_true")
 
     scaffold = commands.add_parser(
         "prepare-scaffold",
@@ -748,7 +762,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_quick_runtime_arguments(interface)
     primary_commands(commands, {
         "init", "run", "status", "report", "plan", "validate", "doctor",
-        "examples", "profiles",
+        "examples", "profiles", "prepare-poses", "run-poses",
     })
     return parser
 
@@ -1954,11 +1968,33 @@ def _print_capabilities(*, output_format: str) -> None:
         print(f"  {item['summary']}")
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def main(argv: Sequence[str] | None = None, *, submission_observer=None) -> dict | None:
     parser = _parser()
     arguments = parser.parse_args(argv)
+    if arguments.command == "run-poses":
+        from rfd3_mosaic.pose_batch import run_pose_tasks
+        try:
+            result = run_pose_tasks(
+                arguments.manifest, ledger_path=arguments.ledger,
+                profile=arguments.profile, run_root=arguments.run_root,
+                dry_run=arguments.dry_run, resume=arguments.resume,
+                retry_failed=arguments.retry_failed,
+                defer_runtime_preflight=arguments.defer_runtime_preflight,
+            )
+        except (OSError, RuntimeError, TypeError, ValueError) as error:
+            raise SystemExit(str(error)) from error
+        print(f"Pose batch: {len(result['tasks'])} tasks / {result['planned_trajectories']} planned trajectories")
+        for task in result["tasks"]:
+            print(f"  {task['task_id']}: {task['state']} ({task['designs']} trajectories)")
+        print(f"Dispatch ledger: {result['ledger_path']}")
+        if result["states"].get("failed") or result["states"].get("uncertain"):
+            raise SystemExit("Some tasks failed or have uncertain dispatch outcomes; inspect the ledger")
+        return result
     if arguments.command == "prepare-scaffold":
-        from rfd3_mosaic.scaffold_tasks import ScaffoldConstructionUnresolved, prepare_scaffold_task
+        from rfd3_mosaic.scaffold_tasks import (
+            ScaffoldConstructionUnresolved,
+            prepare_scaffold_task,
+        )
 
         try:
             result = prepare_scaffold_task(
@@ -1982,8 +2018,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             result = prepare_pose_tasks(
                 arguments.config,
                 arguments.output_dir,
-                count=arguments.count,
-                candidates=arguments.candidates,
+                n_selected_poses=arguments.n_selected_poses,
+                n_pose_candidates=arguments.n_pose_candidates,
+                designs_per_pose=arguments.designs_per_pose,
+                sampling_strategy=arguments.sampling_strategy,
+                selection=arguments.selection,
+                diffusion_seed_mode=arguments.diffusion_seed_mode,
                 seed=arguments.seed,
                 minimum_separation=arguments.minimum_separation,
                 progress=print,
@@ -1995,10 +2035,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
         for task in result["tasks"]:
             print(f"rfd3-mosaic run {task['task']}")
+        print(f"Planned diffusion trajectories: {result['planned_trajectories']}")
+        print(f"Batch: rfd3-mosaic run-poses {arguments.output_dir / 'pose_tasks.json'}")
         print(f"Evidence: {arguments.output_dir / 'pose_tasks.json'}")
         if result["selected_tasks"] < result["requested_tasks"]:
             print(
-                "Insufficient distinct feasible poses; the requested separation was preserved."
+                "Fewer distinct feasible poses than requested; no hard check was relaxed."
             )
         return
     if arguments.command == "capabilities":
@@ -2767,10 +2809,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(f"Slurm script:    {script}")
     if arguments.command == "render" or getattr(arguments, "dry_run", False):
         print("Submission: skipped")
-        return
+        return {"state": "rendered", "script": str(script),
+                "resolved_config": str(script.parent / "resolved_config.yaml")}
+
 
     try:
         executor = executor_for_id(experiment.payload["resources"]["executor"])
+        if submission_observer is not None:
+            submission_observer({"phase": "submission_started"})
         submitted = executor.submit(script)
     except (OSError, RuntimeError, ValueError) as error:
         parser.error(str(error))
@@ -2785,6 +2831,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         "run_root": str(experiment.run_root),
         "expected_run_directory": str(experiment.run_root / job_id),
     }
+    if submission_observer is not None:
+        submission_observer({"phase": "accepted", "receipt": receipt})
     receipt_path = script.parent / "submission.json"
     receipt_path.write_text(
         json.dumps(receipt, indent=2, sort_keys=True) + "\n",
@@ -2812,6 +2860,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(f"submission receipt: {receipt_path}")
     if index_path is not None:
         print(f"run index:          {index_path}")
+    return receipt
 
 
 if __name__ == "__main__":

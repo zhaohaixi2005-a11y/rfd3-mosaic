@@ -1,0 +1,8 @@
+{
+  "case": "lrz_public_d3_two_orbit_v100_canary",
+  "seed": 915,
+  "source_manifest_sha256": "86ebd9b0422748f7c21a3b1511c7857c42c4ffd57669683e337220cd9e94804c",
+  "actual_original_final_cif_sha256": "9106c569d1ddb810687bab52c59ad5beb21036c8fb5e9cff5adf3d12ba5e2b92",
+  "coordinate_source": "actual unmodified native final output; independently reconstructed fixed identity; synthetic CB in unit test only for rigid sidechain transport assertion",
+  "expected_original_geometry_failure_count": 0
+}

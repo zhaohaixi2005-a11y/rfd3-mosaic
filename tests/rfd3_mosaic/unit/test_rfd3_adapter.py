@@ -1661,7 +1661,8 @@ class RFD3AdapterTestCase(unittest.TestCase):
         self.assertEqual(
             extra["generated_cross_chain_topology_guidance"],
             {
-                "enabled": True,
+                "enabled": False,
+                "policy": "advisory",
                 "scope": "two_fixed_anchor_generated_runs",
                 "routing_ownership_weight": 1.0,
                 "normalization_distance": 3.8,
@@ -1781,10 +1782,11 @@ class RFD3AdapterTestCase(unittest.TestCase):
             )
 
     def test_uses_native_c3_symmetry(self) -> None:
-        self.assertEqual(
-            self.payload["symmetry"],
-            {"id": "C3", "is_symmetric_motif": True},
-        )
+        self.assertEqual(self.payload["symmetry"]["id"], "C3")
+        self.assertTrue(self.payload["symmetry"]["is_symmetric_motif"])
+        self.assertTrue(self.payload["symmetry"]["use_declared_frames"])
+        self.assertEqual(self.payload["symmetry"]["declared_transform_matrices"],
+                         self.payload["extra"]["registry_transform_matrices"])
 
     def test_fixes_all_motif_atoms_and_preserves_sequence(self) -> None:
         self.assertEqual(
@@ -2009,10 +2011,9 @@ class RFD3AdapterTestCase(unittest.TestCase):
             outputs.example_id
         ]
 
-        self.assertEqual(
-            emitted["symmetry"],
-            {"id": "D2", "is_symmetric_motif": True},
-        )
+        self.assertEqual(emitted["symmetry"]["id"], "D2")
+        self.assertTrue(emitted["symmetry"]["is_symmetric_motif"])
+        self.assertTrue(emitted["symmetry"]["use_declared_frames"])
         self.assertEqual(emitted["extra"]["symmetry_multiplicity"], 4)
         self.assertEqual(
             emitted["extra"]["mosaic_transform_order"],

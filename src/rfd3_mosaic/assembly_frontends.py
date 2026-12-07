@@ -411,6 +411,8 @@ def lower_experiment_topology(
             example_id=str(topology["example_id"]),
             audit_requirements=tuple(audit_requirements),
             audit_metadata={
+                "motion_protocol": design.sampling.motion_protocol,
+                "result_screening": design.sampling.screening.model_dump(mode="json"),
                 "public_design": str(design_path),
                 "public_task": (design.task.value if design.task is not None else None),
                 "interface_contract": resolve_interface_contract(design).model_dump(

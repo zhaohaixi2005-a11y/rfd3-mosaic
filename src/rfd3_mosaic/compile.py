@@ -248,6 +248,7 @@ def expand_symmetry_instances(
         *,
         orbit_offset: int | None,
         transform: str | None,
+        covalent_relation: bool = False,
     ) -> int:
         if orbit_id is None:
             if orbit_offset != 0 or transform is not None:
@@ -269,10 +270,17 @@ def expand_symmetry_instances(
         else:
             assert transform is not None
             source_transform_id = selected_transform_ids[source_copy_index]
-            target_transform_id = registry.compose_ids(
-                transform,
-                source_transform_id,
-            )
+            # Replicate an ASU covalent edge e -> h by the left group
+            # action: g -> g h.  h g agrees only for commuting actions.
+            # Quotient relations retain their declared action semantics.
+            if covalent_relation and spec.symmetry.orbits[orbit_id].finite_action is None:
+                target_transform_id = registry.compose_ids(
+                    source_transform_id, transform,
+                )
+            else:
+                target_transform_id = registry.compose_ids(
+                    transform, source_transform_id,
+                )
             representative = orbit_transform_to_representative[orbit_id][
                 target_transform_id
             ]
@@ -669,6 +677,7 @@ def expand_symmetry_instances(
                 copy_index,
                 orbit_offset=link_spec.copy_relation.orbit_offset,
                 transform=link_spec.copy_relation.transform,
+                covalent_relation=True,
             )
             if (orbit_id, target_copy_index) not in to_copy_keys:
                 raise ValueError(
@@ -721,6 +730,7 @@ def expand_symmetry_instances(
                     copy_index,
                     orbit_offset=(segment_spec.copy_relation.orbit_offset),
                     transform=segment_spec.copy_relation.transform,
+                    covalent_relation=True,
                 )
                 if (orbit_id, target_copy_index) not in to_copy_keys:
                     raise ValueError(

@@ -1,5 +1,27 @@
 # RFD3-Mosaic project status
 
+## 2026-10-03 native mobility correction
+
+Native RFD3 `denoiser_fit` mobility is now rejected before GPU generation.
+Its fixed-atom diffusion time is zero and EDM output scaling copies those
+coordinates unchanged; the fitted pose had no learned signal and could only
+accumulate numerical drift. New public `pose.mode: bounded_mobile`
+declarations default to `scaffold_objectives`, while explicit older
+declarations require migration. The experimental legacy C5 mobile example
+also selects `scaffold_objectives` explicitly; other legacy Assembly-IR
+policies retain their serialized proposal semantics.
+See [the workflow migration](WORKFLOW_GUIDE.md) and
+[the mathematical contract](RIGID_MOBILITY_MATHEMATICAL_CONTRACT.md).
+
+Real C3 objective-driven full-noise canaries committed 16 active proposals
+per seed and reached approximately 1.75 and 1.45 Å net translation within
+their 2 Å envelope. Two samples do not establish design quality or an optimal
+penalty setting. Complete-scaffold partial sampling remains experimental:
+one matched seed stalled, and a locked control exceeded its 1 Å reference
+deviation limit. These failures remain visible; their thresholds were not
+relaxed. Earlier dated readiness statements below describe their revisions,
+not universal validation of the current runtime or all task families.
+
 > Sampling semantics updated on 2026-09-16: one task shares one input pose
 > across all `designs`; different starting poses are separate `prepare-poses`
 > tasks. Runtime mobility remains independent. Earlier dated results below

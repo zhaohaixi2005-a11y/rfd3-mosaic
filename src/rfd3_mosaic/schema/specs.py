@@ -28,6 +28,9 @@ class StrictModel(BaseModel):
         extra="forbid",
         frozen=True,
         validate_assignment=True,
+        # NaN can bypass comparison validators, and unbounded infinities
+        # would otherwise leak into symmetry frames, pose ranges or losses.
+        allow_inf_nan=False,
     )
 
 
@@ -81,6 +84,7 @@ class MobilitySubspace(str, Enum):
     RADIAL_AXIAL_ROTATION = "radial_axial_rotation"
     TILT_ONLY = "tilt_only"
     BOUNDED_SE3 = "bounded_se3"
+    RIGID_TRANSLATION = "rigid_translation"
 
 
 class MobilityProposal(str, Enum):
@@ -89,6 +93,7 @@ class MobilityProposal(str, Enum):
     DENOISER_FIT = "denoiser_fit"
     SCAFFOLD_OBJECTIVES = "scaffold_objectives"
     HOYEUNG_DRAG_COMPAT = "hoyeung_drag_compat"
+    HOYEUNG_CA_RIGID = "hoyeung_ca_rigid"
 
 
 class FrameMethod(str, Enum):
@@ -463,6 +468,10 @@ class OrbitMobilitySpec(StrictModel):
 
     @model_validator(mode="after")
     def validate_bounds(self) -> "OrbitMobilitySpec":
+        if self.proposal == MobilityProposal.HOYEUNG_CA_RIGID:
+            if self.mode != OrbitMobilityMode.ORBIT_RIGID or self.subspace != MobilitySubspace.RIGID_TRANSLATION or self.bounds is None or self.bounds.max_translation is not None or self.bounds.max_rotation_deg != 0.0 or self.schedule is not None or self.objectives:
+                raise ValueError("CA-rigid requires unbounded translation, zero rotation, no legacy schedule/objectives")
+            return self
         if self.mode == OrbitMobilityMode.ORBIT_RIGID and self.bounds is None:
             raise ValueError(
                 "orbit_rigid interface mobility requires cumulative bounds"
@@ -551,6 +560,8 @@ class OrbitMobilitySpec(StrictModel):
 
     @property
     def effective_schedule(self) -> MobilityScheduleSpec | None:
+        if self.proposal == MobilityProposal.HOYEUNG_CA_RIGID:
+            return None
         if self.mode == OrbitMobilityMode.FIXED:
             return None
         return self.schedule or MobilityScheduleSpec()

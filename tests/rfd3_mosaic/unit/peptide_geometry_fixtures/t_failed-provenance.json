@@ -1,0 +1,8 @@
+{
+  "case": "t_engineering_placement",
+  "seed": 962,
+  "source_manifest_sha256": "86ebd9b0422748f7c21a3b1511c7857c42c4ffd57669683e337220cd9e94804c",
+  "actual_original_final_cif_sha256": "e1663196cab37826c99922b3409daaf74a3143f72f2c9af903b10ed59e196aa7",
+  "coordinate_source": "actual unmodified native final output; independently reconstructed fixed identity; synthetic CB in unit test only for rigid sidechain transport assertion",
+  "expected_original_geometry_failure_count": 60
+}

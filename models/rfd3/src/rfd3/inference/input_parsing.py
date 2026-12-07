@@ -456,9 +456,19 @@ class DesignInputSpecification(BaseModel):
                             "Complete scaffold input requires partial diffusion, "
                             "declared preexpanded frames and a scaffold contract"
                         )
-                # Preserve historical centering for ordinary symmetric input.
+                cylindrical = bool((data.get("extra") or {}).get("cylindrical_constraints"))
+                if cylindrical and (data.get("symmetry") or {}).get("use_declared_frames") is not True:
+                    raise ValueError("Cylindrical source reference requires declared symmetry frames")
+                # Source cylindrical targets and affine transforms share the
+                # compiler frame; legacy ASU recentering would invalidate it.
                 if exists(data.get("symmetry")) and data["symmetry"].get("id"):
-                    if not complete_scaffold:
+                    declared_frames = (data.get("symmetry") or {}).get("use_declared_frames") is True
+                    compiler_reference = (data.get("extra") or {}).get("fixed_coordinate_reference") == "compiler_float64_v1"
+                    if compiler_reference and not declared_frames:
+                        raise ValueError("Compiler coordinate reference requires declared symmetry frames")
+                    # Declared affine frames and source XYZ share a world
+                    # frame. Centering only XYZ changes the physical orbit.
+                    if not complete_scaffold and not cylindrical and not declared_frames:
                         atom_array = center_symmetric_src_atom_array(atom_array)
 
                 if "atom_id" in atom_array.get_annotation_categories():
@@ -633,6 +643,12 @@ class DesignInputSpecification(BaseModel):
 
     def build(self, return_metadata=False):
         """Main build pipeline."""
+        if (self.extra or {}).get("fixed_coordinate_reference") == "compiler_float64_v1":
+            from rfd3.inference.symmetry.checks import validate_compiler_fixed_input
+
+            validate_compiler_fixed_input(
+                self.atom_array_input, self.symmetry, self.extra, self.input
+            )
         atom_array_input_annotated = copy.deepcopy(self.atom_array_input)
         atom_array = self._build_init(atom_array_input_annotated)
 
@@ -812,6 +828,15 @@ class DesignInputSpecification(BaseModel):
                     + list(atom_array_input_annotated.get_annotation_categories())
                 ),
             )
+            if (self.symmetrize_ligand
+                    and (self.extra or {}).get("compiler") == "rfd3_mosaic.static_adapter"):
+                # Bind repeated chemical components by input instance, not
+                # residue name (two CU atoms must not alias one another).
+                ligand_array.set_annotation(
+                    "src_component",
+                    np.asarray([f"{c}{int(r)}" for c, r in zip(
+                        ligand_array.chain_id, ligand_array.res_id, strict=True)]),
+                )
             # Validate chain assignments — chain ID is leaked to the model
             # so collisions are a significant deviation from convention.
             ligand_chains = np.unique(ligand_array.chain_id)
@@ -927,17 +952,38 @@ class DesignInputSpecification(BaseModel):
             # coordinates.  Mosaic's explicit symmetric assemblies opt into a
             # local-anchor initialization so every physical copy starts in its
             # own conditioning frame instead of at one shared global origin.
-            atom_array = set_com(
-                atom_array,
-                ori_token=self.ori_token,
-                infer_ori_strategy=self.infer_ori_strategy,
-            )
+            cylindrical = bool((self.extra or {}).get("cylindrical_constraints"))
+            if cylindrical:
+                if exists(self.ori_token) or exists(self.infer_ori_strategy):
+                    raise ValueError("Cylindrical source reference cannot be recentered without transporting its declared frames")
+            elif (self.symmetry is not None and self.symmetry.use_declared_frames
+                    and not exists(self.ori_token) and not exists(self.infer_ori_strategy)):
+                # Source XYZ, symmetry annotations and compiler constraint
+                # orbits share this frame. The default COM subtraction would
+                # leave their affine translations inconsistent at runtime.
+                # Explicit native origin requests retain their existing path.
+                pass
+            else:
+                atom_array = set_com(
+                    atom_array,
+                    ori_token=self.ori_token,
+                    infer_ori_strategy=self.infer_ori_strategy,
+                )
             initialization_mode = str(
                 (self.extra or {}).get(
                     "generated_coordinate_initialization",
                     "global_origin",
                 )
             )
+            # Hard cylindrical targets belong to the source geometry in the
+            # final runtime frame, not to the zero-information initializer.
+            # Carry atom-keyed annotations through native atom expansion.
+            if (self.extra or {}).get("cylindrical_constraints"):
+                for column, axis_name in enumerate(("x", "y", "z")):
+                    atom_array.set_annotation(
+                        f"cylindrical_reference_{axis_name}",
+                        atom_array.coord[:, column].copy(),
+                    )
             local_chains, local_residues = _initialize_generated_coordinates(
                 atom_array,
                 mode=initialization_mode,
@@ -1646,4 +1692,9 @@ def ensure_input_is_abspath(args: Dict[str, Any], path: str | PathLike | None):
             f"Input source path is relative, converted to absolute path: {input}"
         )
         args["input"] = input
+    mapping = (args.get("extra") or {}).get("fixed_input_mapping")
+    if mapping and path is not None and not os.path.isabs(mapping["file"]):
+        mapping["file"] = os.path.abspath(
+            os.path.join(os.path.dirname(str(path)), mapping["file"])
+        )
     return args

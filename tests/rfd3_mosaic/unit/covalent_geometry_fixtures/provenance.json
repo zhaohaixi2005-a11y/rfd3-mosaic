@@ -1,0 +1,20 @@
+[
+  {
+    "fixture": "lhd_locked",
+    "source": "/Users/zhaohaixi/Documents/Codex/2026-10-03/task/takeover-partial/two-helix-four-cells-20261004-v1/evidence/results/16811680/runs/2026-10-04/lhd101-c3-locked-fullnoise-matched-mobile/16811623_0/rfd3_input_design_00000_pose_00000_rep_000_0_model_0.cif.gz",
+    "source_sha256": "257b4514eb4eb569f722bebb3b4ae128d3db9e3beb1196a27715339ac76a8e27",
+    "scope": "Actual final exported known identities and full retained atoms; fixed annotation matches verified native partition; identity projection in this unit fixture, not native GPU inference proof"
+  },
+  {
+    "fixture": "lhd_mobile",
+    "source": "/Users/zhaohaixi/Documents/Codex/2026-10-03/task/takeover-partial/two-helix-four-cells-20261004-v1/evidence/results/16811681/runs/2026-10-04/lhd101-c3-mobile-fullnoise-scaffold-objectives/16811623_1/rfd3_input_design_00000_pose_00000_rep_000_0_model_0.cif.gz",
+    "source_sha256": "d2e42e56cb76a12b333d8da4f1afd248494d9d00952132852290aef98adaf4ee",
+    "scope": "Actual final exported known identities and full retained atoms; fixed annotation matches verified native partition; identity projection in this unit fixture, not native GPU inference proof"
+  },
+  {
+    "fixture": "cyl_pre_finalize",
+    "native_source": "cbb4105a670b7d7a6a620f245c8a1ad0a2fed500900870b8f663ae5656c3fd66",
+    "archive_sha256": "e043d82c17cc2bcfaa4cc887fbf8fe95cd558ed379bd0f845ebfcb6ca14e5982",
+    "scope": "Actual GPU tensor and captured feature binding with original is_sym_asu, source reference and cylindrical mask; no reconstruction of these native features"
+  }
+]
