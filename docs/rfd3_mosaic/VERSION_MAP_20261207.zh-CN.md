@@ -19,6 +19,10 @@ GitHub 默认分支仍是 `production`；访问仓库首页、直接 clone 后�
 `backbone-quality-20261125` 的 HEAD 为 `04badb8`，另有 6 个未提交/未跟踪路径；
 这些额外原型不在本分支中，也不在此次 V2 验证范围内。
 
+发布时沿用 GitHub `refactor/product-core-v1` 已有的 `mosaic-release.yml` 工作流，
+没有发布本地历史中的 CI 改动；当前 OAuth 凭据不具备 workflow 写权限。
+这项发布调整不改变上述被测 Python 源码或输入配置。
+
 ## GitHub 分支差异
 
 本表来自实际 fetch 后的 Git 对象比较，而非网页更新时间。
