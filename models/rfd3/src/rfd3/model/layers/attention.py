@@ -242,6 +242,7 @@ class LocalAttentionPairBias(nn.Module):
         full=False,
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
+        query_indices=None,
     ):
         """
         Q_L: [D, L, c_a]
@@ -259,6 +260,13 @@ class LocalAttentionPairBias(nn.Module):
                 n_attn_keys=self.n_attn_keys,
                 n_attn_seq_neighbours=self.n_attn_seq_neighbours,
                 X_L=X_L,
+            )
+
+        if query_indices is not None:
+            from rfd3.model.layers.representative_attention import attend_representative
+            return attend_representative(
+                self, Q_L, C_L, P_LL, query_indices, indices, f,
+                chunked_pairwise_embedder, initializer_outputs,
             )
 
         # Handle chunked P_LL computation

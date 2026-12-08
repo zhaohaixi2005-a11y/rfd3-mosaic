@@ -183,12 +183,18 @@ class RFD3DiffusionModule(nn.Module):
         # Chunked memory optimization parameters
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
+        representative_context=None,
         **kwargs,
     ):
         """
         Diffusion forward pass with recycling.
         Computes denoised positions given encoded features and noisy coordinates.
         """
+        if representative_context is not None and self.training:
+            raise ValueError(
+                "representative_monomer is an inference-only experimental backend"
+            )
+        query_atoms = None if representative_context is None else representative_context.atoms
         # ... Collect inputs
         tok_idx = f["atom_to_token_map"]
         L = len(tok_idx)
@@ -228,6 +234,7 @@ class RFD3DiffusionModule(nn.Module):
             Q_L = self.encoder(
                 Q_L,
                 C_L,
+                query_indices=query_atoms,
                 P_LL=None,
                 indices=f["attn_indices"],
                 f=f,  # Pass feature dict for chunked computation
@@ -236,12 +243,15 @@ class RFD3DiffusionModule(nn.Module):
             )
         else:
             # Standard mode: use full P_LL
-            Q_L = self.encoder(Q_L, C_L, P_LL, indices=f["attn_indices"])
+            Q_L = self.encoder(
+                Q_L, C_L, P_LL, indices=f["attn_indices"], query_indices=query_atoms
+            )
         A_I = self.downcast_q(Q_L, A_I=A_I, S_I=S_I, tok_idx=tok_idx)
 
         # ... Run forward with recycling
         recycled_features = self.forward_with_recycle(
             n_recycle,
+            representative_context=representative_context,
             X_noisy_L=X_noisy_L,
             R_L_uniform=R_L_uniform,
             t_L=t_L,
@@ -312,8 +322,11 @@ class RFD3DiffusionModule(nn.Module):
         Z_II,
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
+        representative_context=None,
         **_,
     ):
+        query_atoms = None if representative_context is None else representative_context.atoms
+        query_tokens = None if representative_context is None else representative_context.tokens
         # ... Embed token level features with atom level encodings
         S_I, Z_II = self.diffusion_token_encoder(
             f=f,
@@ -330,6 +343,7 @@ class RFD3DiffusionModule(nn.Module):
             A_I,
             S_I,
             Z_II,
+            query_indices=query_tokens,
             f=f,
             X_L=(
                 X_noisy_L[..., f["is_ca"], :]
@@ -352,6 +366,7 @@ class RFD3DiffusionModule(nn.Module):
                 P_LL=None,  # Not used in chunked mode
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
+                query_indices=query_atoms,
                 f=f,  # Pass f for chunked computation
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,
@@ -367,13 +382,23 @@ class RFD3DiffusionModule(nn.Module):
                 P_LL=P_LL,
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
+                query_indices=query_atoms,
             )
 
         # ... Process outputs to positions update
-        R_update_L = self.to_r_update(Q_L)
-        X_out_L = self.scale_positions_out(R_update_L, X_noisy_L, t_L)
-
-        sequence_logits_I, sequence_indices_I = self.sequence_head(A_I=A_I)
+        if representative_context is None:
+            R_update_L = self.to_r_update(Q_L)
+            X_out_L = self.scale_positions_out(R_update_L, X_noisy_L, t_L)
+            sequence_logits_I, sequence_indices_I = self.sequence_head(A_I=A_I)
+        else:
+            R_update_L = self.to_r_update(Q_L[:, query_atoms])
+            master = self.scale_positions_out(
+                R_update_L, X_noisy_L[:, query_atoms], t_L[:, query_atoms]
+            )
+            X_out_L = representative_context.expand_coordinates(master)
+            logits, sequence = self.sequence_head(A_I=A_I[:, query_tokens])
+            sequence_logits_I = representative_context.expand_tokens(logits)
+            sequence_indices_I = representative_context.expand_tokens(sequence)
         D_II_self = self.bucketize_fn(X_out_L[..., f["is_ca"], :].detach())
 
         return {

@@ -1279,7 +1279,8 @@ def prevalidate_rfd3_input(
             )
             report["runtime_configuration"] = configuration_audit
             report["runtime_feature_audit"] = audit_native_feature_pipeline(
-                atom_array, metadata, selected_id, pipeline
+                atom_array, metadata, selected_id, pipeline,
+                execution_backend=parameters.get("symmetry_execution_backend", "explicit_all_copy"),
             )
         except Exception as error:  # noqa: BLE001 -- persist failure, then raise below
             report["runtime_feature_audit"] = {

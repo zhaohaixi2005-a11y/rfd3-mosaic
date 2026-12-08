@@ -609,7 +609,7 @@ class LocalTokenTransformer(nn.Module):
             ]
         )
 
-    def forward(self, A_I, S_I, Z_II, f, X_L, full=False):
+    def forward(self, A_I, S_I, Z_II, f, X_L, full=False, query_indices=None):
         indices = create_attention_indices(
             X_L=X_L,
             f=f,
@@ -629,6 +629,7 @@ class LocalTokenTransformer(nn.Module):
                 S_I,
                 Z_II,
                 indices=indices,
+                query_indices=query_indices,
                 full=full,  # (self.training and torch.is_grad_enabled()),  # Does not accelerate inference, but memory *does* scale better
             )
 
@@ -689,6 +690,20 @@ class StructureLocalAtomTransformerBlock(nn.Module):
         initializer_outputs=None,
         **kwargs,
     ):
+        query_indices = kwargs.get("query_indices")
+        if query_indices is not None:
+            selected = Q_L[:, query_indices] + self.dropout(
+                self.attention_pair_bias(
+                    Q_L, C_L, P_LL, f=f,
+                    chunked_pairwise_embedder=chunked_pairwise_embedder,
+                    initializer_outputs=initializer_outputs, **kwargs,
+                )
+            )
+            selected = selected + (self.transition_block(selected, C_L[:, query_indices])
+                                    if C_L is not None else self.transition_block(selected))
+            output = Q_L.clone()
+            output[:, query_indices] = selected
+            return output
         Q_L = Q_L + self.dropout(
             self.attention_pair_bias(
                 Q_L,
@@ -753,6 +768,7 @@ class CompactStreamingDecoder(nn.Module):
         f=None,
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
+        query_indices=None,
     ):
         for i in range(self.n_blocks):
             Q_L = self.upcast[i](Q_L, A_I, tok_idx=tok_idx)
@@ -761,6 +777,7 @@ class CompactStreamingDecoder(nn.Module):
                 C_L,
                 P_LL,
                 indices=indices,
+                query_indices=query_indices,
                 f=f,
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,

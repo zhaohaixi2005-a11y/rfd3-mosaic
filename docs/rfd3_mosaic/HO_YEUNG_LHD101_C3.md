@@ -38,3 +38,7 @@ is no silent fallback to a different initializer. Neither method runs diffusion.
 Mosaic defaults and the supplied public examples now use `timesteps: 50`.
 An explicit timestep count in an existing design is preserved during pose
 preparation; set it to 50 when using a previously saved 200-step configuration.
+
+An opt-in [representative-monomer backend](REPRESENTATIVE_MONOMER.md) now computes
+denoising queries and output heads for one monomer while retaining neighbour
+context. It is experimental; trained-model quality and GPU speed are unvalidated.

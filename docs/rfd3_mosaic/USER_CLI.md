@@ -716,3 +716,7 @@ version. Expert schema and implementation details remain under
 active development and should be pinned to a commit for reproducibility.
 
 `prepare-poses` defaults to Ho-Yeung LHD101/C3 initialization with 1000 independent draws. See [initializer scope and usage](HO_YEUNG_LHD101_C3.md). Use `--method geometry` for the generic ranked pose preparation.
+
+The optional [representative-monomer backend](REPRESENTATIVE_MONOMER.md) limits
+denoising queries to one monomer and retains full neighbour context. Its GPU
+performance and trained-model quality are not yet validated.
