@@ -30,11 +30,16 @@ sequence heads run on the representative monomer only. Their predictions are
 copied through the declared symmetry transforms before sampler updates and
 full-assembly checks.
 
-Neighbour attention states are held fixed within each attention stack. The
-network re-encodes current coordinates at each denoising call; the token/pair
-encoder and atom/token upcasting and downcasting still process all copies.
-Recycling still runs. These neighbours are therefore more than a static contact
-list, but they do not receive independent denoising-head predictions.
+After each attention-and-transition block, updated representative hidden states
+are broadcast to every copy using verified atom/token orbit correspondence. The
+next block therefore reads current neighbour states instead of frozen ones. This
+applies to the atom encoder, token transformer and atom decoder, including recycling.
+Per-copy coordinates, conditioning and geometric pair features remain distinct.
+The token/pair encoder and atom/token upcasting and downcasting still process all copies.
+
+Hidden channels have no known rotation transformation law: copying them is an
+explicit approximation, especially for features encoded from Cartesian positions.
+It must not be described as mathematically equivalent to all-copy inference.
 
 This is **not an exact factorization of the pretrained all-copy model**. It
 changes information flow, even though it uses the same learned parameters and

@@ -17,8 +17,8 @@ def attend_representative(
     from rfd3.model.layers.attention import sparse_pairbias_attention
 
     # Context K/V include all copies. Only Q/gating/output rows are evaluated
-    # for the representative monomer. Neighbour hidden states are not updated
-    # by this attention stack; they are freshly encoded each diffusion step.
+    # for the representative monomer. The enclosing transformer block broadcasts
+    # its updated hidden states before the next block reads neighbour K/V.
     normalized = (
         module.ada_ln_1(states, conditioning)
         if conditioning is not None
