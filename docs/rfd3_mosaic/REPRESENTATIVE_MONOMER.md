@@ -168,6 +168,43 @@ is a caller contract. A fresh representative context isolates every sampling run
 The cache retains additional full atom-pair bias tensors and may increase memory;
 trained-checkpoint quality, memory and speed must be measured before promotion.
 
+H100 job 5999593 tested pinned upstream RFD3, all-copy, original decoder pruning,
+and cached pruning in one allocation with exclusive phase instrumentation. Warmed
+generation/denoiser seconds for poses 0 and 8 were:
+
+| Method | Generation (0 / 8) | Denoiser (0 / 8) |
+| --- | --- | --- |
+| upstream RFD3 | 9.624 / 8.304 | 7.367 / 6.474 |
+| Mosaic all-copy | 10.834 / 9.019 | 7.365 / 6.338 |
+| decoder pruning | 9.866 / 8.679 | 6.561 / 5.826 |
+| cached decoder pruning | 9.518 / 8.482 | 6.186 / 5.600 |
+
+Compare within this instrumented batch; model loading and pose preparation are
+excluded. Native noise and symmetry semantics remain different. All three Mosaic
+methods shared first-noise hashes per pose. The cache had 6 misses and 435 hits
+per design. It retained 3.106/2.103 GB of projected biases, but the measured peak
+allocated memory remained 29.009/20.101 GB in this test. It is not a low-memory
+optimization. All 36 exact-input atom-attention comparisons at denoiser calls
+1 and 40 (including recycling) had zero output difference. CPU checks passed
+(17 tests, 9 subtests).
+
+Quality remains a promotion blocker: although all Mosaic warm cases had zero CA
+clashes and zero CA-distance outliers, cached pose 8 had a CB-CG2 bond of 1.363 A
+against the audit CCD target 1.529 A, repeated in the three symmetry copies. Both
+cached rounds failed its sidechain audit; both uncached decoder rounds passed it.
+This small experiment cannot attribute the difference causally to caching, but
+does not establish preserved quality. Cached pose 0 also failed absolute backbone
+auditing, as did the uncached decoder. No folding validation was performed. Keep
+all-copy as the default and all cache/pruning variants explicit experiments.
+
+For cached pose 0, exclusive times were 6.184 s denoising, 0.785 s input/features
+and initialization, 0.410 s sampler/symmetry/constraints, 0.368 s final geometry
+and identity checks, 1.571 s model-call wrapper/output conversion, and 0.181 s
+file writing, plus small publication/bookkeeping costs. The wrapper category
+includes device transfers and output conversion, not just file I/O. All three
+iterative repair functions had zero calls. The phase accounting remainder was
+below 0.002 s for each warmed case.
+
 H100 checkpoint experiment 5999320 used fixed LHD101 poses 0/8, seed 42,
 standard memory, 50 scheduled times (49 denoiser calls), and no iterative repairs.
 The second, warmed round measured the following seconds (pose 0 / pose 8):
