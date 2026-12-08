@@ -73,7 +73,18 @@ counts, symmetric coordinate/sequence expansion, and native feature construction
 for LHD101 and both Ho-Yeung neighbour directions. These are software contracts,
 not trained-checkpoint quality or GPU performance results.
 
-Before changing the production default, compare both backends on the same GPU,
+Every new performance batch must include pinned, unmodified upstream RFD3,
+Mosaic standard-memory all-copy, and each proposed accelerator in the same GPU
+allocation. An older native timing from another batch is not a replacement.
+Record upstream/source/checkpoint digests, input coordinates and lengths, seed,
+50-step schedule, precision, actual noise hashes, and warm-up boundaries.
+Upstream symmetry/noise/finalization semantics differ from Mosaic: disclose
+those differences rather than claiming equal noisy tensors or identical tasks.
+
+Quality preservation is the primary acceptance criterion; speed alone cannot
+promote a method. Retain failures and separate fixed-pose smoke evidence from
+cohort-level backbone/interface and downstream sequence/refolding validation.
+Before changing the production default, compare on the same GPU,
 checkpoint, pose, diffusion seed, 50-step schedule and precision. Separate model
 loading, input encoding, denoising and output/audit timings. Keep failures in the
 comparison and inspect backbone continuity, clashes, preserved motifs, symmetry,
