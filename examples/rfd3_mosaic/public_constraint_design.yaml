@@ -29,7 +29,7 @@ sampling:
     axial_offset: {minimum: -3.0, maximum: 3.0}
     orientation: {method: uniform_so3}
     seed: 3000
-  timesteps: 200
+  timesteps: 50
   seed: 42
 
 resources:

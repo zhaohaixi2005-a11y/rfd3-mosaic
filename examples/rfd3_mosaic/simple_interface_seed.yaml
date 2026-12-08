@@ -28,7 +28,7 @@ constraints:
     coupling_group: supplied_interface
 
 sampling:
-  timesteps: 200
+  timesteps: 50
   seed: 42
 
 resources:

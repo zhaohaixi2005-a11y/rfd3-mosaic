@@ -723,7 +723,7 @@ def resolve_experiment(
     preset = str(sampling.get("preset", "exact_mosaic"))
     if preset not in SAMPLER_PRESETS:
         raise ValueError("sampling.preset must be one of " f"{sorted(SAMPLER_PRESETS)}")
-    timesteps = _positive_integer(sampling.get("timesteps", 200), "sampling.timesteps")
+    timesteps = _positive_integer(sampling.get("timesteps", 50), "sampling.timesteps")
     if not 2 <= timesteps <= 200:
         raise ValueError("sampling.timesteps must be between 2 and 200")
     backend = str(sampling.get("execution_backend", "explicit_all_copy"))

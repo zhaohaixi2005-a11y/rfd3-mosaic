@@ -10,7 +10,7 @@ topology:
 
 sampling:
   preset: exact_mosaic
-  timesteps: 200
+  timesteps: 50
   seed: 42
 
 resources:

@@ -106,7 +106,7 @@ geometry, provenance or result auditing.
 | Optional control | Default | Use it when |
 | --- | --- | --- |
 | `--designs` | `1` | more independent generated structures are required |
-| `--timesteps` | `200` | a short engineering canary or a full campaign is desired |
+| `--timesteps` | `50` | a short engineering canary or a full campaign is desired |
 | `--component-motion` | `locked` | the complete rigid seed may move relative to the symmetry frame |
 | pose radius/axial/orientation | no pose resampling | define the starting-pose distribution; one pose is realized per task |
 | packing/cavity/diversity/interface-area preferences | balanced/auto/medium/auto | the user wants a high-level preference rather than expert loss weights |
@@ -142,7 +142,7 @@ rfd3-mosaic init fixed-motif-c3.yaml \
   --n-length 35 \
   --c-length 35 \
   --component-motion locked \
-  --timesteps 200 \
+  --timesteps 50 \
   --designs 50
 ```
 
@@ -176,7 +176,7 @@ rfd3-mosaic init supplied-interface-c3.yaml \
   --interface-scaffold adjacent-linker \
   --linker-minimum 70 \
   --linker-maximum 100 \
-  --timesteps 200 \
+  --timesteps 50 \
   --designs 50
 ```
 
@@ -223,7 +223,7 @@ rfd3-mosaic init supplied-complex.yaml \
   --pose-seed 4200 \
   --n-length 30 \
   --c-length 30 \
-  --timesteps 200 \
+  --timesteps 50 \
   --designs 50
 ```
 
@@ -285,7 +285,7 @@ For a larger campaign, set the desired integer output count:
 
 ```yaml
 sampling:
-  timesteps: 200
+  timesteps: 50
   designs: 250  # choose the count required by the experiment
 ```
 
@@ -356,7 +356,7 @@ ambiguous selectors stop before GPU inference.
 
 ```yaml
 sampling:
-  timesteps: 200
+  timesteps: 50
   designs: 50
   seed: 42000
   low_memory_mode: true

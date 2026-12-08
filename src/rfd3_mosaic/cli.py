@@ -94,7 +94,7 @@ from rfd3_mosaic.topology.component_incidence import (
 def _add_quick_runtime_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--profile", default="local")
-    parser.add_argument("--steps", type=int, default=200)
+    parser.add_argument("--steps", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
         "--preset",
@@ -215,7 +215,7 @@ def _parser() -> argparse.ArgumentParser:
     initialize.add_argument("--c-length", type=int, default=35)
     initialize.add_argument("--linker-minimum", type=int, default=70)
     initialize.add_argument("--linker-maximum", type=int, default=100)
-    initialize.add_argument("--timesteps", type=int, default=200)
+    initialize.add_argument("--timesteps", type=int, default=50)
     initialize.add_argument(
         "--designs",
         type=int,
@@ -432,7 +432,7 @@ def _parser() -> argparse.ArgumentParser:
     resolve.add_argument(
         "--timesteps",
         type=int,
-        default=200,
+        default=50,
         help="RFD3 steps frozen into every resolved candidate (2-200).",
     )
     resolve.add_argument("--top", type=int, default=20)
@@ -549,7 +549,7 @@ def _parser() -> argparse.ArgumentParser:
     render.add_argument(
         "--resolve-timesteps",
         type=int,
-        default=200,
+        default=50,
         help="RFD3 steps frozen into the automatically selected design.",
     )
 
@@ -605,7 +605,7 @@ def _parser() -> argparse.ArgumentParser:
         submit.add_argument(
             "--resolve-timesteps",
             type=int,
-            default=200,
+            default=50,
             help="RFD3 steps frozen into the automatically selected design.",
         )
         submit.add_argument(
