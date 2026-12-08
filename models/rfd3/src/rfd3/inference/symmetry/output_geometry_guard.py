@@ -201,11 +201,12 @@ def audit_exported_geometry(atom_array):
     from rfd3_mosaic.validation.generated_backbone import STANDARD_AMINO_ACIDS
     xyz = torch.as_tensor(np.asarray(atom_array.coord)).reshape(1,-1,3)
     keys = list(zip(atom_array.chain_id.tolist(),atom_array.res_id.tolist(),np.char.strip(atom_array.ins_code.astype(str)).tolist()))
-    starts = [key for i,key in enumerate(keys) if i==0 or key!=keys[i-1]]
+    first = [i for i,key in enumerate(keys) if i==0 or key!=keys[i-1]]
+    starts = [keys[i] for i in first]
     if len(starts) != len(set(starts)):
         return {'stage':'after_virtual_cleanup_export','identity_bound':False,'accepted':False,'reason':'noncontiguous_duplicate_residue_identity'}
-    unique = list(dict.fromkeys(keys)); lookup = {k:i for i,k in enumerate(unique)}
-    tokens = np.array([lookup[k] for k in keys]); first = [keys.index(k) for k in unique]
+    unique = starts; lookup = {k:i for i,k in enumerate(unique)}
+    tokens = np.array([lookup[k] for k in keys])
     names = atom_array.res_name[first].tolist()
     try:
         positions = _export_residue_positions(unique)
