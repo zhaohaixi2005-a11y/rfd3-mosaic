@@ -3387,6 +3387,12 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             result["representative_monomer_diagnostics"] = (
                 representative_context.diagnostics()
             )
+        result["geometry_postprocess_diagnostics"] = {
+            "ca_repair_enabled": bool(self.enable_generated_polymer_continuity_guidance),
+            "peptide_repair_enabled": bool(self.enable_generated_peptide_geometry_repair),
+            "covalent_repair_enabled": bool(self.enable_generated_covalent_geometry_repair),
+            "final_geometry_audit_retained": True,
+        }
         result["final_output_geometry_diagnostics"] = final_output_geometry_diagnostics
         if partial_cylindrical_conditioning_diagnostics:
             result["partial_cylindrical_conditioning_diagnostics"] = partial_cylindrical_conditioning_diagnostics

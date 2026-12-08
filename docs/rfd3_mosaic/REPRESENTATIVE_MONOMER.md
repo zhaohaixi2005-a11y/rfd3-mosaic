@@ -21,29 +21,26 @@ not launch generation jobs. The existing default backend remains
 
 ## Computation
 
-Each diffusion step receives the full symmetry-expanded coordinates. In the
-atom attention encoder, diffusion token transformer and atom attention decoder,
-only the representative monomer supplies query rows and receives attention and
-transition updates. All copies supply keys, values and geometric pair context,
-subject to the existing attention-neighbour selection. The coordinate and
-sequence heads run on the representative monomer only. Their predictions are
-copied through the declared symmetry transforms before sampler updates and
-full-assembly checks.
+Every diffusion step uses the current symmetry-expanded coordinates. All neighbour
+hidden states update in every encoder, token-transformer and decoder block with
+their own geometric conditioning. Hidden states are neither frozen nor copied
+as identical channels between rotated neighbours. Atom pair features use the
+vectorized query-row implementation. Coordinate and sequence heads run only on
+the representative monomer; coordinates expand through exact symmetry transforms.
 
-After each attention-and-transition block, updated representative hidden states
-are broadcast to every copy using verified atom/token orbit correspondence. The
-next block therefore reads current neighbour states instead of frozen ones. This
-applies to the atom encoder, token transformer and atom decoder, including recycling.
-Per-copy coordinates, conditioning and geometric pair features remain distinct.
-The token/pair encoder and atom/token upcasting and downcasting still process all copies.
+This retains all-copy hidden-state computation. It is not a monomer-sized neural
+network, and master-only predictions are not equivalent to averaging independent
+all-copy predictions. Query/output counts are reported separately in diagnostics.
 
-Hidden channels have no known rotation transformation law: copying them is an
-explicit approximation, especially for features encoded from Cartesian positions.
-It must not be described as mathematically equivalent to all-copy inference.
+## Default postprocessing
 
-This is **not an exact factorization of the pretrained all-copy model**. It
-changes information flow, even though it uses the same learned parameters and
-adds no checkpoint parameters. Neither matching quality nor a speedup is assumed.
+Public Mosaic runs default to `sampling.geometry_postprocess: check_only`.
+The final C-alpha continuity, peptide and covalent repair solvers do not run.
+Hard symmetry/fixed-motif projection and final geometry auditing remain. A bad
+prediction is retained with failed geometry diagnostics; generation is not a
+claim that geometry passed. Explicit `geometry_postprocess: repair` restores the
+previous optional repair stages. Native low-level sampler flags remain available
+for existing research scripts; public preflight and execution share dispatch.
 
 ## Scope and remaining cost
 
@@ -55,10 +52,9 @@ adds no checkpoint parameters. Neither matching quality nor a speedup is assumed
   polyhedral symmetry, multiple independent monomer orbits or ligands in this mode.
 - Existing complete-scaffold and symmetric-generated-packing public restrictions
   still apply. Mobile-motif compatibility has not been validated on a trained model.
-- Full token-pair encoding, attention-neighbour distance searches, key/value
-  projections, sampler state/trajectory storage, geometry guidance and output
-  audits remain. C3 query-row reduction does **not** imply threefold end-to-end
-  acceleration or monomer-sized total memory.
+- Full token-pair encoding, attention-neighbour searches and hidden-state updates,
+  sampler state/trajectory storage and output audits remain. Only the coordinate
+  and sequence output heads are restricted to a representative monomer.
 
 Native CPU preflight validates the selected orbit after feature construction,
 before loading weights. Output JSON retains `representative_monomer_diagnostics`,
@@ -79,7 +75,10 @@ loading, input encoding, denoising and output/audit timings. Keep failures in th
 comparison and inspect backbone continuity, clashes, preserved motifs, symmetry,
 interface geometry and downstream sequence/refolding results.
 
-## LHD101 GPU smoke observation (2026-12-08)
+## Earlier hidden-state ablation (2026-12-08)
+
+The broadcast implementation described below was an experiment and has been
+replaced by independent neighbour updates in the current inference path.
 
 Two fixed Ho-Yeung poses (0 and 8), diffusion seed 42, 50 scheduled times
 (49 denoiser calls), the same checkpoint and H100 were compared. The frozen

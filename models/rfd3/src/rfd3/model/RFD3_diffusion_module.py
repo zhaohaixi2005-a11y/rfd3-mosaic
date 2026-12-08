@@ -194,7 +194,8 @@ class RFD3DiffusionModule(nn.Module):
             raise ValueError(
                 "representative_monomer is an inference-only experimental backend"
             )
-        query_atoms = None if representative_context is None else representative_context.atoms
+        query_atoms = (None if representative_context is None else
+                       torch.arange(representative_context.atom_count, device=X_noisy_L.device))
         # ... Collect inputs
         tok_idx = f["atom_to_token_map"]
         L = len(tok_idx)
@@ -235,7 +236,6 @@ class RFD3DiffusionModule(nn.Module):
                 Q_L,
                 C_L,
                 query_indices=query_atoms,
-                query_to_full=None if representative_context is None else representative_context.atom_query_slots,
                 P_LL=None,
                 indices=f["attn_indices"],
                 f=f,  # Pass feature dict for chunked computation
@@ -246,7 +246,6 @@ class RFD3DiffusionModule(nn.Module):
             # Standard mode: use full P_LL
             Q_L = self.encoder(
                 Q_L, C_L, P_LL, indices=f["attn_indices"], query_indices=query_atoms,
-                query_to_full=None if representative_context is None else representative_context.atom_query_slots,
             )
         A_I = self.downcast_q(Q_L, A_I=A_I, S_I=S_I, tok_idx=tok_idx)
 
@@ -327,8 +326,10 @@ class RFD3DiffusionModule(nn.Module):
         representative_context=None,
         **_,
     ):
-        query_atoms = None if representative_context is None else representative_context.atoms
-        query_tokens = None if representative_context is None else representative_context.tokens
+        query_atoms = (None if representative_context is None else
+                       torch.arange(representative_context.atom_count, device=X_noisy_L.device))
+        query_tokens = (None if representative_context is None else
+                        torch.arange(representative_context.token_count, device=X_noisy_L.device))
         # ... Embed token level features with atom level encodings
         S_I, Z_II = self.diffusion_token_encoder(
             f=f,
@@ -346,7 +347,6 @@ class RFD3DiffusionModule(nn.Module):
             S_I,
             Z_II,
             query_indices=query_tokens,
-            query_to_full=None if representative_context is None else representative_context.token_query_slots,
             f=f,
             X_L=(
                 X_noisy_L[..., f["is_ca"], :]
@@ -370,7 +370,6 @@ class RFD3DiffusionModule(nn.Module):
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
                 query_indices=query_atoms,
-                query_to_full=None if representative_context is None else representative_context.atom_query_slots,
                 f=f,  # Pass f for chunked computation
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,
@@ -387,7 +386,6 @@ class RFD3DiffusionModule(nn.Module):
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
                 query_indices=query_atoms,
-                query_to_full=None if representative_context is None else representative_context.atom_query_slots,
             )
 
         # ... Process outputs to positions update
@@ -396,12 +394,13 @@ class RFD3DiffusionModule(nn.Module):
             X_out_L = self.scale_positions_out(R_update_L, X_noisy_L, t_L)
             sequence_logits_I, sequence_indices_I = self.sequence_head(A_I=A_I)
         else:
-            R_update_L = self.to_r_update(Q_L[:, query_atoms])
+            head_atoms, head_tokens = representative_context.atoms, representative_context.tokens
+            R_update_L = self.to_r_update(Q_L[:, head_atoms])
             master = self.scale_positions_out(
-                R_update_L, X_noisy_L[:, query_atoms], t_L[:, query_atoms]
+                R_update_L, X_noisy_L[:, head_atoms], t_L[:, head_atoms]
             )
             X_out_L = representative_context.expand_coordinates(master)
-            logits, sequence = self.sequence_head(A_I=A_I[:, query_tokens])
+            logits, sequence = self.sequence_head(A_I=A_I[:, head_tokens])
             sequence_logits_I = representative_context.expand_tokens(logits)
             sequence_indices_I = representative_context.expand_tokens(sequence)
         D_II_self = self.bucketize_fn(X_out_L[..., f["is_ca"], :].detach())
