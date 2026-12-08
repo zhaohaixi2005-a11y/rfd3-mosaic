@@ -694,6 +694,10 @@ class StructureLocalAtomTransformerBlock(nn.Module):
         query_indices = kwargs.get("query_indices")
         sync_slots = kwargs.pop("orbit_sync_slots", None)
         sync_policy = kwargs.pop("orbit_sync_policy", None)
+        transition_queries = kwargs.pop("shared_transition_queries", None)
+        transition_slots = kwargs.pop("shared_transition_slots", None)
+        if transition_queries is not None and query_indices is not None:
+            raise ValueError("Shared token transition requires native full-query attention")
         if query_indices is not None:
             selected = Q_L[:, query_indices] + self.dropout(
                 self.attention_pair_bias(
@@ -724,6 +728,10 @@ class StructureLocalAtomTransformerBlock(nn.Module):
                 **kwargs,
             )
         )
+        if transition_queries is not None:
+            delta = (self.transition_block(Q_L[:, transition_queries], C_L[:, transition_queries])
+                     if C_L is not None else self.transition_block(Q_L[:, transition_queries]))
+            return Q_L + delta[:, transition_slots]
         if exists(C_L):
             Q_L = Q_L + self.transition_block(Q_L, C_L)
         else:
@@ -778,16 +786,22 @@ class CompactStreamingDecoder(nn.Module):
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
         query_indices=None,
+        dependency_queries=None,
         **sync_options,
     ):
         for i in range(self.n_blocks):
+            block_queries = query_indices
+            if dependency_queries is not None:
+                block_queries = dependency_queries[i]
+                if len(block_queries) == Q_L.shape[1] and chunked_pairwise_embedder is None:
+                    block_queries = None
             Q_L = self.upcast[i](Q_L, A_I, tok_idx=tok_idx)
             Q_L = self.atom_transformer[i](
                 Q_L,
                 C_L,
                 P_LL,
                 indices=indices,
-                query_indices=query_indices,
+                query_indices=block_queries,
                 f=f,
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,

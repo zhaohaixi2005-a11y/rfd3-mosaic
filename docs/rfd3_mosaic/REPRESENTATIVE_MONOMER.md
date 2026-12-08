@@ -128,3 +128,20 @@ The independent-neighbour and all-copy controls had no such clashes. These
 policies remain failed-quality research ablations, not production accelerators.
 Standard-memory mode is supported by the representative backend; earlier
 benchmark configuration used low-memory mode, but it is not required.
+
+## Decoder dependency pruning and token-only FFN sharing
+
+`representative_hidden_policy: decoder_dependencies` retains independent encoder
+and token-transformer states. It computes the backward closure of atom-attention
+neighbours needed by the representative outputs through the decoder. Decoder
+queries outside this closure are skipped; consumed neighbour states are computed
+independently, never replaced by copied states. Per-token upcast/downcast and
+complete representative tokens are required. In exact arithmetic this preserves
+the independent-heads output, not the all-copy averaged output. Floating-point
+kernel differences and complete sampled trajectories still require verification.
+
+`representative_hidden_policy: token_ffn` is a separate approximation: attention
+updates stay independent, but token-transformer FFN increments are computed on
+the representative and added to each copy. Atom encoder/decoder remain independent.
+This opt-in prototype supports standard memory only and is not an exact reuse.
+Neither experiment changes the public default.
