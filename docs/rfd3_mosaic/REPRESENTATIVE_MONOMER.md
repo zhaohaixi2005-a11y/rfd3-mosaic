@@ -145,3 +145,49 @@ updates stay independent, but token-transformer FFN increments are computed on
 the representative and added to each copy. Atom encoder/decoder remain independent.
 This opt-in prototype supports standard memory only and is not an exact reuse.
 Neither experiment changes the public default.
+
+H100 checkpoint experiment 5999320 used fixed LHD101 poses 0/8, seed 42,
+standard memory, 50 scheduled times (49 denoiser calls), and no iterative repairs.
+The second, warmed round measured the following seconds (pose 0 / pose 8):
+
+| Policy | Complete generation | Denoiser | Interchain CA pairs < 3 A |
+| --- | --- | --- | --- |
+| all-copy | 10.456 / 8.969 | 7.178 / 6.291 | 0 / 0 |
+| independent representative heads | 10.704 / 9.065 | 7.236 / 6.357 | 0 / 0 |
+| decoder dependencies | 9.819 / 8.538 | 6.567 / 5.856 | 0 / 0 |
+| token FFN sharing | 10.969 / 9.133 | 7.358 / 6.464 | 36 / 51 |
+
+Generation includes input processing, sampling, geometry auditing and CIF output;
+model loading, queue time and pose preparation are excluded. These are two-pose
+smoke timings, not a statistically established throughput improvement. The
+decoder variant saved 4.8–6.1% versus all-copy generation and 5.8–8.3% versus
+independent representative heads. It retains full encoder/token computation.
+At the first call, pose 0 decoder query counts were 5682, 5329, 1896 out of 5688
+atoms: early layers still need almost all neighbours. Query counts vary by step.
+
+The two first-round decoder cases aborted on a 1e-4 full-forward comparison;
+14 of 16 planned structures were generated. Follow-up job 5999366 generated both
+decoder cases while recording discrepancies instead of aborting. Importantly,
+repeating the independent full forward on identical inputs also failed this
+threshold: first-call coordinate maxima were 0.00305/0.00952 A. TF32 was already
+disabled. Thus these comparisons neither establish numerical equivalence nor
+attribute the discrepancies uniquely to pruning. Sequence-logit differences also
+remain measurable.
+
+Follow-up job 5999380 isolates the decoder with identical input tensors at
+denoiser calls 1 and 40, including both recycling passes. Pose 8 representative
+atom/token outputs match exactly in those checks. Pose 0 atom states pass
+`atol=rtol=1e-4` (maximum absolute difference 1.07e-4, RMS at most 3.01e-6),
+but token states do not: maximum absolute difference 9.77e-4, RMS at most 2.93e-5.
+These small decoder discrepancies support the dependency approach but do not
+establish strict full-network numerical equivalence. Both additional structures
+have zero CA clashes and zero CA distance outliers. Across the main experiment
+and two diagnostic follow-ups, 18 structures were generated and two aborted
+cases remain in the results ledger. Diagnostic forward calls are excluded from
+the warmed performance table above.
+
+Both warmed decoder structures have zero CA distance outliers at 3.3–4.3 A,
+but fail absolute backbone geometry auditing; the nonadjacent heavy-atom pair
+counts below 2 A are 6/3. Neither CA checks nor two successful repeats certify
+folding or broad quality equivalence. Token FFN sharing failed the clash screen
+in both rounds and is not a production speedup.
