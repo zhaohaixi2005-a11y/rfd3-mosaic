@@ -250,3 +250,85 @@ but fail absolute backbone geometry auditing; the nonadjacent heavy-atom pair
 counts below 2 A are 6/3. Neither CA checks nor two successful repeats certify
 folding or broad quality equivalence. Token FFN sharing failed the clash screen
 in both rounds and is not a production speedup.
+
+### Cache cause and output-overhead follow-up (2026-12-09)
+
+H100 jobs 5999873 (16 outputs) and 5999894 (24 outputs), plus A40 job
+18543008 (28 outputs), completed with a pinned native RFD3 and all-copy control
+in every allocation. These remain two poses with diagnostic repeats, not 68
+independent poses. Runtime source for the overhead optimization is `206562f`;
+native remains `551a901`, uncached comparison `2c1c1c7`, and cache `4e4981b`.
+
+The earlier sidechain failures should not be attributed directly to incorrect
+cache arithmetic. H100 job 5999873 compared cached and uncached attention on
+identical inputs at every denoiser call, including recycling: all 882 comparisons
+were bitwise equal. Repeating the original `LinearEmbedWithPool` reduction on
+identical CUDA inputs differed by up to 1.90735e-6. Enforcing deterministic
+algorithms rejected `index_reduce_cuda`. This reduction also exists in pinned
+upstream RFD3. See the [PyTorch CUDA reproducibility note](https://docs.pytorch.org/docs/2.15/generated/torch.Tensor.index_reduce_.html).
+
+A benchmark-only intervention gathered atoms into fixed-order token slots and
+summed them in a fixed order. With this intervention, cached and uncached pruning
+matched bitwise at **all 49 calls in each of four complete trajectories on H100**:
+coordinates, sequence logits, sequence indices and final coordinates. Repeats of
+each fixed-order method also matched. A40 reproduced the four paired trajectory
+matches. On identical network inputs, restoring the original reduction again
+introduced discrepancies, while fixed-order repeats and cache-on/off comparisons
+were exact. This identifies the reduction as a cause of the observed numerical
+instability; it is not a general proof covering other inputs, hardware or kernels.
+Fixed-order pooling is diagnostic code only, not a production default change.
+
+The instability is not confined to small final-coordinate roundoff. In job
+5999873, uncached decoder repeats shared the exact first-noise hash but differed
+by 2.938/0.412 A in representative CA RMSD without alignment for poses 0/8, with
+66/17 changed residue identities. All-copy repeats differed by 0.070/0.125 A.
+These small repeat counts do not establish general comparative stability.
+
+Cached pose 8 passed its sidechain audit in one rerun and failed in the other;
+the failed residue differed from the preceding experiment. Switching back to
+uncached pruning does not remove the underlying reduction nondeterminism.
+Keep the cache experimental and all-copy as the public default.
+
+The overhead change retains all checks and cutoffs. It computes the legacy
+all-protein and backbone clash statistics from the same 256-row distance blocks,
+instead of computing two complete dense distance matrices. Export auditing
+reuses known residue-start positions rather than repeatedly searching the atom
+list. Decoder dependency construction also omits its final, unused closure
+expansion; every consumed query set remains unchanged.
+
+Same-allocation warmed H100 job 5999894, seconds for poses 0 / 8:
+
+| Method | Complete generation | Denoiser |
+| --- | --- | --- |
+| pinned native RFD3 | 9.442 / 8.141 | 7.218 / 6.335 |
+| Mosaic all-copy | 10.334 / 8.868 | 7.109 / 6.213 |
+| original decoder pruning | 9.885 / 8.463 | 6.506 / 5.762 |
+| pruning with overhead optimization | 9.249 / 8.033 | 6.451 / 5.728 |
+
+This is a 6.4% / 5.1% generation reduction for these cases. Legacy clash
+statistics fell from 1.064 / 0.721 s to 0.482 / 0.352 s. The earlier ~1.57 s
+wrapper category primarily contained CPU metrics and export geometry auditing,
+not device transfer: transfer took ~0.0013 s. Input/features/initialization,
+symmetry constraints, final geometry checks and file output remain active.
+Queueing, model loading and pose preparation are excluded; phase hooks synchronize
+CUDA and add measurement overhead. Native and Mosaic still differ in symmetry,
+noise and fixed-motif semantics.
+
+A40 total-time gains were only 0.4% / 0.7% (18.500 / 15.094 s to
+18.425 / 14.985 s), so do not generalize the H100 percentages to other hosts.
+Both benchmark batches compare before/after metric and export-audit dictionaries
+on the exact same generated arrays; every field matched. Local validation passed
+44 tests and 9 subtests, plus metric and audit equivalence on 16 exported CIFs.
+
+This establishes preserved checking behavior, **not a general structure-quality
+claim**. Both warmed optimized H100 cases had zero CA clashes and passed the
+sidechain audit, but pose 8 failed absolute backbone auditing and had 15
+nonadjacent heavy-atom clash pairs (the uncached comparator had 3). Pose 0 passed
+those checks with zero such pairs. Nondeterministic trajectories and two poses
+cannot resolve quality distributions. No folding validation was performed; no
+repair or filtering gate was removed or loosened, and no experimental method was
+promoted or pushed to the lab branch.
+
+Evidence is in sibling review directories `cache-cause-20261209`,
+`decoder-overhead-20261209` and `cache-a40-20261209`, including frozen manifests,
+raw timings, full geometry diagnostics, exact-input checks and labeled CIFs.
