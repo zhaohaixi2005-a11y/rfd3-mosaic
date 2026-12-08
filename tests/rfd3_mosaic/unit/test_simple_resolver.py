@@ -745,13 +745,14 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
                     str(self.root / "portable-runs"),
                     "--campaign",
                     "portable-campaign",
+                    "--low-memory",
                     "--defer-runtime-preflight",
                     "--dry-run",
                 ]
             )
 
         resolver.assert_called_once()
-        self.assertEqual(resolver.call_args.args[1], resolution_directory)
+        self.assertEqual(resolver.call_args.args[1], resolution_directory.resolve())
         self.assertEqual(resolver.call_args.kwargs["pose_samples"], 1)
         self.assertEqual(resolver.call_args.kwargs["timesteps"], 50)
         self.assertEqual(resolver.call_args.kwargs["top_count"], 1)
@@ -762,6 +763,7 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
             output_directory=None,
             run_root=self.root / "portable-runs",
             campaign="portable-campaign",
+            low_memory=True,
             dry_run=True,
             defer_runtime_preflight=True,
         )

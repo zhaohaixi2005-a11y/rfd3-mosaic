@@ -634,7 +634,7 @@ class UserSamplingSpec(StrictModel):
     )
     seed: Annotated[int, Field(ge=0)] = 42
     preset: Literal["exact_mosaic"] = "exact_mosaic"
-    low_memory_mode: bool = True
+    low_memory_mode: bool = False
     execution_backend: Literal[
         "explicit_all_copy",
         "local_neighbourhood",

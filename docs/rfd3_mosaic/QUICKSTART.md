@@ -57,6 +57,19 @@ architecture from the structure alone.
 rfd3-mosaic run my-design.yaml
 ```
 
+The default is standard-memory, all-copy inference (`low_memory_mode: false`,
+`execution_backend: explicit_all_copy`), with 50 timesteps. Opt into the
+memory-saving path only when needed:
+
+```bash
+rfd3-mosaic run my-design.yaml --low-memory
+```
+
+This saves GPU memory but may increase runtime. The flag overrides
+`sampling.low_memory_mode` in the YAML for this run. Use `--no-low-memory`
+to force standard memory for an older YAML that explicitly enables it.
+Both flags also work with `plan`, `validate`, and `render`.
+
 `run` validates the declaration and freezes its compiled input before
 inference. Standalone `plan my-design.yaml` and `validate my-design.yaml` are
 available for inspection and diagnosis; they are optional steps.

@@ -24,7 +24,7 @@ sampling:
   timesteps: 50
   seed: 960
   preset: exact_mosaic
-  low_memory_mode: true
+  low_memory_mode: false
   execution_backend: explicit_all_copy
 
 resources:

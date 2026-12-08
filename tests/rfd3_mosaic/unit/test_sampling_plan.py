@@ -29,6 +29,7 @@ class SamplingPlanTestCase(unittest.TestCase):
         self.assertEqual(plan.diffusion.seed, 17)
         self.assertEqual(plan.diffusion.timesteps, 50)
         self.assertEqual(plan.diffusion.designs, 1)
+        self.assertFalse(plan.diffusion.low_memory_mode)
         self.assertEqual(assembly_initialization_payload(plan), (None, {}))
 
     def test_compiles_user_requested_design_count(self) -> None:

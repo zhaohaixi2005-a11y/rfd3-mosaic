@@ -72,6 +72,30 @@ class UserDesignConstraintTestCase(unittest.TestCase):
         self,
     ) -> None:
         self.assertEqual(design().resources.profile, "local")
+        self.assertFalse(design().sampling.low_memory_mode)
+        self.assertEqual(design().sampling.execution_backend, "explicit_all_copy")
+
+    def test_memory_flags_override_public_yaml_without_rewriting_it(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "motif.pdb").write_text("END\n")
+            config = root / "design.yaml"
+            for configured, flag, expected in (
+                (False, "--low-memory", True),
+                (True, "--no-low-memory", False),
+                (True, None, True),
+                (False, None, False),
+            ):
+                with self.subTest(configured=configured, flag=flag):
+                    config.write_text(yaml.safe_dump({
+                        "name": "memory-mode", "input": "motif.pdb", "symmetry": "C3",
+                        "sampling": {"low_memory_mode": configured},
+                    }))
+                    original = config.read_bytes()
+                    with patch("rfd3_mosaic.cli._print_public_design_plan") as display:
+                        main(["plan", str(config)] + ([flag] if flag else []))
+                    self.assertIs(display.call_args.args[0].sampling.low_memory_mode, expected)
+                    self.assertEqual(config.read_bytes(), original)
 
     @staticmethod
     def _expert_supplied_interface(**updates: object) -> UserDesignSpec:

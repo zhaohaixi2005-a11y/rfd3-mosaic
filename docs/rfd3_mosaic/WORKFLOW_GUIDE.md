@@ -359,7 +359,7 @@ sampling:
   timesteps: 50
   designs: 50
   seed: 42000
-  low_memory_mode: true
+  low_memory_mode: false
   is_non_loopy: true
   plddt_enhanced: true
   dump_trajectories: false

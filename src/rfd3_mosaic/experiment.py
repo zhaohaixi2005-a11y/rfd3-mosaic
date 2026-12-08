@@ -568,6 +568,7 @@ def resolve_experiment(
     path: str | Path,
     *,
     profile_override: str | Path | None = None,
+    low_memory_override: bool | None = None,
 ) -> ResolvedExperiment:
     """Load, validate and resolve an experiment without changing state."""
 
@@ -704,6 +705,8 @@ def resolve_experiment(
     sampling = raw.get("sampling") or {}
     if not isinstance(sampling, dict):
         raise ValueError("sampling must be a mapping")
+    if low_memory_override is not None:
+        sampling = {**sampling, "low_memory_mode": low_memory_override}
     _reject_unknown(
         sampling,
         {
@@ -754,7 +757,7 @@ def resolve_experiment(
         ),
         "seed": _nonnegative_integer(sampling.get("seed", 42), "sampling.seed"),
         "low_memory_mode": _boolean(
-            sampling.get("low_memory_mode", True),
+            sampling.get("low_memory_mode", False),
             "sampling.low_memory_mode",
         ),
         "execution_backend": backend,

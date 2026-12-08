@@ -438,7 +438,7 @@ def _enumerate_mixed_component_interface_candidates(
                     "timesteps": timesteps,
                     "seed": seed_start + len(candidates),
                     "preset": "exact_mosaic",
-                    "low_memory_mode": True,
+                    "low_memory_mode": False,
                     "execution_backend": "explicit_all_copy",
                 },
                 "resources": intent.resources.model_dump(
@@ -1081,7 +1081,7 @@ def _enumerate_single_supplied_hyperedge_candidates(
                 "timesteps": timesteps,
                 "seed": seed_start + len(candidates),
                 "preset": "exact_mosaic",
-                "low_memory_mode": True,
+                "low_memory_mode": False,
                 "execution_backend": "explicit_all_copy",
             },
             "resources": intent.resources.model_dump(
@@ -2176,7 +2176,7 @@ def _enumerate_multi_seed_candidates(
                                 "timesteps": timesteps,
                                 "seed": seed_start + candidate_index,
                                 "preset": "exact_mosaic",
-                                "low_memory_mode": True,
+                                "low_memory_mode": False,
                                 "execution_backend": "explicit_all_copy",
                             },
                             "resources": intent.resources.model_dump(
@@ -2567,7 +2567,7 @@ def enumerate_simple_design_candidates(
                         "timesteps": timesteps,
                         "seed": seed_start + candidate_index,
                         "preset": "exact_mosaic",
-                        "low_memory_mode": True,
+                        "low_memory_mode": False,
                         "execution_backend": "explicit_all_copy",
                     },
                     "resources": intent.resources.model_dump(
