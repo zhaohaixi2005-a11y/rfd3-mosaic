@@ -7,7 +7,7 @@ It is scoped to the published LHD101 C3 interface and two exact input-file
 encodings. The public source revision is not the historical `1479db7` variant.
 
 ```sh
-rfd3-mosaic prepare-poses examples/rfd3_mosaic/simple_interface_seed.yaml --output-dir ./lhd101-poses --count 10 --seed 0
+rfd3-mosaic prepare-poses examples/rfd3_mosaic/simple_interface_seed.yaml --output-dir ./lhd101-poses --count 1000 --seed 0
 rfd3-mosaic run ./lhd101-poses/trial-0000/mosaic.yaml
 ```
 
@@ -19,3 +19,18 @@ preserves individual draw IDs and failures. Pose RNG is independent of Mosaic's
 diffusion RNG. This is an initialization change, not a replacement of the
 RFdiffusion3 diffusion process or output gates. It does not promise conformational
 quality, successful generation, or parity with the original RFdiffusion model.
+
+The laboratory branch defaults to `--method hoyeung --count 1000`.
+Preparation writes 1000 independent pose tasks and a ledger; it does not launch
+1000 GPU jobs. Explicit smaller counts are supported for smoke checks. Counts up
+to 4096 are supported. This is 1000 unranked draws, not a best-of-1000 shortlist.
+
+For other structures/symmetries, select the retained generic geometry method:
+
+```sh
+rfd3-mosaic prepare-poses design.yaml --method geometry --output-dir ./poses --candidates 1000 --count 4
+```
+
+The generic method requires an explicitly variable pose distribution. Its default
+candidate budget is now 1000. Unsupported Ho-Yeung inputs fail explicitly; there
+is no silent fallback to a different initializer. Neither method runs diffusion.

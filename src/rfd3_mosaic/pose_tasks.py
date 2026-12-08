@@ -148,7 +148,7 @@ def prepare_pose_tasks(
     output_directory: Path,
     *,
     count: int = 4,
-    candidates: int = 32,
+    candidates: int = 1000,
     seed: int = 0,
     minimum_separation: float = 1.0,
     progress: Callable[[str], None] | None = None,

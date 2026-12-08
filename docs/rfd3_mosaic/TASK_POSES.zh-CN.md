@@ -1,5 +1,7 @@
 # 任务、初始 pose 与刚体移动
 
+实验室分支的 `prepare-poses` 默认使用 Ho-Yeung LHD101/C3 初始化，准备 1000 个独立构象，全部保留且不启动 GPU。详见 [Ho-Yeung 初始化](HO_YEUNG_LHD101_C3.md)。下文通用几何筛选须显式指定 `--method geometry`。
+
 ## 一个任务只使用一个起始 pose
 
 一份 `design.yaml` 是一个任务。`sampling.designs: 1000` 表示从同一套
@@ -38,15 +40,15 @@ preferences:
 ```
 
 ```bash
-rfd3-mosaic prepare-poses design.yaml \
+rfd3-mosaic prepare-poses design.yaml --method geometry \
   --output-dir tasks \
   --count 4 \
-  --candidates 32 \
+  --candidates 1000 \
   --seed 100 \
   --minimum-separation 1.0
 ```
 
-该 CPU 命令在声明范围中尝试 32 个候选，最多写出 4 份不同起始 pose 的任务 YAML。
+该 CPU 命令在声明范围中尝试 1000 个候选，最多写出 4 份不同起始 pose 的任务 YAML。
 运行输出中列出的每条 `rfd3-mosaic run ...` 命令即可。每个任务仍生成 1000 份结构，
 不会把这 1000 份分配到 4 个 pose。`--profile` 可在各任务运行时指定。
 
