@@ -32,6 +32,7 @@ global_logger = RankedLogger(__name__, rank_zero_only=False)
 
 _SAMPLER_DIAGNOSTIC_KEYS = (
     "representative_monomer_diagnostics",
+    "geometry_postprocess_diagnostics",
     "motif_mobility_diagnostics",
     "graph_interface_guidance_diagnostics",
     "scaffold_core_guidance_diagnostics",

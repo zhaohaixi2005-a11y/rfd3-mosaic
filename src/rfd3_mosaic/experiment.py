@@ -537,6 +537,7 @@ def build_execution_plan(experiment: ResolvedExperiment) -> dict[str, Any]:
             "seed": sampling["seed"],
             "seed_role": "rfd3_diffusion_rng",
             "execution_backend": sampling["execution_backend"],
+            "geometry_postprocess": sampling["geometry_postprocess"],
             "neighbour_radius": sampling["neighbour_radius"],
             "dump_trajectories": sampling["dump_trajectories"],
             "scaffold_packing": sampling["scaffold_packing"],
@@ -713,6 +714,7 @@ def resolve_experiment(
             "seed",
             "low_memory_mode",
             "execution_backend",
+            "geometry_postprocess",
             "neighbour_radius",
             "dump_trajectories",
             "scaffold_packing",
@@ -737,6 +739,9 @@ def resolve_experiment(
             "sampling.preset=official_rfd3 requires "
             "execution_backend=explicit_all_copy"
         )
+    geometry_postprocess = str(sampling.get("geometry_postprocess", "check_only"))
+    if geometry_postprocess not in {"check_only", "repair"}:
+        raise ValueError("sampling.geometry_postprocess must be check_only or repair")
     resolved_sampling = {
         "preset": preset,
         "timesteps": timesteps,
@@ -753,6 +758,7 @@ def resolve_experiment(
             "sampling.low_memory_mode",
         ),
         "execution_backend": backend,
+        "geometry_postprocess": geometry_postprocess,
         "neighbour_radius": _nonnegative_integer(
             sampling.get("neighbour_radius", 1),
             "sampling.neighbour_radius",

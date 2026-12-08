@@ -531,6 +531,16 @@ def _sampler_dispatch_overrides(
     for argument in _resolved_guidance_overrides(rfd3_input):
         name, value = argument.removeprefix("++inference_sampler.").split("=", 1)
         sampler[name] = yaml.safe_load(value)
+    postprocess = sampling.get("geometry_postprocess", "check_only")
+    if postprocess not in {"check_only", "repair"}:
+        raise ValueError("sampling.geometry_postprocess must be check_only or repair")
+    repair = postprocess == "repair"
+    if not repair and sampler.get("enable_final_covalent_graph_refinement", False):
+        raise ValueError("Final covalent refinement requires geometry_postprocess=repair")
+    sampler["enable_generated_peptide_geometry_repair"] = repair
+    sampler["enable_generated_covalent_geometry_repair"] = repair
+    if not repair:
+        sampler["enable_generated_polymer_continuity_guidance"] = False
     return sampler
 
 

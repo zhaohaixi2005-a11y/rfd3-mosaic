@@ -114,3 +114,9 @@ workflow. For an explicitly supplied complete backbone, experimental
 [`prepare-scaffold`](COMPLETE_SCAFFOLD.zh-CN.md) provides reference-conditioned
 partial diffusion with locked or coupled mobile seeds; this is an optional
 workflow with its own supported scope.
+
+Public runs use 50 timesteps and `sampling.geometry_postprocess: check_only` by
+default: generate, restore hard constraints, audit and export. Iterative C-alpha,
+peptide and covalent repair is optional with `geometry_postprocess: repair`.
+Failed geometry remains flagged in output metadata; disabling repair does not
+turn failed checks into passes.

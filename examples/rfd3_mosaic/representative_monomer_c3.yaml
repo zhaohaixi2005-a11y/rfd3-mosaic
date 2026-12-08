@@ -1,4 +1,4 @@
-# Experimental query-only inference. See docs/rfd3_mosaic/REPRESENTATIVE_MONOMER.md.
+# Experimental representative-output inference with updated neighbour context. See docs/rfd3_mosaic/REPRESENTATIVE_MONOMER.md.
 schema_version: 1
 name: representative-monomer-lhd101-c3
 input: lhd101_c3/inputs/7mwr_interface.pdb
@@ -20,6 +20,7 @@ constraints:
 sampling:
   execution_backend: representative_monomer
   timesteps: 50
+  geometry_postprocess: check_only
   seed: 42
 resources:
   profile: local

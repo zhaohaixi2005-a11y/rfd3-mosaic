@@ -158,33 +158,6 @@ class RepresentativeMonomerTest(unittest.TestCase):
             )
         torch.testing.assert_close(full, selected_all)
 
-    def test_hidden_states_broadcast_by_orbit_after_each_block(self):
-        f = features(master=2)
-        permutation = torch.randperm(12)
-        for key in ("sym_entity_id", "sym_transform_id", "is_sym_asu", "sym_orbit_slot",
-                    "atom_to_token_map", "is_ca", "ref_element",
-                    "is_motif_atom_with_fixed_coord", "is_motif_atom_with_fixed_seq"):
-            f[key] = f[key][permutation]
-        context = build_representative_monomer(f, torch.zeros(2, 12, 3))
-        for query, mapping in ((context.atoms, context.atom_query_slots),
-                               (context.tokens, context.token_query_slots)):
-            net = LocalAtomTransformer(16, 8, 4, {
-                "n_head": 4, "dropout": 0.0,
-                "no_residual_connection_between_attention_and_transition": False,
-            }, 3).eval()
-            states, cond, pairs = torch.randn(2, 12, 16), torch.randn(2, 12, 8), torch.randn(12, 12, 4)
-            indices = torch.arange(12).expand(2, 12, 12)
-            observed = []
-            for block in net.blocks:
-                block.register_forward_hook(lambda m, x, y: observed.append(y.detach().clone()))
-            with torch.no_grad():
-                result = net(states, cond, pairs, indices=indices,
-                             query_indices=query, query_to_full=mapping)
-            self.assertEqual(len(observed), 3)
-            for output in observed:
-                torch.testing.assert_close(output, output[:, query][:, mapping], atol=0, rtol=0)
-            self.assertGreater((result - states).abs().max().item(), 1e-5)
-
     def test_chunked_pairs_match_full_rows_with_masks_and_cache(self):
         embedder = create_chunked_embedders(8)
         f = features(size=48)
@@ -244,7 +217,8 @@ class RepresentativeMonomerTest(unittest.TestCase):
                 f_ref=None,
             )
         self.assertEqual(len(calls), 2)
-        self.assertEqual(calls[0]["query_atoms"], 4)
+        self.assertEqual(calls[0]["query_atoms"], 12)
+        self.assertEqual(calls[0]["output_atoms"], 4)
         self.assertEqual(calls[0]["context_atoms"], 12)
         self.assertEqual(output["X_L"].shape, (1, 12, 3))
         context = build_representative_monomer(f, output["X_L"])
@@ -341,9 +315,9 @@ class RepresentativeMonomerTest(unittest.TestCase):
         synchronized_blocks = []
         from rfd3.model.layers.blocks import StructureLocalAtomTransformerBlock
         def verify_sync(module, args, kwargs, output):
-            mapping, query = kwargs.get("query_to_full"), kwargs.get("query_indices")
-            if mapping is not None:
-                torch.testing.assert_close(output, output[:, query][:, mapping], atol=0, rtol=0)
+            query = kwargs.get("query_indices")
+            if query is not None:
+                self.assertEqual(len(query), args[0].shape[1])
                 synchronized_blocks.append(len(query))
         for block in model.modules():
             if isinstance(block, StructureLocalAtomTransformerBlock):
@@ -375,8 +349,8 @@ class RepresentativeMonomerTest(unittest.TestCase):
                 X_noisy_L=x, t=torch.tensor([2.0]), f=f, P_LL=pairs, **initial
             )
         self.assertEqual(head_counts, [8, 8, 8, 8, 24, 24])
-        self.assertEqual(synchronized_blocks.count(8), 12)
-        self.assertEqual(synchronized_blocks.count(4), 8)
+        self.assertEqual(synchronized_blocks.count(24), 12)
+        self.assertEqual(synchronized_blocks.count(12), 8)
         for key in ("X_L", "sequence_logits_I"):
             torch.testing.assert_close(dense[key], chunked[key])
             self.assertTrue(torch.isfinite(dense[key]).all())
@@ -410,8 +384,8 @@ class RepresentativeMonomerTest(unittest.TestCase):
                 },
             )
         diagnostics = report["runtime_feature_audit"]["representative_monomer"]
-        self.assertEqual(diagnostics["context_atoms"], 3 * diagnostics["query_atoms"])
-        self.assertEqual(diagnostics["context_tokens"], 3 * diagnostics["query_tokens"])
+        self.assertEqual(diagnostics["context_atoms"], 3 * diagnostics["output_atoms"])
+        self.assertEqual(diagnostics["context_tokens"], 3 * diagnostics["output_tokens"])
 
     def test_hoyeung_both_neighbour_directions_native_preflight(self):
         import tempfile

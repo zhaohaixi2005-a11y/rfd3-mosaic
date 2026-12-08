@@ -105,7 +105,7 @@ def test_worker_preflight_and_native_hydra_command_bind_same_sampler(tmp_path, l
     path = tmp_path / "input.json"
     path.write_text(json.dumps({"design": example}))
     sampling = {"sampler": {**EXACT, "allow_realignment": False}, "timesteps": 50,
-                "execution_backend": "explicit_all_copy", "neighbour_radius": 2}
+                "execution_backend": "explicit_all_copy", "neighbour_radius": 2, "geometry_postprocess": "repair"}
     if legacy:
         sampling["sampler"].update(symmetry_state_mode="legacy_asu", symmetry_noise_mode="independent")
     checked = _sampler_dispatch_overrides(sampling, path)
