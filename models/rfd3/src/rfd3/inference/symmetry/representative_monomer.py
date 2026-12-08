@@ -115,9 +115,10 @@ def decoder_query_dependencies(indices, output_atoms, n_blocks):
     """
     required = output_atoms
     result = []
-    for _ in range(n_blocks):
+    for layer in range(n_blocks):
         result.append(required)
-        required = torch.unique(torch.cat((required, indices[:, required].reshape(-1))))
+        if layer + 1 < n_blocks:
+            required = torch.unique(torch.cat((required, indices[:, required].reshape(-1))))
     return tuple(reversed(result))
 
 

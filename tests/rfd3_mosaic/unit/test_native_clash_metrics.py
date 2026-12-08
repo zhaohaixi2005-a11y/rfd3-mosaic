@@ -64,3 +64,32 @@ def test_legacy_backbone_scope_excludes_oxygen_but_all_protein_scope_includes_it
     measured = get_clash_metrics(array)
     assert measured["n_clashing.interresidue_clashes_w_backbone"] == 0
     assert measured["n_clashing.interresidue_clashes_w_sidechain"] == 1
+
+
+@pytest.mark.parametrize("count", [255, 256, 257, 513])
+@pytest.mark.parametrize("cutoff", [1.5, 0.0, 1000.0])
+def test_blocked_counts_match_legacy_dense_reference(count, cutoff):
+    """Cross-block pairs and the historical masked-distance sentinel survive."""
+    rng = np.random.default_rng(731)
+    array = _atoms(
+        rng.normal(size=(count, 3)),
+        residue_ids=rng.integers(-10, 40, count),
+        chain_ids=rng.integers(0, 3, count),
+        atom_names=rng.choice(["N", "CA", "C", "O", "CB"], count).tolist(),
+    )
+    # Include threshold-boundary coordinates across a block boundary.
+    array.coord[0] = [0, 0, 0]
+    array.coord[-1] = [1.5, 0, 0]
+    array.chain_iid[-1] = 4
+    distances = np.linalg.norm(array.coord[:, None] - array.coord[None], axis=-1)
+    mask = np.triu(np.ones_like(distances), k=1).astype(bool)
+    mask[(array.chain_iid[:, None] == array.chain_iid[None, :])
+         & (np.abs(array.res_id[:, None] - array.res_id[None, :]) <= 1)] = False
+    distances[~mask] = 999
+    expected_all = int((distances.min(axis=-1) < cutoff).sum())
+    backbone = np.isin(array.atom_name, ["N", "CA", "C"])
+    distances[~(backbone[:, None] & backbone[None, :])] = 999
+    expected_backbone = int((distances.min(axis=-1) < cutoff).sum())
+    measured = get_clash_metrics(array, clash_threshold=cutoff)
+    assert measured["n_clashing.interresidue_clashes_w_sidechain"] == expected_all
+    assert measured["n_clashing.interresidue_clashes_w_backbone"] == expected_backbone
