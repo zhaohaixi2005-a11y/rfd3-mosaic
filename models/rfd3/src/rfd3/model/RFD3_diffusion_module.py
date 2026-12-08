@@ -195,9 +195,9 @@ class RFD3DiffusionModule(nn.Module):
                 "representative_monomer is an inference-only experimental backend"
             )
         if (representative_context is not None
-                and representative_context.hidden_policy == "token_ffn"
+                and representative_context.hidden_policy in {"token_ffn", "decoder_cached"}
                 and chunked_pairwise_embedder is not None):
-            raise ValueError("token_ffn prototype requires standard-memory inference")
+            raise ValueError("This hidden policy requires standard-memory inference")
         query_atoms = (None if representative_context is None else
                        representative_context.query_indices(chunked=chunked_pairwise_embedder is not None))
         atom_sync = {} if representative_context is None else representative_context.sync_options()
@@ -212,7 +212,7 @@ class RFD3DiffusionModule(nn.Module):
             n_attn_seq_neighbours=self.n_attn_seq_neighbours,
         )
         decoder_queries = None
-        if representative_context is not None and representative_context.hidden_policy == "decoder_dependencies":
+        if representative_context is not None and representative_context.hidden_policy in {"decoder_dependencies", "decoder_cached"}:
             from rfd3.inference.symmetry.representative_monomer import decoder_query_dependencies
             decoder_queries = decoder_query_dependencies(
                 f["attn_indices"], representative_context.atoms, self.decoder.n_blocks

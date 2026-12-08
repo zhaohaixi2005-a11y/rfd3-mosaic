@@ -24,6 +24,11 @@ class RepresentativeMonomer:
     hidden_policy: str = "independent"
 
     @cached_property
+    def atom_pair_bias_cache(self):
+        from rfd3.model.layers.representative_attention import StaticAtomPairBiasCache
+        return StaticAtomPairBiasCache()
+
+    @cached_property
     def atom_copy_slots(self):
         slots = torch.empty(self.atom_count, device=self.atoms.device, dtype=torch.long)
         for atoms, _, _, _ in self.copies:
@@ -46,6 +51,8 @@ class RepresentativeMonomer:
         return torch.arange(count, device=master.device) if chunked else None
 
     def sync_options(self, *, tokens=False):
+        if self.hidden_policy == "decoder_cached" and not tokens:
+            return {"pair_bias_cache": self.atom_pair_bias_cache}
         if self.hidden_policy in {"copy", "residual"}:
             return {"orbit_sync_slots": self.token_copy_slots if tokens else self.atom_copy_slots,
                     "orbit_sync_policy": self.hidden_policy}
@@ -85,7 +92,8 @@ class RepresentativeMonomer:
             "copy_count": len(self.copies),
             "context_policy": "full_assembly_keys_values; " + self.hidden_policy + "_neighbour_updates_each_block",
             "hidden_policy": self.hidden_policy,
-            "decoder_dependency_pruning": self.hidden_policy == "decoder_dependencies",
+            "decoder_dependency_pruning": self.hidden_policy in {"decoder_dependencies", "decoder_cached"},
+            "static_atom_pair_bias_cache": self.atom_pair_bias_cache.diagnostics() if self.hidden_policy == "decoder_cached" else None,
             "token_transition_only_sharing": self.hidden_policy == "token_ffn",
             "query_counts_scope": "encoder/token counts; decoder counts vary by layer under decoder_dependencies",
             "full_key_value_projections_retained": True,

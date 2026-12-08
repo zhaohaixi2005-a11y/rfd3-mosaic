@@ -243,6 +243,7 @@ class LocalAttentionPairBias(nn.Module):
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
         query_indices=None,
+        pair_bias_cache=None,
     ):
         """
         Q_L: [D, L, c_a]
@@ -262,12 +263,18 @@ class LocalAttentionPairBias(nn.Module):
                 X_L=X_L,
             )
 
+        projected_bias = None
+        if pair_bias_cache is not None:
+            if P_LL is None or chunked_pairwise_embedder is not None:
+                raise ValueError("Static atom pair-bias caching requires standard memory")
+            projected_bias = pair_bias_cache.project(self, P_LL)
         if query_indices is not None:
             from rfd3.model.layers.representative_attention import attend_representative
             return attend_representative(
                 self, Q_L, C_L, P_LL, query_indices, indices, f,
                 chunked_pairwise_embedder, initializer_outputs,
                 full=full,
+                projected_bias=projected_bias,
             )
 
         # Handle chunked P_LL computation
@@ -344,7 +351,7 @@ class LocalAttentionPairBias(nn.Module):
                     )  # [D, L, c]
                 else:
                     # Original full P_LL path
-                    b = self.to_b(P_LL)
+                    b = self.to_b(P_LL) if projected_bias is None else projected_bias
                     attn_out = sparse_pairbias_attention(
                         Q=q,
                         K=k,
