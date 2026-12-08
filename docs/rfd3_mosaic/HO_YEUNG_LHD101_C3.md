@@ -34,3 +34,7 @@ rfd3-mosaic prepare-poses design.yaml --method geometry --output-dir ./poses --c
 The generic method requires an explicitly variable pose distribution. Its default
 candidate budget is now 1000. Unsupported Ho-Yeung inputs fail explicitly; there
 is no silent fallback to a different initializer. Neither method runs diffusion.
+
+Mosaic defaults and the supplied public examples now use `timesteps: 50`.
+An explicit timestep count in an existing design is preserved during pose
+preparation; set it to 50 when using a previously saved 200-step configuration.

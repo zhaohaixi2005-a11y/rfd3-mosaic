@@ -625,7 +625,7 @@ class UserSamplingSpec(StrictModel):
         default=None,
         description="Validated complete-scaffold artifact from prepare-scaffold; locked full-group partial diffusion.",
     )
-    timesteps: Annotated[int, Field(ge=2, le=200)] = 200
+    timesteps: Annotated[int, Field(ge=2, le=200)] = 50
     designs: Annotated[int, Field(ge=1, le=10000)] = 1
     replicates_per_pose: Annotated[int, Field(ge=1, le=10000)] | None = Field(
         default=None,

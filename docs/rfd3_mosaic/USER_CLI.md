@@ -124,7 +124,7 @@ different poses. The equivalent YAML fields are:
 
 ```yaml
 sampling:
-  timesteps: 200
+  timesteps: 50
   designs: 100
   seed: 42
   dump_trajectories: false  # optional; trajectory files can be large

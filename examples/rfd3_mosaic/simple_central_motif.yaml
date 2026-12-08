@@ -27,7 +27,7 @@ constraints:
     selector: A12-20
 
 sampling:
-  timesteps: 200
+  timesteps: 50
   seed: 42
 
 resources:

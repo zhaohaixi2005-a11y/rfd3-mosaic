@@ -81,7 +81,7 @@ def initialize_design(
     c_length: int = 35,
     linker_minimum: int = 70,
     linker_maximum: int = 100,
-    timesteps: int = 200,
+    timesteps: int = 50,
     designs: int = 1,
     seed: int = 42,
     pose_radius_minimum: float | None = None,

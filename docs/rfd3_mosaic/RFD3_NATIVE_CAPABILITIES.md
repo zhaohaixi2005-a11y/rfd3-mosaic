@@ -108,7 +108,7 @@ The maintained public defaults are:
 
 ```yaml
 sampling:
-  timesteps: 200
+  timesteps: 50
   designs: 1
   seed: 42
   low_memory_mode: true

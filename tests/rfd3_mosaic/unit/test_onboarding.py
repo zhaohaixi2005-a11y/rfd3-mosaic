@@ -64,7 +64,7 @@ class OnboardingTestCase(unittest.TestCase):
                             "interface_area": "auto",
                             "component_motion": motion,
                         },
-                        "sampling": {"timesteps": 200, "designs": 1000, "seed": 42},
+                        "sampling": {"timesteps": 50, "designs": 1000, "seed": 42},
                         "resources": {"profile": "local"},
                         "output": {
                             "root": str((self.root / "runs").resolve()),
@@ -197,7 +197,7 @@ class OnboardingTestCase(unittest.TestCase):
             cavity="open",
             diversity="high",
             interface_area="large",
-            timesteps=50,
+            timesteps=75,
             seed=123,
             designs=50,
             linker_minimum=90,
@@ -222,7 +222,7 @@ class OnboardingTestCase(unittest.TestCase):
         self.assertEqual(
             payload["sampling"],
             {
-                "timesteps": 50,
+                "timesteps": 75,
                 "seed": 123,
                 "designs": 50,
                 "initial_pose": {
