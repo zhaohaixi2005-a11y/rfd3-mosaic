@@ -122,6 +122,36 @@ class RepresentativeMonomerTest(unittest.TestCase):
                     torch.testing.assert_close(rectangular_dense, expected)
                     self.assertGreater((other - actual).abs().max().item(), 1e-5)
 
+    def test_static_atom_pair_bias_cache_preserves_attention_and_invalidates(self):
+        from rfd3.model.layers.representative_attention import StaticAtomPairBiasCache
+        layer = LocalAttentionPairBias(16, 8, 4, 4).eval()
+        states = torch.randn(2, 12, 16)
+        cond = torch.randn(2, 12, 8)
+        indices = torch.arange(12).expand(2, 12, 12)
+        query = torch.tensor([1, 5, 8])
+        for batched in (False, True):
+            pairs = torch.randn(*((2,) if batched else ()), 12, 12, 4)
+            cache = StaticAtomPairBiasCache()
+            with torch.no_grad():
+                for selection in (None, query):
+                    expected = layer(states, cond, pairs, indices=indices, query_indices=selection)
+                    for _ in range(2):
+                        actual = layer(states, cond, pairs, indices=indices, query_indices=selection, pair_bias_cache=cache)
+                        torch.testing.assert_close(actual, expected)
+                self.assertEqual((cache.misses, cache.hits), (1, 3))
+                pairs.add_(torch.randn_like(pairs))
+                actual = layer(states, cond, pairs, indices=indices, pair_bias_cache=cache)
+                torch.testing.assert_close(actual, layer(states, cond, pairs, indices=indices))
+                self.assertEqual(cache.misses, 2)
+                layer.to_b.weight.add_(0.1)
+                actual = layer(states, cond, pairs, indices=indices, pair_bias_cache=cache)
+                torch.testing.assert_close(actual, layer(states, cond, pairs, indices=indices))
+                self.assertEqual(cache.misses, 3)
+                layer(states, cond, pairs.clone(), indices=indices, pair_bias_cache=cache)
+                self.assertEqual(cache.misses, 4)
+            with self.assertRaisesRegex(ValueError, 'no gradients'):
+                layer(states, cond, pairs, indices=indices, pair_bias_cache=cache)
+
     def test_only_master_queries_and_transitions_run(self):
         net = LocalAtomTransformer(
             16,
@@ -423,7 +453,7 @@ class RepresentativeMonomerTest(unittest.TestCase):
         self.assertEqual(ordinary["X_L"].shape, (1, 24, 3))
         for handle in sync_handles:
             handle.remove()
-        for policy in ('decoder_dependencies', 'token_ffn'):
+        for policy in ('decoder_dependencies', 'decoder_cached', 'token_ffn'):
             counts = []
             handles = [b.register_forward_pre_hook(
                 lambda m, args, kw: counts.append((len(kw['query_indices']) if kw.get('query_indices') is not None else args[0].shape[1], args[0].shape[1])), with_kwargs=True
@@ -431,7 +461,7 @@ class RepresentativeMonomerTest(unittest.TestCase):
             with torch.no_grad():
                 optimized = model(X_noisy_L=x, t=torch.tensor([2.0]), f=f, P_LL=pairs,
                                   representative_context=replace(context, hidden_policy=policy), **initial)
-            if policy == 'decoder_dependencies':
+            if policy in ('decoder_dependencies', 'decoder_cached'):
                 for key in ('X_L', 'sequence_logits_I'):
                     torch.testing.assert_close(optimized[key], dense[key], atol=1e-5, rtol=1e-5)
                 self.assertEqual(counts[-1], (8, 24))

@@ -157,6 +157,17 @@ the representative and added to each copy. Atom encoder/decoder remain independe
 This opt-in prototype supports standard memory only and is not an exact reuse.
 Neither experiment changes the public default.
 
+`representative_hidden_policy: decoder_cached` adds a sampling-run-local cache
+of atom encoder/decoder pair-bias projections to decoder dependency pruning.
+Only immutable initializer `P_LL` is cached; noisy coordinates, attention-neighbour
+indices, hidden states and time-dependent token-pair features are recomputed.
+This requires standard memory, eval mode and disabled gradients. Cache entries
+retain tensor identity and track ordinary tensor/weight versions and autocast
+dtype. Inference tensors have no version counter, so their initializer immutability
+is a caller contract. A fresh representative context isolates every sampling run.
+The cache retains additional full atom-pair bias tensors and may increase memory;
+trained-checkpoint quality, memory and speed must be measured before promotion.
+
 H100 checkpoint experiment 5999320 used fixed LHD101 poses 0/8, seed 42,
 standard memory, 50 scheduled times (49 denoiser calls), and no iterative repairs.
 The second, warmed round measured the following seconds (pose 0 / pose 8):
