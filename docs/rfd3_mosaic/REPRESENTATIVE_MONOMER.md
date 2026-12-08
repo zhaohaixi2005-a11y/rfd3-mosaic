@@ -78,3 +78,27 @@ checkpoint, pose, diffusion seed, 50-step schedule and precision. Separate model
 loading, input encoding, denoising and output/audit timings. Keep failures in the
 comparison and inspect backbone continuity, clashes, preserved motifs, symmetry,
 interface geometry and downstream sequence/refolding results.
+
+## LHD101 GPU smoke observation (2026-12-08)
+
+Two fixed Ho-Yeung poses (0 and 8), diffusion seed 42, 50 scheduled times
+(49 denoiser calls), the same checkpoint and H100 were compared. The frozen
+neighbour control had 129/72 interchain CA pairs below 3 A; per-block hidden
+state broadcast had 150/30. Broadcast therefore did not reliably remove
+clashes and must not be promoted as a validated quality fix.
+
+A benchmark-only control updated all hidden rows with each copy's own geometry,
+while keeping representative-only coordinate/sequence heads. Both outputs had
+zero interchain CA pairs below 3 A. This retains all-copy hidden computation;
+it is not evidence that hidden-state computation can be restricted to a monomer
+without quality loss. Vectorized pair construction reduced its denoising time
+to 19.2/16.1 seconds; complete inference took 80.2/56.6 seconds because physical
+geometry repair remained expensive. Zero CA clashes does not certify all-atom
+geometry, sequence designability or refolding.
+
+Exclusive phase profiling of the frozen controls found 55.87/29.93 seconds in
+CPU covalent geometry repair, compared with 10.33/9.37 seconds in denoising.
+These are newly instrumented replays, not retrospective subdivisions of earlier
+runs. The experimental backend and the all-copy production default remain
+separate. Neither single-step numerical agreement nor two-pose smoke results
+establish broad quality equivalence.
