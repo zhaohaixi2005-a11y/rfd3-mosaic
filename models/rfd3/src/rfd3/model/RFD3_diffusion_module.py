@@ -194,6 +194,10 @@ class RFD3DiffusionModule(nn.Module):
             raise ValueError(
                 "representative_monomer is an inference-only experimental backend"
             )
+        if (representative_context is not None
+                and representative_context.hidden_policy == "token_ffn"
+                and chunked_pairwise_embedder is not None):
+            raise ValueError("token_ffn prototype requires standard-memory inference")
         query_atoms = (None if representative_context is None else
                        representative_context.query_indices(chunked=chunked_pairwise_embedder is not None))
         atom_sync = {} if representative_context is None else representative_context.sync_options()
@@ -207,6 +211,12 @@ class RFD3DiffusionModule(nn.Module):
             n_attn_keys=self.n_attn_keys,
             n_attn_seq_neighbours=self.n_attn_seq_neighbours,
         )
+        decoder_queries = None
+        if representative_context is not None and representative_context.hidden_policy == "decoder_dependencies":
+            from rfd3.inference.symmetry.representative_monomer import decoder_query_dependencies
+            decoder_queries = decoder_query_dependencies(
+                f["attn_indices"], representative_context.atoms, self.decoder.n_blocks
+            )
 
         # ... Expand t tensors
         t_L = t.unsqueeze(-1).expand(-1, L) * (
@@ -253,6 +263,7 @@ class RFD3DiffusionModule(nn.Module):
         # ... Run forward with recycling
         recycled_features = self.forward_with_recycle(
             n_recycle,
+            decoder_queries=decoder_queries,
             representative_context=representative_context,
             X_noisy_L=X_noisy_L,
             R_L_uniform=R_L_uniform,
@@ -325,6 +336,7 @@ class RFD3DiffusionModule(nn.Module):
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
         representative_context=None,
+        decoder_queries=None,
         **_,
     ):
         query_atoms = (None if representative_context is None else
@@ -373,6 +385,7 @@ class RFD3DiffusionModule(nn.Module):
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
                 query_indices=query_atoms, **atom_sync,
+                dependency_queries=decoder_queries,
                 f=f,  # Pass f for chunked computation
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,
@@ -389,6 +402,7 @@ class RFD3DiffusionModule(nn.Module):
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
                 query_indices=query_atoms, **atom_sync,
+                dependency_queries=decoder_queries,
             )
 
         # ... Process outputs to positions update

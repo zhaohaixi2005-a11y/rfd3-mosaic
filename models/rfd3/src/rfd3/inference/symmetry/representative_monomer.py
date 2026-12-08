@@ -39,17 +39,20 @@ class RepresentativeMonomer:
 
     def query_indices(self, *, tokens=False, chunked=False):
         master = self.tokens if tokens else self.atoms
-        if self.hidden_policy != "independent":
+        if self.hidden_policy in {"copy", "residual"}:
             return master
         # Standard-memory independent updates should use the native dense kernel.
         count = self.token_count if tokens else self.atom_count
         return torch.arange(count, device=master.device) if chunked else None
 
     def sync_options(self, *, tokens=False):
-        if self.hidden_policy == "independent":
-            return {}
-        return {"orbit_sync_slots": self.token_copy_slots if tokens else self.atom_copy_slots,
-                "orbit_sync_policy": self.hidden_policy}
+        if self.hidden_policy in {"copy", "residual"}:
+            return {"orbit_sync_slots": self.token_copy_slots if tokens else self.atom_copy_slots,
+                    "orbit_sync_policy": self.hidden_policy}
+        if self.hidden_policy == "token_ffn" and tokens:
+            return {"shared_transition_queries": self.tokens,
+                    "shared_transition_slots": self.token_copy_slots}
+        return {}
 
     def expand_coordinates(self, master: torch.Tensor) -> torch.Tensor:
         rotation, translation = self.master_transform
@@ -73,21 +76,41 @@ class RepresentativeMonomer:
         return {
             "backend": "representative_monomer",
             "experimental": True,
-            "query_atoms": self.atom_count if self.hidden_policy == "independent" else len(self.atoms),
+            "query_atoms": len(self.atoms) if self.hidden_policy in {"copy", "residual"} else self.atom_count,
             "output_atoms": len(self.atoms),
             "context_atoms": self.atom_count,
-            "query_tokens": self.token_count if self.hidden_policy == "independent" else len(self.tokens),
+            "query_tokens": len(self.tokens) if self.hidden_policy in {"copy", "residual"} else self.token_count,
             "output_tokens": len(self.tokens),
             "context_tokens": self.token_count,
             "copy_count": len(self.copies),
             "context_policy": "full_assembly_keys_values; " + self.hidden_policy + "_neighbour_updates_each_block",
             "hidden_policy": self.hidden_policy,
+            "decoder_dependency_pruning": self.hidden_policy == "decoder_dependencies",
+            "token_transition_only_sharing": self.hidden_policy == "token_ffn",
+            "query_counts_scope": "encoder/token counts; decoder counts vary by layer under decoder_dependencies",
             "full_key_value_projections_retained": True,
             "full_pooling_and_decoder_upcast_retained": True,
             "full_token_pair_encoding_retained": True,
             "full_attention_neighbour_search_retained": True,
             "equivalent_to_all_copy": False,
         }
+
+
+def decoder_query_dependencies(indices, output_atoms, n_blocks):
+    """Exact backward closure of decoder row dependencies, unioned across batch.
+
+    Upcast and FFN are row/token-local. Attention reads the pre-block states of
+    each query and its indexed neighbours. Unneeded outputs can therefore be
+    omitted without replacing any consumed neighbour state by a copied state.
+    The sequence downcast must also be token-local; output_atoms must cover all
+    atoms of the representative tokens (validated by build_representative_monomer).
+    """
+    required = output_atoms
+    result = []
+    for _ in range(n_blocks):
+        result.append(required)
+        required = torch.unique(torch.cat((required, indices[:, required].reshape(-1))))
+    return tuple(reversed(result))
 
 
 def build_representative_monomer(

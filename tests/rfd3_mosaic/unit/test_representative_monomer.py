@@ -5,7 +5,7 @@ import unittest
 from dataclasses import replace
 
 import torch
-from rfd3.inference.symmetry.representative_monomer import build_representative_monomer
+from rfd3.inference.symmetry.representative_monomer import build_representative_monomer, decoder_query_dependencies
 from rfd3.model.inference_sampler import SampleDiffusionWithSymmetry
 from rfd3.model.layers.attention import LocalAttentionPairBias
 from rfd3.model.layers.blocks import LocalAtomTransformer
@@ -196,6 +196,29 @@ class RepresentativeMonomerTest(unittest.TestCase):
             self.assertEqual(transition_counts, [4] * 3)
             for handle in handles:
                 handle.remove()
+
+    def test_dependency_closure_preserves_consumed_rows_without_hidden_copy(self):
+        net = LocalAtomTransformer(16, 8, 4, {
+            "n_head": 4, "dropout": 0.0,
+            "no_residual_connection_between_attention_and_transition": False,
+        }, 3).eval()
+        states, cond, pairs = torch.randn(2, 24, 16), torch.randn(2, 24, 8), torch.randn(24, 24, 4)
+        ids = torch.arange(24)
+        indices = torch.stack((ids, (ids + 1) % 24), dim=-1).expand(2, -1, -1)
+        master = torch.tensor([0, 1])
+        queries = decoder_query_dependencies(indices, master, 3)
+        self.assertEqual([len(q) for q in queries], [4, 3, 2])
+        with torch.no_grad():
+            expected = net(states, cond, pairs, indices=indices)
+            pruned = states
+            for block, query in zip(net.blocks, queries):
+                pruned = block(pruned, cond, pairs, indices=indices, query_indices=query)
+        torch.testing.assert_close(pruned[:, master], expected[:, master])
+        # Batch union must include neighbours from every sample, not just sample 0.
+        other = indices.clone()
+        other[1, 0, 1] = 12
+        queries = decoder_query_dependencies(other, master, 3)
+        self.assertIn(12, queries[-2].tolist())
 
     def test_chunked_pairs_match_full_rows_with_masks_and_cache(self):
         embedder = create_chunked_embedders(8)
@@ -400,6 +423,23 @@ class RepresentativeMonomerTest(unittest.TestCase):
         self.assertEqual(ordinary["X_L"].shape, (1, 24, 3))
         for handle in sync_handles:
             handle.remove()
+        for policy in ('decoder_dependencies', 'token_ffn'):
+            counts = []
+            handles = [b.register_forward_pre_hook(
+                lambda m, args, kw: counts.append((len(kw['query_indices']) if kw.get('query_indices') is not None else args[0].shape[1], args[0].shape[1])), with_kwargs=True
+            ) for b in model.modules() if isinstance(b, StructureLocalAtomTransformerBlock)]
+            with torch.no_grad():
+                optimized = model(X_noisy_L=x, t=torch.tensor([2.0]), f=f, P_LL=pairs,
+                                  representative_context=replace(context, hidden_policy=policy), **initial)
+            if policy == 'decoder_dependencies':
+                for key in ('X_L', 'sequence_logits_I'):
+                    torch.testing.assert_close(optimized[key], dense[key], atol=1e-5, rtol=1e-5)
+                self.assertEqual(counts[-1], (8, 24))
+            else:
+                self.assertTrue(all(q == n for q, n in counts))
+                self.assertTrue(torch.isfinite(optimized['X_L']).all())
+            for handle in handles:
+                handle.remove()
         for policy in ('copy', 'residual'):
             queried = []
             handles = [b.register_forward_pre_hook(
