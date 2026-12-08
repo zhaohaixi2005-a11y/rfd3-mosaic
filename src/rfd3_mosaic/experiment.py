@@ -727,10 +727,10 @@ def resolve_experiment(
     if not 2 <= timesteps <= 200:
         raise ValueError("sampling.timesteps must be between 2 and 200")
     backend = str(sampling.get("execution_backend", "explicit_all_copy"))
-    if backend not in {"explicit_all_copy", "local_neighbourhood"}:
+    if backend not in {"explicit_all_copy", "local_neighbourhood", "representative_monomer"}:
         raise ValueError(
             "sampling.execution_backend must be explicit_all_copy or "
-            "local_neighbourhood"
+            "local_neighbourhood or representative_monomer"
         )
     if preset == "official_rfd3" and backend != "explicit_all_copy":
         raise ValueError(

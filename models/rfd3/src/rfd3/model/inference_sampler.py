@@ -305,9 +305,9 @@ class SampleDiffusionConfig:
     ] = "motif_precedence"
     symmetry_state_mode: Literal["legacy_asu", "orbit_average"] = "legacy_asu"
     symmetry_noise_mode: Literal["independent", "coupled"] = "independent"
-    symmetry_execution_backend: Literal["explicit_all_copy", "local_neighbourhood"] = (
-        "explicit_all_copy"
-    )
+    symmetry_execution_backend: Literal[
+        "explicit_all_copy", "local_neighbourhood", "representative_monomer"
+    ] = "explicit_all_copy"
     symmetry_neighbour_radius: int = 1
     symmetry_include_dihedral_mate: bool = True
     symmetry_orbit_max_error: float = 1e-3
@@ -918,11 +918,23 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             raise ValueError("fixed_target_symmetry_rmsd_tolerance cannot be negative")
         if float(self.fixed_target_symmetry_max_tolerance) < 0.0:
             raise ValueError("fixed_target_symmetry_max_tolerance cannot be negative")
-        valid_backends = {"explicit_all_copy", "local_neighbourhood"}
+        valid_backends = {"explicit_all_copy", "local_neighbourhood", "representative_monomer"}
         if self.symmetry_execution_backend not in valid_backends:
             raise ValueError(
                 "symmetry_execution_backend must be one of " f"{sorted(valid_backends)}"
             )
+        if self.symmetry_execution_backend == "representative_monomer":
+            if not exact_state or not self.preserve_fixed_motif_during_symmetry:
+                raise ValueError(
+                    "representative_monomer requires exact orbit state and fixed motif preservation"
+                )
+            if (
+                self.use_classifier_free_guidance
+                or self.enable_partial_cylindrical_network_conditioning
+            ):
+                raise ValueError(
+                    "representative_monomer does not support CFG or partial cylindrical conditioning"
+                )
         if int(self.symmetry_neighbour_radius) < 0:
             raise ValueError("symmetry_neighbour_radius cannot be negative")
         if self._uses_local_symmetry_neighbourhood:
@@ -1964,6 +1976,18 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             partial_t=f.get("partial_t", None),
         )
 
+        representative_context = None
+        representative_kwargs = {}
+        if self.symmetry_execution_backend == "representative_monomer":
+            from rfd3.inference.symmetry.representative_monomer import (
+                build_representative_monomer,
+            )
+
+            representative_context = build_representative_monomer(
+                f, coord_atom_lvl_to_be_noised
+            )
+            representative_kwargs["representative_context"] = representative_context
+
         L = f["ref_element"].shape[0]
         D = diffusion_batch_size
         if self._uses_local_symmetry_neighbourhood:
@@ -2859,6 +2883,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     if k != "chunked_pairwise_embedder"
                 }
                 outs = diffusion_module(
+                    **representative_kwargs,
                     X_noisy_L=denoiser_X_noisy_L,
                     t=t_hat.tile(D),
                     f=denoiser_f,
@@ -2875,6 +2900,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             else:
                 # Standard mode: P_LL is included in initializer_outputs
                 outs = diffusion_module(
+                    **representative_kwargs,
                     X_noisy_L=denoiser_X_noisy_L,
                     t=t_hat.tile(D),
                     f=denoiser_f,
@@ -3357,6 +3383,10 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             sequence_indices_I=outs.get("sequence_indices_I"),  # (D, I, 32)
             sequence_entropy_traj=sequence_entropy_traj,  # list[Tensor[D, I]]
         )
+        if representative_context is not None:
+            result["representative_monomer_diagnostics"] = (
+                representative_context.diagnostics()
+            )
         result["final_output_geometry_diagnostics"] = final_output_geometry_diagnostics
         if partial_cylindrical_conditioning_diagnostics:
             result["partial_cylindrical_conditioning_diagnostics"] = partial_cylindrical_conditioning_diagnostics

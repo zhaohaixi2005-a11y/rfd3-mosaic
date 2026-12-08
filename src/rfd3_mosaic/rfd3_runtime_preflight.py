@@ -149,7 +149,9 @@ def default_preflight_sampler(raw_spec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def audit_native_feature_pipeline(atom_array, metadata, example_id, pipeline):
+def audit_native_feature_pipeline(
+    atom_array, metadata, example_id, pipeline, execution_backend="explicit_all_copy"
+):
     """Run the native post-build parser and all inference transforms once.
 
     ``DesignInputSpecification.to_pipeline_input`` uses this same parser.
@@ -195,7 +197,18 @@ def audit_native_feature_pipeline(atom_array, metadata, example_id, pipeline):
         raise ValueError(
             "Native inference features contain NaN or Inf: " + ", ".join(nonfinite)
         )
+    backend_audit = {}
+    if execution_backend == "representative_monomer":
+        from rfd3.inference.symmetry.representative_monomer import (
+            build_representative_monomer,
+        )
+
+        context = build_representative_monomer(
+            features, data["coord_atom_lvl_to_be_noised"]
+        )
+        backend_audit["representative_monomer"] = context.diagnostics()
     return {
+        **backend_audit,
         "passed": True,
         "padded_atom_count": len(data["atom_array"]),
         "feature_names": sorted(features),

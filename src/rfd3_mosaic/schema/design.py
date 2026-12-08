@@ -637,6 +637,7 @@ class UserSamplingSpec(StrictModel):
     execution_backend: Literal[
         "explicit_all_copy",
         "local_neighbourhood",
+        "representative_monomer",
     ] = "explicit_all_copy"
     neighbour_radius: Annotated[int, Field(ge=0)] = 1
     dump_trajectories: bool = False

@@ -1,0 +1,28 @@
+# Experimental query-only inference. See docs/rfd3_mosaic/REPRESENTATIVE_MONOMER.md.
+schema_version: 1
+name: representative-monomer-lhd101-c3
+input: lhd101_c3/inputs/7mwr_interface.pdb
+symmetry: C3
+task: preserve_supplied_geometry
+generation:
+  - kind: between
+    from_selector: B211-241
+    to_selector: A165-194
+    orbit_offset: nearest_adjacent
+    length: {minimum: 70, maximum: 100}
+constraints:
+  - kind: fixed_xyz
+    selector: A165-194
+    coupling_group: supplied_interface
+  - kind: fixed_xyz
+    selector: B211-241
+    coupling_group: supplied_interface
+sampling:
+  execution_backend: representative_monomer
+  timesteps: 50
+  seed: 42
+resources:
+  profile: local
+output:
+  root: /path/to/runs
+  campaign: representative-monomer

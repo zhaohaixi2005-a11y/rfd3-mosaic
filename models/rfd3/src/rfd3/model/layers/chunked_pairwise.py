@@ -221,6 +221,48 @@ class ChunkedPairwiseEmbedder:
         self._sm_cached = self.process_single_m(C_L)  # [L, c_atompair]
         self._Z_proc_cached = self.process_z(Z_init_II)  # [I, I, c_atompair]
 
+    def forward_queries(
+        self, f: dict, indices: torch.Tensor, C_L: torch.Tensor,
+        Z_init_II: torch.Tensor, tok_idx: torch.Tensor, query_indices: torch.Tensor,
+    ) -> torch.Tensor:
+        """Compute only representative query pairs, retaining full-context keys."""
+        B, Q, k = indices.shape
+        keys = indices.clamp(0, len(tok_idx) - 1)
+        batch = torch.arange(B, device=indices.device)[:, None, None]
+        features = C_L.unsqueeze(0) if C_L.ndim == 2 else C_L
+        features = features.expand(B, -1, -1)
+        if self._sl_cached is not None:
+            assert self._sm_cached is not None
+            pairs = self._sl_cached[query_indices][None, :, None] + self._sm_cached[keys]
+        else:
+            pairs = (self.process_single_l(features[:, query_indices])[:, :, None]
+                     + self.process_single_m(features[batch, keys]))
+        for embedder, positions_key, mask_key in (
+            (self.motif_pos_embedder, "motif_pos", "is_motif_atom_with_fixed_coord"),
+            (self.ref_pos_embedder, "ref_pos", "is_motif_atom_with_fixed_seq"),
+        ):
+            if embedder is None or positions_key not in f:
+                continue
+            positions, mask = f[positions_key], f[mask_key]
+            valid = mask[query_indices][None, :, None] & mask[keys]
+            if positions_key == "ref_pos":
+                valid = valid & (f["ref_space_uid"][query_indices][None, :, None]
+                                 == f["ref_space_uid"][keys])
+            # Bound temporary pair embeddings by query blocks, including on GPU.
+            for start in range(0, Q, 128):
+                stop = min(start + 128, Q)
+                query_xyz = positions[query_indices[start:stop]][None].expand(B, -1, -1)
+                pair = embedder.compute_pairs_chunked(
+                    query_xyz.reshape(-1, 3), positions[keys[:, start:stop]].reshape(-1, k, 3),
+                    valid[:, start:stop].reshape(-1, k, 1).to(features.dtype),
+                ).reshape(B, stop-start, k, self.c_atompair)
+                pairs[:, start:stop] = pairs[:, start:stop] + pair
+        processed = self._Z_proc_cached
+        if processed is None:
+            processed = self.process_z(Z_init_II)
+        pairs = pairs + processed[tok_idx[query_indices][None, :, None], tok_idx[keys]]
+        return (pairs + self.pair_mlp(pairs)).contiguous()
+
     def forward_chunked(
         self,
         f: dict,
