@@ -19,7 +19,7 @@ constraints:
     coupling_group: supplied_interface
 sampling:
   execution_backend: representative_monomer
-  low_memory_mode: true
+  low_memory_mode: false
   timesteps: 50
   geometry_postprocess: check_only
   seed: 42

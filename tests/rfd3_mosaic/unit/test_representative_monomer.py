@@ -101,7 +101,7 @@ class RepresentativeMonomerTest(unittest.TestCase):
                     states = torch.randn(2, 12, 16)
                     cond = torch.randn(2, 12, 8) if conditioned else None
                     pairs = torch.randn(*((2,) if batched_pairs else ()), 12, 12, 4)
-                    indices = torch.arange(12).expand(2, 12, 12)
+                    indices = torch.tensor([0, 2, 4, 5, 7, 9, 11]).expand(2, 12, 7)
                     query = torch.tensor([8, 3, 6, 1])
                     with torch.no_grad():
                         expected = layer(states, cond, pairs, indices=indices)[:, query]

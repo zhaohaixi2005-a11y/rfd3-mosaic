@@ -5,7 +5,7 @@ Set this in a supported Cn design:
 ```yaml
 sampling:
   execution_backend: representative_monomer
-  low_memory_mode: true
+  low_memory_mode: false
   timesteps: 50
 ```
 
@@ -28,8 +28,8 @@ it is not a demonstrated single-monomer network speedup.
 Every diffusion step uses the current symmetry-expanded coordinates. All neighbour
 hidden states update in every encoder, token-transformer and decoder block with
 their own geometric conditioning. Hidden states are neither frozen nor copied
-as identical channels between rotated neighbours. Atom pair features use the
-vectorized query-row implementation. Coordinate and sequence heads run only on
+as identical channels between rotated neighbours. Standard-memory inference reuses full atom-pair features; low-memory
+inference uses the vectorized query-row implementation. Coordinate and sequence heads run only on
 the representative monomer; coordinates expand through exact symmetry transforms.
 
 This retains all-copy hidden-state computation. It is not a monomer-sized neural
@@ -121,3 +121,10 @@ Neither policy is an exact rotation-equivariant factorization of pretrained RFD3
 In particular, copying a hidden-state increment does not establish that the
 increment transforms correctly under rotation. Quality and timing must be measured
 against standard-memory all-copy inference before considering promotion.
+
+Initial H100 checkpoint smoke tests (two LHD101 poses, 50 scheduled times,
+two rounds) found interchain CA clashes under both `copy` and `residual`.
+The independent-neighbour and all-copy controls had no such clashes. These
+policies remain failed-quality research ablations, not production accelerators.
+Standard-memory mode is supported by the representative backend; earlier
+benchmark configuration used low-memory mode, but it is not required.
