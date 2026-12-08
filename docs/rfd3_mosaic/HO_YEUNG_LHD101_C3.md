@@ -39,6 +39,23 @@ Mosaic defaults and the supplied public examples now use `timesteps: 50`.
 An explicit timestep count in an existing design is preserved during pose
 preparation; set it to 50 when using a previously saved 200-step configuration.
 
-An opt-in [representative-monomer backend](REPRESENTATIVE_MONOMER.md) now computes
-denoising queries and output heads for one monomer while retaining neighbour
-context. It is experimental; trained-model quality and GPU speed are unvalidated.
+The opt-in [representative-monomer backend](REPRESENTATIVE_MONOMER.md) normally
+updates all neighbours independently and restricts only the output heads.
+Experimental hidden-state sharing and decoder dependency pruning are separate
+policies with different quality/performance results; none changes the public
+standard-memory all-copy default.
+
+## Preparation readiness check (2026-12-08)
+
+The current local implementation prepared 1000/1000 tasks with 1000 distinct
+coordinate digests. All retained one design per pose, 50 timesteps, standard
+memory, all-copy execution and check-only geometry postprocessing. The neighbour
+directions were +1 for 510 draws and -1 for 490; linker lengths covered 70–100.
+Eight predetermined samples (0, 8, 1, 9, 100, 250, 500, 999) passed native runtime
+feature/sampler preflight and preserved the expected seed point sets within
+0.000844 A after compilation. Initializer/pose tests passed (14 tests, 4 subtests).
+
+This verifies usable initialization and task handoff for the pinned LHD101/C3
+input. It does not mean all 1000 tasks have passed runtime preflight or diffusion,
+that the poses have been ranked by design success, or that the original RFD1
+sampling and downstream sequence/refolding workflow has been reproduced.
