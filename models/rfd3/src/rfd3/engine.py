@@ -361,6 +361,8 @@ class RFD3InferenceEngine(BaseInferenceEngine):
             ranked_logger.info("Low memory mode enabled.")
             # HACK: Set attribute to the diffusion module
             os.environ["RFD3_LOW_MEMORY_MODE"] = "1"
+        else:
+            os.environ.pop("RFD3_LOW_MEMORY_MODE", None)
 
     # The base `run` is positional (`inputs, *_`); this engine deliberately exposes a
     # richer keyword-only API, so the override is intentionally LSP-incompatible.

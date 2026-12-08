@@ -5,6 +5,7 @@ Set this in a supported Cn design:
 ```yaml
 sampling:
   execution_backend: representative_monomer
+  low_memory_mode: true
   timesteps: 50
 ```
 
@@ -18,6 +19,9 @@ rfd3-mosaic run ./monomer-poses/trial-0000/mosaic.yaml
 Pose preparation preserves the selected backend in every emitted task. It does
 not launch generation jobs. The existing default backend remains
 `explicit_all_copy`; choosing the experimental mode is explicit.
+Standard-memory all-copy inference is the default. This experimental backend
+requires low-memory mode and currently updates every neighbour's hidden states;
+it is not a demonstrated single-monomer network speedup.
 
 ## Computation
 

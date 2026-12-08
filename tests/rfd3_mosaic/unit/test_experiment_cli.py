@@ -310,6 +310,15 @@ class ExperimentConfigTestCase(unittest.TestCase):
         self.assertEqual(resolved.payload["topology"]["kind"], "central_motif")
         self.assertEqual(resolved.payload["sampling"]["preset"], "exact_mosaic")
         self.assertEqual(resolved.payload["sampling"]["designs"], 12)
+        self.assertFalse(resolved.payload["sampling"]["low_memory_mode"])
+        low_memory = resolve_experiment(config, low_memory_override=True)
+        self.assertTrue(build_execution_plan(low_memory)["sampling"]["low_memory_mode"])
+        payload = yaml.safe_load(config.read_text())
+        payload["sampling"]["low_memory_mode"] = True
+        config.write_text(yaml.safe_dump(payload))
+        standard = resolve_experiment(config, low_memory_override=False)
+        self.assertFalse(build_execution_plan(standard)["sampling"]["low_memory_mode"])
+        self.assertTrue(yaml.safe_load(config.read_text())["sampling"]["low_memory_mode"])
         sampler = resolved.payload["sampling"]["sampler"]
         self.assertFalse(sampler["allow_realignment"])
         self.assertTrue(sampler["preserve_fixed_motif_during_symmetry"])

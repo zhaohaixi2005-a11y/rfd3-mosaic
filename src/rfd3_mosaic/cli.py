@@ -91,7 +91,20 @@ from rfd3_mosaic.topology.component_incidence import (
 )
 
 
+def _add_memory_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--low-memory",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Opt into memory-saving inference, which may be slower. "
+            "Standard memory is the default; --no-low-memory overrides an older YAML."
+        ),
+    )
+
+
 def _add_quick_runtime_arguments(parser: argparse.ArgumentParser) -> None:
+    _add_memory_argument(parser)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--profile", default="local")
     parser.add_argument("--steps", type=int, default=50)
@@ -452,6 +465,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     validate.add_argument("config", type=Path)
     validate.add_argument("--profile")
+    _add_memory_argument(validate)
 
     plan = commands.add_parser(
         "plan",
@@ -459,6 +473,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     plan.add_argument("config", type=Path)
     plan.add_argument("--profile")
+    _add_memory_argument(plan)
     plan.add_argument(
         "--details", action="store_true",
         help="Include compiler constraints, resolved guidance and capability details.",
@@ -553,6 +568,8 @@ def _parser() -> argparse.ArgumentParser:
         help="RFD3 steps frozen into the automatically selected design.",
     )
 
+    _add_memory_argument(render)
+
     for command, help_text in (
         (
             "run",
@@ -566,6 +583,7 @@ def _parser() -> argparse.ArgumentParser:
         submit = commands.add_parser(command, help=help_text)
         submit.add_argument("config", type=Path)
         submit.add_argument("--profile")
+        _add_memory_argument(submit)
         submit.add_argument("--output-dir", type=Path)
         submit.add_argument(
             "--run-root",
@@ -613,7 +631,7 @@ def _parser() -> argparse.ArgumentParser:
             action="store_true",
             help="Render but do not call sbatch.",
         )
-        primary_options(submit, {"profile", "run_root", "campaign", "dry_run"})
+        primary_options(submit, {"profile", "run_root", "campaign", "dry_run", "low_memory"})
 
     status = commands.add_parser(
         "status",
@@ -981,6 +999,7 @@ def _print_execution_plan(plan: dict, *, output_format: str) -> None:
     print("replicates/pose: " f"{sampling['replicates_per_pose']} requested")
     print(f"preset:     {sampling['preset']}")
     print(f"backend:    {sampling['execution_backend']}")
+    print(f"memory:     {'low-memory' if sampling['low_memory_mode'] else 'standard'}")
     print(f"profile:    {execution['profile']}")
     print(f"executor:   {execution['executor']}")
     print(f"partitions: {execution['slurm']['partition']}")
@@ -1064,10 +1083,13 @@ def _dispatch_replayed_design(
     campaign: str | None,
     dry_run: bool,
     defer_runtime_preflight: bool,
+    low_memory: bool | None = None,
 ) -> None:
     """Continue through the normal public-design CLI after strict replay."""
 
     nested = [command, str(design_path)]
+    if low_memory is not None:
+        nested.append("--low-memory" if low_memory else "--no-low-memory")
     if profile is not None:
         nested.extend(("--profile", profile))
     if output_directory is not None:
@@ -1522,6 +1544,7 @@ def _print_public_design_summary(
     }.get(payload["task"], "explicit user constraints and connections")
     print(f"task:       {task}")
     print(f"designs:    {design.sampling.designs} (one shared initial pose)")
+    print(f"memory:     {'low-memory' if design.sampling.low_memory_mode else 'standard'}")
     if "complete_scaffold" in payload:
         print(f"initial pose: declared reference scaffold ({design.sampling.scaffold_artifact})")
     elif design.sampling.initial_pose is not None or design.sampling.initial_poses:
@@ -2439,6 +2462,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             print(f"manifest:   {result['manifest_path']}")
             _dispatch_replayed_design(
                 command=arguments.command,
+                low_memory=getattr(arguments, "low_memory", None),
                 design_path=selected_design,
                 profile=arguments.profile,
                 output_directory=arguments.output_dir,
@@ -2574,6 +2598,13 @@ def main(argv: Sequence[str] | None = None) -> None:
             "selected YAML before render/run"
         )
     if public_design is not None:
+        low_memory = getattr(arguments, "low_memory", None)
+        if low_memory is not None:
+            public_design = public_design.model_copy(update={
+                "sampling": public_design.sampling.model_copy(
+                    update={"low_memory_mode": low_memory}
+                ),
+            })
         if arguments.command == "resolve":
             parser.error(
                 "resolve expects kind: simple_cage_intent; this file is "
@@ -2753,6 +2784,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         experiment = resolve_experiment(
             config_path,
             profile_override=arguments.profile,
+            low_memory_override=getattr(arguments, "low_memory", None),
         )
     except (FileNotFoundError, OSError, TypeError, ValueError) as error:
         parser.error(str(error))
