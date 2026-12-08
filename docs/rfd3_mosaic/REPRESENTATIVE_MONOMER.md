@@ -20,7 +20,7 @@ Pose preparation preserves the selected backend in every emitted task. It does
 not launch generation jobs. The existing default backend remains
 `explicit_all_copy`; choosing the experimental mode is explicit.
 Standard-memory all-copy inference is the default. This experimental backend
-requires low-memory mode and currently updates every neighbour's hidden states;
+supports standard or low-memory mode and normally updates every neighbour's hidden states;
 it is not a demonstrated single-monomer network speedup.
 
 ## Computation
@@ -105,3 +105,19 @@ These are newly instrumented replays, not retrospective subdivisions of earlier
 runs. The experimental backend and the all-copy production default remain
 separate. Neither single-step numerical agreement nor two-pose smoke results
 establish broad quality equivalence.
+
+## Experimental orbit-tied hidden updates
+
+The native sampler has an opt-in research setting
+`representative_hidden_policy: copy|residual` with the
+`representative_monomer` backend. The default remains `independent`.
+These settings are not enabled by ordinary public tasks. Both restrict attention
+queries and feed-forward transitions to one verified monomer orbit. Every block
+then either copies its resulting hidden states or adds its hidden-state increment
+to each neighbour's own states. Keys/values, conditioning, pair encoding, pooling
+and decoder upcasting still cover the assembly. No architecture weights change.
+
+Neither policy is an exact rotation-equivariant factorization of pretrained RFD3.
+In particular, copying a hidden-state increment does not establish that the
+increment transforms correctly under rotation. Quality and timing must be measured
+against standard-memory all-copy inference before considering promotion.

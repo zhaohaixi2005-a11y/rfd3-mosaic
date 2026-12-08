@@ -6,6 +6,7 @@ is supported; no atom-prefix or chain-name assumptions are used.
 """
 
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 import torch
@@ -20,6 +21,35 @@ class RepresentativeMonomer:
     master_transform: tuple[torch.Tensor, torch.Tensor]
     atom_count: int
     token_count: int
+    hidden_policy: str = "independent"
+
+    @cached_property
+    def atom_copy_slots(self):
+        slots = torch.empty(self.atom_count, device=self.atoms.device, dtype=torch.long)
+        for atoms, _, _, _ in self.copies:
+            slots[atoms] = torch.arange(len(self.atoms), device=slots.device)
+        return slots
+
+    @cached_property
+    def token_copy_slots(self):
+        slots = torch.empty(self.token_count, device=self.tokens.device, dtype=torch.long)
+        for _, tokens, _, _ in self.copies:
+            slots[tokens] = torch.arange(len(self.tokens), device=slots.device)
+        return slots
+
+    def query_indices(self, *, tokens=False, chunked=False):
+        master = self.tokens if tokens else self.atoms
+        if self.hidden_policy != "independent":
+            return master
+        # Standard-memory independent updates should use the native dense kernel.
+        count = self.token_count if tokens else self.atom_count
+        return torch.arange(count, device=master.device) if chunked else None
+
+    def sync_options(self, *, tokens=False):
+        if self.hidden_policy == "independent":
+            return {}
+        return {"orbit_sync_slots": self.token_copy_slots if tokens else self.atom_copy_slots,
+                "orbit_sync_policy": self.hidden_policy}
 
     def expand_coordinates(self, master: torch.Tensor) -> torch.Tensor:
         rotation, translation = self.master_transform
@@ -43,14 +73,17 @@ class RepresentativeMonomer:
         return {
             "backend": "representative_monomer",
             "experimental": True,
-            "query_atoms": self.atom_count,
+            "query_atoms": self.atom_count if self.hidden_policy == "independent" else len(self.atoms),
             "output_atoms": len(self.atoms),
             "context_atoms": self.atom_count,
-            "query_tokens": self.token_count,
+            "query_tokens": self.token_count if self.hidden_policy == "independent" else len(self.tokens),
             "output_tokens": len(self.tokens),
             "context_tokens": self.token_count,
             "copy_count": len(self.copies),
-            "context_policy": "full_assembly_keys_values; independent_neighbour_updates_each_block",
+            "context_policy": "full_assembly_keys_values; " + self.hidden_policy + "_neighbour_updates_each_block",
+            "hidden_policy": self.hidden_policy,
+            "full_key_value_projections_retained": True,
+            "full_pooling_and_decoder_upcast_retained": True,
             "full_token_pair_encoding_retained": True,
             "full_attention_neighbour_search_retained": True,
             "equivalent_to_all_copy": False,

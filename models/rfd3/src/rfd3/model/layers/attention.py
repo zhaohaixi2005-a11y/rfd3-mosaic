@@ -267,6 +267,7 @@ class LocalAttentionPairBias(nn.Module):
             return attend_representative(
                 self, Q_L, C_L, P_LL, query_indices, indices, f,
                 chunked_pairwise_embedder, initializer_outputs,
+                full=full,
             )
 
         # Handle chunked P_LL computation

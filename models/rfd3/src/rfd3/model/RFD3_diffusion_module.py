@@ -195,7 +195,8 @@ class RFD3DiffusionModule(nn.Module):
                 "representative_monomer is an inference-only experimental backend"
             )
         query_atoms = (None if representative_context is None else
-                       torch.arange(representative_context.atom_count, device=X_noisy_L.device))
+                       representative_context.query_indices(chunked=chunked_pairwise_embedder is not None))
+        atom_sync = {} if representative_context is None else representative_context.sync_options()
         # ... Collect inputs
         tok_idx = f["atom_to_token_map"]
         L = len(tok_idx)
@@ -235,7 +236,7 @@ class RFD3DiffusionModule(nn.Module):
             Q_L = self.encoder(
                 Q_L,
                 C_L,
-                query_indices=query_atoms,
+                query_indices=query_atoms, **atom_sync,
                 P_LL=None,
                 indices=f["attn_indices"],
                 f=f,  # Pass feature dict for chunked computation
@@ -245,7 +246,7 @@ class RFD3DiffusionModule(nn.Module):
         else:
             # Standard mode: use full P_LL
             Q_L = self.encoder(
-                Q_L, C_L, P_LL, indices=f["attn_indices"], query_indices=query_atoms,
+                Q_L, C_L, P_LL, indices=f["attn_indices"], query_indices=query_atoms, **atom_sync,
             )
         A_I = self.downcast_q(Q_L, A_I=A_I, S_I=S_I, tok_idx=tok_idx)
 
@@ -327,9 +328,11 @@ class RFD3DiffusionModule(nn.Module):
         **_,
     ):
         query_atoms = (None if representative_context is None else
-                       torch.arange(representative_context.atom_count, device=X_noisy_L.device))
+                       representative_context.query_indices(chunked=chunked_pairwise_embedder is not None))
+        atom_sync = {} if representative_context is None else representative_context.sync_options()
         query_tokens = (None if representative_context is None else
-                        torch.arange(representative_context.token_count, device=X_noisy_L.device))
+                        representative_context.query_indices(tokens=True, chunked=chunked_pairwise_embedder is not None))
+        token_sync = {} if representative_context is None else representative_context.sync_options(tokens=True)
         # ... Embed token level features with atom level encodings
         S_I, Z_II = self.diffusion_token_encoder(
             f=f,
@@ -346,7 +349,7 @@ class RFD3DiffusionModule(nn.Module):
             A_I,
             S_I,
             Z_II,
-            query_indices=query_tokens,
+            query_indices=query_tokens, **token_sync,
             f=f,
             X_L=(
                 X_noisy_L[..., f["is_ca"], :]
@@ -369,7 +372,7 @@ class RFD3DiffusionModule(nn.Module):
                 P_LL=None,  # Not used in chunked mode
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
-                query_indices=query_atoms,
+                query_indices=query_atoms, **atom_sync,
                 f=f,  # Pass f for chunked computation
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,
@@ -385,7 +388,7 @@ class RFD3DiffusionModule(nn.Module):
                 P_LL=P_LL,
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
-                query_indices=query_atoms,
+                query_indices=query_atoms, **atom_sync,
             )
 
         # ... Process outputs to positions update
