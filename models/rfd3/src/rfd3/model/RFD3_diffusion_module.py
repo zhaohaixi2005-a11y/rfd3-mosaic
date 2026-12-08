@@ -235,6 +235,7 @@ class RFD3DiffusionModule(nn.Module):
                 Q_L,
                 C_L,
                 query_indices=query_atoms,
+                query_to_full=None if representative_context is None else representative_context.atom_query_slots,
                 P_LL=None,
                 indices=f["attn_indices"],
                 f=f,  # Pass feature dict for chunked computation
@@ -244,7 +245,8 @@ class RFD3DiffusionModule(nn.Module):
         else:
             # Standard mode: use full P_LL
             Q_L = self.encoder(
-                Q_L, C_L, P_LL, indices=f["attn_indices"], query_indices=query_atoms
+                Q_L, C_L, P_LL, indices=f["attn_indices"], query_indices=query_atoms,
+                query_to_full=None if representative_context is None else representative_context.atom_query_slots,
             )
         A_I = self.downcast_q(Q_L, A_I=A_I, S_I=S_I, tok_idx=tok_idx)
 
@@ -344,6 +346,7 @@ class RFD3DiffusionModule(nn.Module):
             S_I,
             Z_II,
             query_indices=query_tokens,
+            query_to_full=None if representative_context is None else representative_context.token_query_slots,
             f=f,
             X_L=(
                 X_noisy_L[..., f["is_ca"], :]
@@ -367,6 +370,7 @@ class RFD3DiffusionModule(nn.Module):
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
                 query_indices=query_atoms,
+                query_to_full=None if representative_context is None else representative_context.atom_query_slots,
                 f=f,  # Pass f for chunked computation
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,
@@ -383,6 +387,7 @@ class RFD3DiffusionModule(nn.Module):
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
                 query_indices=query_atoms,
+                query_to_full=None if representative_context is None else representative_context.atom_query_slots,
             )
 
         # ... Process outputs to positions update

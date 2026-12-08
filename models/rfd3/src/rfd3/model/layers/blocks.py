@@ -609,7 +609,7 @@ class LocalTokenTransformer(nn.Module):
             ]
         )
 
-    def forward(self, A_I, S_I, Z_II, f, X_L, full=False, query_indices=None):
+    def forward(self, A_I, S_I, Z_II, f, X_L, full=False, query_indices=None, query_to_full=None):
         indices = create_attention_indices(
             X_L=X_L,
             f=f,
@@ -630,6 +630,7 @@ class LocalTokenTransformer(nn.Module):
                 Z_II,
                 indices=indices,
                 query_indices=query_indices,
+                query_to_full=query_to_full,
                 full=full,  # (self.training and torch.is_grad_enabled()),  # Does not accelerate inference, but memory *does* scale better
             )
 
@@ -691,6 +692,7 @@ class StructureLocalAtomTransformerBlock(nn.Module):
         **kwargs,
     ):
         query_indices = kwargs.get("query_indices")
+        query_to_full = kwargs.pop("query_to_full", None)
         if query_indices is not None:
             selected = Q_L[:, query_indices] + self.dropout(
                 self.attention_pair_bias(
@@ -701,6 +703,12 @@ class StructureLocalAtomTransformerBlock(nn.Module):
             )
             selected = selected + (self.transition_block(selected, C_L[:, query_indices])
                                     if C_L is not None else self.transition_block(selected))
+            if query_to_full is not None:
+                # Broadcast only learned hidden channels, via verified atom/token
+                # correspondence. Geometry and per-copy conditioning remain distinct.
+                # No rotation law is known for these channels: this is an explicit
+                # approximation, not an equivariant factoring of the pretrained net.
+                return selected[:, query_to_full]
             output = Q_L.clone()
             output[:, query_indices] = selected
             return output
@@ -769,6 +777,7 @@ class CompactStreamingDecoder(nn.Module):
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
         query_indices=None,
+        query_to_full=None,
     ):
         for i in range(self.n_blocks):
             Q_L = self.upcast[i](Q_L, A_I, tok_idx=tok_idx)
@@ -778,6 +787,7 @@ class CompactStreamingDecoder(nn.Module):
                 P_LL,
                 indices=indices,
                 query_indices=query_indices,
+                query_to_full=query_to_full,
                 f=f,
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,

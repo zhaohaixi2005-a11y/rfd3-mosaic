@@ -20,6 +20,8 @@ class RepresentativeMonomer:
     master_transform: tuple[torch.Tensor, torch.Tensor]
     atom_count: int
     token_count: int
+    atom_query_slots: torch.Tensor
+    token_query_slots: torch.Tensor
 
     def expand_coordinates(self, master: torch.Tensor) -> torch.Tensor:
         rotation, translation = self.master_transform
@@ -48,7 +50,7 @@ class RepresentativeMonomer:
             "query_tokens": len(self.tokens),
             "context_tokens": self.token_count,
             "copy_count": len(self.copies),
-            "context_policy": "full_assembly_keys_values; frozen_neighbour_attention_states_per_stack",
+            "context_policy": "full_assembly_keys_values; broadcast_representative_hidden_states_after_each_block",
             "full_token_pair_encoding_retained": True,
             "full_attention_neighbour_search_retained": True,
             "equivalent_to_all_copy": False,
@@ -117,6 +119,11 @@ def build_representative_monomer(
         )
     if len(torch.unique(f["asym_id"][all_tokens])) != len(copies):
         raise ValueError("Monomer copies must belong to distinct physical chains")
+    atom_query_slots = torch.empty(coordinates.shape[1], dtype=torch.long, device=tok.device)
+    token_query_slots = torch.empty(n_tokens, dtype=torch.long, device=tok.device)
+    for ids, copy_tokens, _, _ in copies:
+        atom_query_slots[ids] = torch.arange(len(atoms), device=tok.device)
+        token_query_slots[copy_tokens] = torch.arange(len(tokens), device=tok.device)
     return RepresentativeMonomer(
         atoms,
         tokens,
@@ -124,4 +131,6 @@ def build_representative_monomer(
         layout.sym_transforms[master_id],
         coordinates.shape[1],
         n_tokens,
+        atom_query_slots,
+        token_query_slots,
     )
