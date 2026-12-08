@@ -1,5 +1,7 @@
 """LHD101 C3 initializer integration tests (no model weights or GPU)."""
 
+import contextlib
+import io
 import json
 from pathlib import Path
 import random
@@ -51,6 +53,49 @@ class HoYeungInitializationTest(unittest.TestCase):
             self.assertEqual(draw.call_count, 4)
             self.assertEqual([a["pose_seed"] for a in report["attempts"]], [3, 4, 5, 6])
             self.assertTrue(all(a["status"] == "failed" for a in report["attempts"]))
+
+    def test_default_prepares_one_thousand_unranked_draws(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+            output = Path(d) / "poses"
+            main(["prepare-poses", str(EXAMPLE), "--output-dir", str(output)])
+            report = json.loads((output / "pose_tasks.json").read_text())
+            self.assertEqual(report["requested_count"], 1000)
+            self.assertEqual(len(report["attempts"]), 1000)
+            self.assertEqual([r["pose_seed"] for r in report["attempts"]], list(range(1000)))
+            self.assertTrue(all(r["status"] == "staged" for r in report["attempts"]))
+            self.assertEqual(len(list(output.glob("trial-*/mosaic.yaml"))), 1000)
+            for row in (report["attempts"][0], report["attempts"][-1]):
+                self.assertEqual(load_user_design(Path(row["task"])).sampling.designs, 1)
+
+    def test_geometry_method_retains_explicit_route_and_thousand_budget(self):
+        with tempfile.TemporaryDirectory() as d, patch(
+            "rfd3_mosaic.pose_tasks.prepare_pose_tasks",
+            return_value={"selected_tasks": 0, "requested_tasks": 4, "tasks": []},
+        ) as prepare, contextlib.redirect_stdout(io.StringIO()):
+            main(["prepare-poses", str(EXAMPLE), "--method", "geometry", "--output-dir", d])
+            self.assertEqual(prepare.call_args.kwargs["candidates"], 1000)
+            self.assertEqual(prepare.call_args.kwargs["count"], 4)
+
+    def test_hoyeung_rejects_shortlist_options(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaisesRegex(SystemExit, "require --method geometry"):
+                main(["prepare-poses", str(EXAMPLE), "--output-dir", d, "--candidates", "32"])
+
+    def test_frozen_pose_compilation_preserves_author_coordinates(self):
+        from rfd3_mosaic.pose_tasks import _compile_pose
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            report = prepare_hoyeung_poses(EXAMPLE, root / "poses", count=2, seed=7)
+            for i, row in enumerate(report["attempts"]):
+                design = load_user_design(Path(row["task"]))
+                _, _, _, actual = _compile_pose(design, root / f"compiled-{i}")
+                expected = np.load(Path(row["task"]).parent / "expected_pre_model_seed.npy").reshape(-1, 3)
+                self.assertEqual(actual.shape, expected.shape)
+                # Compiler may reorder atoms/copies; compare both complete point sets.
+                for source, target in ((actual, expected), (expected, actual)):
+                    for start in range(0, len(source), 128):
+                        distances = np.linalg.norm(source[start:start+128, None] - target[None], axis=-1)
+                        self.assertLess(distances.min(axis=1).max(), 2e-3)
 
     def test_modified_input_rejected(self):
         with tempfile.TemporaryDirectory() as d:

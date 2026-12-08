@@ -286,7 +286,14 @@ def _parser() -> argparse.ArgumentParser:
     )
     prepare.add_argument("config", type=Path)
     prepare.add_argument("--output-dir", required=True, type=Path)
-    prepare.add_argument("--count", type=int, default=4)
+    prepare.add_argument("--method", choices=("hoyeung", "geometry"), default="hoyeung",
+                         help="Ho-Yeung LHD101/C3 draws (default), or generic geometry ranking.")
+    prepare.add_argument("--count", type=int, default=None,
+                         help="Number of poses: default 1000 for hoyeung, 4 for geometry.")
+    prepare.add_argument("--candidates", type=int, default=None,
+                         help="Geometry method only: candidate budget (default 1000).")
+    prepare.add_argument("--minimum-separation", type=float, default=None,
+                         help="Geometry method only: pose separation in angstroms (default 1).")
     prepare.add_argument("--seed", type=int, default=0)
 
     scaffold = commands.add_parser(
@@ -1972,12 +1979,35 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"Evidence: {arguments.output_dir / 'preparation_report.json'}")
         return
     if arguments.command == "prepare-poses":
+        if arguments.method == "geometry":
+            from rfd3_mosaic.pose_tasks import prepare_pose_tasks
+
+            try:
+                result = prepare_pose_tasks(
+                    arguments.config, arguments.output_dir,
+                    count=4 if arguments.count is None else arguments.count,
+                    candidates=1000 if arguments.candidates is None else arguments.candidates,
+                    seed=arguments.seed,
+                    minimum_separation=1.0 if arguments.minimum_separation is None else arguments.minimum_separation,
+                    progress=print,
+                )
+            except (OSError, ValueError, NotImplementedError) as error:
+                raise SystemExit(str(error)) from error
+            print(f"Prepared {result['selected_tasks']}/{result['requested_tasks']} pose tasks")
+            for task in result["tasks"]:
+                print(f"rfd3-mosaic run {task['task']}")
+            print(f"Evidence: {arguments.output_dir / 'pose_tasks.json'}")
+            if result["selected_tasks"] < result["requested_tasks"]:
+                print("Insufficient distinct feasible poses; requested separation was preserved.")
+            return
+        if arguments.candidates is not None or arguments.minimum_separation is not None:
+            raise SystemExit("--candidates and --minimum-separation require --method geometry; Ho-Yeung retains every draw")
         from rfd3_mosaic.hoyeung_initialization import prepare_hoyeung_poses
 
         try:
             result = prepare_hoyeung_poses(
                 arguments.config, arguments.output_dir,
-                count=arguments.count, seed=arguments.seed,
+                count=1000 if arguments.count is None else arguments.count, seed=arguments.seed,
             )
         except (OSError, ValueError) as error:
             raise SystemExit(str(error)) from error

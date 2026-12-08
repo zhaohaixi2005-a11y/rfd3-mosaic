@@ -358,3 +358,7 @@ The upstream model documentation is retained in
 
 RFD3-Mosaic retains the upstream BSD 3-Clause license. See
 [LICENSE.md](LICENSE.md).
+
+### Ho-Yeung initial poses
+
+`rfd3-mosaic prepare-poses` defaults to 1000 independent Ho-Yeung LHD101/C3 poses, retaining every draw. This CPU preparation does not launch inference. See the [initializer guide](docs/rfd3_mosaic/HO_YEUNG_LHD101_C3.md) for supported inputs and the explicit generic `--method geometry` alternative.

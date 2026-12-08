@@ -145,7 +145,7 @@ The corresponding `init` arguments include `--pose-radius-minimum`,
 Pose and diffusion seeds are separate. Re-running the same task replays its
 input pose; renaming a task does not secretly change its random state.
 
-Use `prepare-poses design.yaml --output-dir tasks --count 4 --candidates 32`
+Use `prepare-poses design.yaml --method geometry --output-dir tasks --count 4 --candidates 1000`
 to rank and freeze different task inputs from an explicitly declared pose
 distribution. Each emitted YAML retains `sampling.designs` and runtime motion
 settings. Selection reports geometry evidence and a conservative, rigid-motion-
@@ -714,3 +714,5 @@ Run `rfd3-mosaic COMMAND --help` for common arguments and
 `rfd3-mosaic COMMAND --help-all` for all arguments supported by the installed
 version. Expert schema and implementation details remain under
 active development and should be pinned to a commit for reproducibility.
+
+`prepare-poses` defaults to Ho-Yeung LHD101/C3 initialization with 1000 independent draws. See [initializer scope and usage](HO_YEUNG_LHD101_C3.md). Use `--method geometry` for the generic ranked pose preparation.
