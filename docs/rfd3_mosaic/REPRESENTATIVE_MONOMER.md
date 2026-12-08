@@ -316,6 +316,12 @@ noise and fixed-motif semantics.
 
 A40 total-time gains were only 0.4% / 0.7% (18.500 / 15.094 s to
 18.425 / 14.985 s), so do not generalize the H100 percentages to other hosts.
+Clash statistics still saved 0.630 / 0.464 s on A40, but the exclusive
+publication/ledger phase increased from 1.136 / 1.603 s to 1.725 / 1.990 s,
+offsetting most of that gain. This phase includes atomic result publication and
+durable JSON ledger updates; it is separate from CIF serialization. The timing
+identifies where the time went, not which filesystem operation caused it.
+No durability or interrupted-run accounting behavior was removed.
 Both benchmark batches compare before/after metric and export-audit dictionaries
 on the exact same generated arrays; every field matched. Local validation passed
 44 tests and 9 subtests, plus metric and audit equivalence on 16 exported CIFs.
