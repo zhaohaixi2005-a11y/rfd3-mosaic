@@ -2,6 +2,7 @@
 
 import math
 import unittest
+from dataclasses import replace
 
 import torch
 from rfd3.inference.symmetry.representative_monomer import build_representative_monomer
@@ -113,6 +114,12 @@ class RepresentativeMonomerTest(unittest.TestCase):
                             changed, cond, pairs, indices=indices, query_indices=query
                         )
                     torch.testing.assert_close(actual, expected)
+                    with torch.no_grad():
+                        rectangular_dense = layer(
+                            states, cond, pairs, indices=indices,
+                            query_indices=query, full=True,
+                        )
+                    torch.testing.assert_close(rectangular_dense, expected)
                     self.assertGreater((other - actual).abs().max().item(), 1e-5)
 
     def test_only_master_queries_and_transitions_run(self):
@@ -157,6 +164,38 @@ class RepresentativeMonomerTest(unittest.TestCase):
                 states, cond, pairs, indices=indices, query_indices=torch.arange(12)
             )
         torch.testing.assert_close(full, selected_all)
+
+    def test_synchronized_layers_update_neighbours_without_neighbour_queries(self):
+        net = LocalAtomTransformer(16, 8, 4, {
+            "n_head": 4, "dropout": 0.0,
+            "no_residual_connection_between_attention_and_transition": False,
+        }, 3).eval()
+        context = build_representative_monomer(features(master=2), torch.zeros(1, 12, 3))
+        states, cond, pairs = torch.randn(1, 12, 16), torch.randn(1, 12, 8), torch.randn(12, 12, 4)
+        indices = torch.arange(12).expand(1, 12, 12)
+        for policy in ('copy', 'residual'):
+            seen = []
+            def check(module, args, kwargs, output):
+                before = args[0]
+                seen.append(len(kwargs['query_indices']))
+                if policy == 'copy':
+                    torch.testing.assert_close(output, output[:, context.atoms][:, context.atom_copy_slots])
+                else:
+                    delta = output - before
+                    torch.testing.assert_close(delta, delta[:, context.atoms][:, context.atom_copy_slots], atol=1e-6, rtol=1e-5)
+                self.assertGreater((output[:, :8] - before[:, :8]).abs().max().item(), 1e-5)
+            handles = [b.register_forward_hook(check, with_kwargs=True) for b in net.blocks]
+            q_counts, transition_counts = [], []
+            handles += [b.attention_pair_bias.to_q.register_forward_pre_hook(lambda m, a: q_counts.append(a[0].shape[1])) for b in net.blocks]
+            handles += [b.transition_block.register_forward_pre_hook(lambda m, a: transition_counts.append(a[0].shape[1])) for b in net.blocks]
+            with torch.no_grad():
+                net(states, cond, pairs, indices=indices, query_indices=context.atoms,
+                    **replace(context, hidden_policy=policy).sync_options())
+            self.assertEqual(seen, [4] * 3)
+            self.assertEqual(q_counts, [4] * 3)
+            self.assertEqual(transition_counts, [4] * 3)
+            for handle in handles:
+                handle.remove()
 
     def test_chunked_pairs_match_full_rows_with_masks_and_cache(self):
         embedder = create_chunked_embedders(8)
@@ -319,9 +358,10 @@ class RepresentativeMonomerTest(unittest.TestCase):
             if query is not None:
                 self.assertEqual(len(query), args[0].shape[1])
                 synchronized_blocks.append(len(query))
+        sync_handles = []
         for block in model.modules():
             if isinstance(block, StructureLocalAtomTransformerBlock):
-                block.register_forward_hook(verify_sync, with_kwargs=True)
+                sync_handles.append(block.register_forward_hook(verify_sync, with_kwargs=True))
         head_counts = []
         model.to_r_update.register_forward_pre_hook(
             lambda m, args: head_counts.append(args[0].shape[1])
@@ -349,8 +389,8 @@ class RepresentativeMonomerTest(unittest.TestCase):
                 X_noisy_L=x, t=torch.tensor([2.0]), f=f, P_LL=pairs, **initial
             )
         self.assertEqual(head_counts, [8, 8, 8, 8, 24, 24])
-        self.assertEqual(synchronized_blocks.count(24), 12)
-        self.assertEqual(synchronized_blocks.count(12), 8)
+        self.assertEqual(synchronized_blocks.count(24), 6)
+        self.assertEqual(synchronized_blocks.count(12), 4)
         for key in ("X_L", "sequence_logits_I"):
             torch.testing.assert_close(dense[key], chunked[key])
             self.assertTrue(torch.isfinite(dense[key]).all())
@@ -358,6 +398,22 @@ class RepresentativeMonomerTest(unittest.TestCase):
             dense["X_L"], context.expand_coordinates(dense["X_L"][:, context.atoms])
         )
         self.assertEqual(ordinary["X_L"].shape, (1, 24, 3))
+        for handle in sync_handles:
+            handle.remove()
+        for policy in ('copy', 'residual'):
+            queried = []
+            handles = [b.register_forward_pre_hook(
+                lambda m, args, kw: queried.append((len(kw['query_indices']), args[0].shape[1])), with_kwargs=True
+            ) for b in model.modules() if isinstance(b, StructureLocalAtomTransformerBlock)]
+            with torch.no_grad():
+                result = model(X_noisy_L=x, t=torch.tensor([2.0]), f=f, P_LL=pairs,
+                               representative_context=replace(context, hidden_policy=policy), **initial)
+            self.assertTrue(all(q * 3 == n for q, n in queried))
+            self.assertEqual(len(queried), 10)
+            self.assertTrue(torch.isfinite(result['X_L']).all())
+            torch.testing.assert_close(result['X_L'], context.expand_coordinates(result['X_L'][:, context.atoms]))
+            for handle in handles:
+                handle.remove()
 
     def test_real_lhd101_native_feature_pipeline(self):
         import tempfile

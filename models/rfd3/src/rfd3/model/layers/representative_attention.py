@@ -13,6 +13,7 @@ def attend_representative(
     f,
     chunked_pairwise_embedder,
     initializer_outputs,
+    full=False,
 ):
     from rfd3.model.layers.attention import sparse_pairbias_attention
 
@@ -28,6 +29,26 @@ def attend_representative(
     if module.kq_norm:
         q, k = module.ln_q(q), module.ln_k(k)
     neighbours = indices[:, query_indices]
+    if full and pairs is not None:
+        # Rectangular dense attention, with exactly the native neighbour mask.
+        pair_rows = pairs[query_indices] if pairs.ndim == 3 else pairs[:, query_indices]
+        bias = module.to_b(pair_rows)
+        if bias.ndim == 3:
+            bias = bias.unsqueeze(0).expand(states.shape[0], -1, -1, -1)
+        batch, queries, channels = q.shape
+        keys, heads = k.shape[1], module.n_head
+        qh = q.reshape(batch, queries, heads, channels // heads).transpose(1, 2)
+        kh = k.reshape(batch, keys, heads, channels // heads).transpose(1, 2)
+        vh = v.reshape(batch, keys, heads, channels // heads).transpose(1, 2)
+        scores = (qh @ kh.transpose(-1, -2)) / (channels // heads) ** 0.5
+        mask = torch.zeros((batch, queries, keys), device=q.device, dtype=torch.bool)
+        mask.scatter_(-1, neighbours, True)
+        scores = (scores + bias.permute(0, 3, 1, 2)).masked_fill(~mask[:, None], float('-inf'))
+        output = (scores.softmax(-1) @ vh).transpose(1, 2).reshape(batch, queries, channels)
+        output = module.to_o(output * module.to_g(selected))
+        if conditioning is not None:
+            output = output * module.linear_output_project(conditioning[:, query_indices])
+        return output
     if chunked_pairwise_embedder is not None and pairs is None:
         pair_rows = chunked_pairwise_embedder.forward_queries(
             f,

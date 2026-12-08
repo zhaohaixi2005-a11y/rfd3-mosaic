@@ -609,7 +609,7 @@ class LocalTokenTransformer(nn.Module):
             ]
         )
 
-    def forward(self, A_I, S_I, Z_II, f, X_L, full=False, query_indices=None):
+    def forward(self, A_I, S_I, Z_II, f, X_L, full=False, query_indices=None, **sync_options):
         indices = create_attention_indices(
             X_L=X_L,
             f=f,
@@ -631,6 +631,7 @@ class LocalTokenTransformer(nn.Module):
                 indices=indices,
                 query_indices=query_indices,
                 full=full,  # (self.training and torch.is_grad_enabled()),  # Does not accelerate inference, but memory *does* scale better
+                **sync_options,
             )
 
         return A_I
@@ -691,6 +692,8 @@ class StructureLocalAtomTransformerBlock(nn.Module):
         **kwargs,
     ):
         query_indices = kwargs.get("query_indices")
+        sync_slots = kwargs.pop("orbit_sync_slots", None)
+        sync_policy = kwargs.pop("orbit_sync_policy", None)
         if query_indices is not None:
             selected = Q_L[:, query_indices] + self.dropout(
                 self.attention_pair_bias(
@@ -701,6 +704,12 @@ class StructureLocalAtomTransformerBlock(nn.Module):
             )
             selected = selected + (self.transition_block(selected, C_L[:, query_indices])
                                     if C_L is not None else self.transition_block(selected))
+            if sync_slots is not None:
+                if sync_policy == "copy":
+                    return selected[:, sync_slots]
+                if sync_policy == "residual":
+                    return Q_L + (selected - Q_L[:, query_indices])[:, sync_slots]
+                raise ValueError("Invalid orbit synchronization policy")
             output = Q_L.clone()
             output[:, query_indices] = selected
             return output
@@ -769,6 +778,7 @@ class CompactStreamingDecoder(nn.Module):
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
         query_indices=None,
+        **sync_options,
     ):
         for i in range(self.n_blocks):
             Q_L = self.upcast[i](Q_L, A_I, tok_idx=tok_idx)
@@ -781,6 +791,7 @@ class CompactStreamingDecoder(nn.Module):
                 f=f,
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,
+                **sync_options,
             )
 
         # Downcast to sequence

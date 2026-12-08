@@ -309,6 +309,7 @@ class SampleDiffusionConfig:
         "explicit_all_copy", "local_neighbourhood", "representative_monomer"
     ] = "explicit_all_copy"
     symmetry_neighbour_radius: int = 1
+    representative_hidden_policy: Literal["independent", "copy", "residual"] = "independent"
     symmetry_include_dihedral_mate: bool = True
     symmetry_orbit_max_error: float = 1e-3
     fixed_target_symmetry_rmsd_tolerance: float = 0.01
@@ -919,6 +920,10 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         if float(self.fixed_target_symmetry_max_tolerance) < 0.0:
             raise ValueError("fixed_target_symmetry_max_tolerance cannot be negative")
         valid_backends = {"explicit_all_copy", "local_neighbourhood", "representative_monomer"}
+        if self.representative_hidden_policy not in {"independent", "copy", "residual"}:
+            raise ValueError("Invalid representative_hidden_policy")
+        if self.representative_hidden_policy != "independent" and self.symmetry_execution_backend != "representative_monomer":
+            raise ValueError("Experimental hidden synchronization requires representative_monomer")
         if self.symmetry_execution_backend not in valid_backends:
             raise ValueError(
                 "symmetry_execution_backend must be one of " f"{sorted(valid_backends)}"
@@ -1986,6 +1991,8 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             representative_context = build_representative_monomer(
                 f, coord_atom_lvl_to_be_noised
             )
+            from dataclasses import replace
+            representative_context = replace(representative_context, hidden_policy=self.representative_hidden_policy)
             representative_kwargs["representative_context"] = representative_context
 
         L = f["ref_element"].shape[0]
@@ -3662,6 +3669,8 @@ class ConditionalDiffusionSampler:
         )
         if kind == "default":
             unsupported = []
+            if kwargs.get("representative_hidden_policy", "independent") != "independent":
+                unsupported.append("representative_hidden_policy")
             if kwargs.get("symmetry_state_mode", "legacy_asu") != "legacy_asu":
                 unsupported.append("symmetry_state_mode")
             if kwargs.get("symmetry_noise_mode", "independent") != "independent":
