@@ -27,6 +27,21 @@ EXACT = {
 }
 
 
+@pytest.mark.parametrize("preset,low_memory,requested,expected", [
+    ("exact_mosaic", False, True, True),
+    ("exact_mosaic", False, False, False),
+    ("exact_mosaic", True, True, False),
+    ("official_rfd3", False, True, False),
+])
+def test_pair_cache_routing_keeps_low_memory_and_official_control(preset, low_memory, requested, expected):
+    sampling = {"sampler": EXACT, "preset": preset, "execution_backend": "explicit_all_copy",
+                "low_memory_mode": low_memory, "cache_static_atom_pair_bias": requested}
+    parameters = _sampler_dispatch_overrides(sampling, {"extra": {}})
+    assert parameters["cache_static_atom_pair_bias"] is expected
+    resolved, _ = _resolve_sampler_constructor_config(parameters)
+    assert ConditionalDiffusionSampler(**resolved).sampler.cache_static_atom_pair_bias is expected
+
+
 @pytest.fixture(scope="module")
 def compiled(tmp_path_factory):
     return compile_rfd3_input(

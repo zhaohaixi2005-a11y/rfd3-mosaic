@@ -635,6 +635,8 @@ class UserSamplingSpec(StrictModel):
     seed: Annotated[int, Field(ge=0)] = 42
     preset: Literal["exact_mosaic"] = "exact_mosaic"
     low_memory_mode: bool = False
+    cache_static_atom_pair_bias: bool = True
+    representative_hidden_policy: Literal["independent", "decoder_dependencies"] = "independent"
     execution_backend: Literal[
         "explicit_all_copy",
         "local_neighbourhood",

@@ -30,7 +30,19 @@ class SamplingPlanTestCase(unittest.TestCase):
         self.assertEqual(plan.diffusion.timesteps, 50)
         self.assertEqual(plan.diffusion.designs, 1)
         self.assertFalse(plan.diffusion.low_memory_mode)
+        self.assertTrue(plan.diffusion.cache_static_atom_pair_bias)
         self.assertEqual(assembly_initialization_payload(plan), (None, {}))
+
+    def test_cache_and_decoder_policy_are_independent_public_choices(self) -> None:
+        plan = compile_sampling_plan(design(
+            execution_backend="representative_monomer",
+            representative_hidden_policy="decoder_dependencies",
+            cache_static_atom_pair_bias=False,
+        ))
+        self.assertEqual(plan.diffusion.representative_hidden_policy, "decoder_dependencies")
+        self.assertFalse(plan.diffusion.cache_static_atom_pair_bias)
+        with self.assertRaises(ValidationError):
+            design(representative_hidden_policy="copy")
 
     def test_compiles_user_requested_design_count(self) -> None:
         plan = compile_sampling_plan(

@@ -537,6 +537,8 @@ def build_execution_plan(experiment: ResolvedExperiment) -> dict[str, Any]:
             "seed": sampling["seed"],
             "seed_role": "rfd3_diffusion_rng",
             "execution_backend": sampling["execution_backend"],
+            "representative_hidden_policy": sampling["representative_hidden_policy"],
+            "cache_static_atom_pair_bias": sampling["cache_static_atom_pair_bias"],
             "geometry_postprocess": sampling["geometry_postprocess"],
             "neighbour_radius": sampling["neighbour_radius"],
             "dump_trajectories": sampling["dump_trajectories"],
@@ -716,6 +718,8 @@ def resolve_experiment(
             "replicates_per_pose",
             "seed",
             "low_memory_mode",
+            "cache_static_atom_pair_bias",
+            "representative_hidden_policy",
             "execution_backend",
             "geometry_postprocess",
             "neighbour_radius",
@@ -743,6 +747,9 @@ def resolve_experiment(
             "execution_backend=explicit_all_copy"
         )
     geometry_postprocess = str(sampling.get("geometry_postprocess", "check_only"))
+    hidden_policy = str(sampling.get("representative_hidden_policy", "independent"))
+    if hidden_policy not in {"independent", "decoder_dependencies"}:
+        raise ValueError("sampling.representative_hidden_policy must be independent or decoder_dependencies")
     if geometry_postprocess not in {"check_only", "repair"}:
         raise ValueError("sampling.geometry_postprocess must be check_only or repair")
     resolved_sampling = {
@@ -761,6 +768,11 @@ def resolve_experiment(
             "sampling.low_memory_mode",
         ),
         "execution_backend": backend,
+        "representative_hidden_policy": hidden_policy,
+        "cache_static_atom_pair_bias": _boolean(
+            sampling.get("cache_static_atom_pair_bias", preset != "official_rfd3"),
+            "sampling.cache_static_atom_pair_bias",
+        ),
         "geometry_postprocess": geometry_postprocess,
         "neighbour_radius": _nonnegative_integer(
             sampling.get("neighbour_radius", 1),

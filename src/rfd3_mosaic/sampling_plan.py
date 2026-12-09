@@ -24,6 +24,8 @@ class DiffusionSamplingPlan(StrictModel):
     preset: str
     low_memory_mode: bool
     execution_backend: str
+    cache_static_atom_pair_bias: bool = True
+    representative_hidden_policy: str = "independent"
     geometry_postprocess: str = "check_only"
     neighbour_radius: int
     dump_trajectories: bool
@@ -179,6 +181,8 @@ def compile_sampling_plan(design: UserDesignSpec) -> SamplingPlan:
             preset=sampling.preset,
             low_memory_mode=sampling.low_memory_mode,
             execution_backend=sampling.execution_backend,
+            cache_static_atom_pair_bias=sampling.cache_static_atom_pair_bias,
+            representative_hidden_policy=sampling.representative_hidden_policy,
             geometry_postprocess=sampling.geometry_postprocess,
             neighbour_radius=sampling.neighbour_radius,
             dump_trajectories=sampling.dump_trajectories,

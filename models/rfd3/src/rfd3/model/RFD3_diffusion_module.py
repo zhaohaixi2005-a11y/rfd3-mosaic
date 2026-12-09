@@ -184,6 +184,7 @@ class RFD3DiffusionModule(nn.Module):
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
         representative_context=None,
+        atom_pair_bias_cache=None,
         **kwargs,
     ):
         """
@@ -201,6 +202,10 @@ class RFD3DiffusionModule(nn.Module):
         query_atoms = (None if representative_context is None else
                        representative_context.query_indices(chunked=chunked_pairwise_embedder is not None))
         atom_sync = {} if representative_context is None else representative_context.sync_options()
+        if atom_pair_bias_cache is not None:
+            if chunked_pairwise_embedder is not None:
+                raise ValueError("Static atom-pair bias caching requires standard memory")
+            atom_sync["pair_bias_cache"] = atom_pair_bias_cache
         # ... Collect inputs
         tok_idx = f["atom_to_token_map"]
         L = len(tok_idx)
@@ -265,6 +270,7 @@ class RFD3DiffusionModule(nn.Module):
             n_recycle,
             decoder_queries=decoder_queries,
             representative_context=representative_context,
+            atom_pair_bias_cache=atom_pair_bias_cache,
             X_noisy_L=X_noisy_L,
             R_L_uniform=R_L_uniform,
             t_L=t_L,
@@ -336,12 +342,15 @@ class RFD3DiffusionModule(nn.Module):
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
         representative_context=None,
+        atom_pair_bias_cache=None,
         decoder_queries=None,
         **_,
     ):
         query_atoms = (None if representative_context is None else
                        representative_context.query_indices(chunked=chunked_pairwise_embedder is not None))
         atom_sync = {} if representative_context is None else representative_context.sync_options()
+        if atom_pair_bias_cache is not None:
+            atom_sync["pair_bias_cache"] = atom_pair_bias_cache
         query_tokens = (None if representative_context is None else
                         representative_context.query_indices(tokens=True, chunked=chunked_pairwise_embedder is not None))
         token_sync = {} if representative_context is None else representative_context.sync_options(tokens=True)
