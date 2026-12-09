@@ -23,6 +23,27 @@ Standard-memory all-copy inference is the default. This experimental backend
 supports standard or low-memory mode and normally updates every neighbour's hidden states;
 it is not a demonstrated single-monomer network speedup.
 
+The public configuration now enables `sampling.cache_static_atom_pair_bias: true`
+for either backend. This retains the immutable atom-pair bias projections within
+one sampling run; it does not cache hidden states or neighbour indices. The
+shared output field `static_atom_pair_bias_cache_diagnostics` reports effective
+activation, hits, misses and retained projection bytes for both backends.
+`low_memory_mode: true` automatically disables this cache; the `official_rfd3`
+control also keeps it disabled. Standard memory and static caching are separate
+choices, not a GPU memory-limit setting. Direct low-level sampler callers must
+opt in; their default is unchanged.
+
+Ready-to-edit configurations (set `output.root` before running):
+
+- [All-copy, standard memory and cache](../../examples/rfd3_mosaic/simple_interface_seed.yaml).
+- [Decoder dependency pruning, standard memory and cache](../../examples/rfd3_mosaic/simple_interface_seed_decoder_cached.yaml).
+
+Both include the output-overhead optimization described below, keep 50
+timesteps and preserve all final geometry checks. Disable only the extra cache
+with `sampling.cache_static_atom_pair_bias: false`. Decoder pruning remains an
+explicit choice via `representative_hidden_policy: decoder_dependencies` and
+`execution_backend: representative_monomer`.
+
 ## Computation
 
 Every diffusion step uses the current symmetry-expanded coordinates. All neighbour
@@ -195,7 +216,8 @@ cached rounds failed its sidechain audit; both uncached decoder rounds passed it
 This small experiment cannot attribute the difference causally to caching, but
 does not establish preserved quality. Cached pose 0 also failed absolute backbone
 auditing, as did the uncached decoder. No folding validation was performed. Keep
-all-copy as the default and all cache/pruning variants explicit experiments.
+all-copy as the default and all cache/pruning variants explicit experiments at
+that stage of the investigation; see the later shared-cache integration below.
 
 For cached pose 0, exclusive times were 6.184 s denoising, 0.785 s input/features
 and initialization, 0.410 s sampler/symmetry/constraints, 0.368 s final geometry
@@ -287,7 +309,9 @@ These small repeat counts do not establish general comparative stability.
 Cached pose 8 passed its sidechain audit in one rerun and failed in the other;
 the failed residue differed from the preceding experiment. Switching back to
 uncached pruning does not remove the underlying reduction nondeterminism.
-Keep the cache experimental and all-copy as the public default.
+At that stage the cache remained experimental and all-copy remained the public
+default. The subsequent shared-cache integration below supersedes the cache
+default after additional diagnosis and the user's explicit request to enable it.
 
 The overhead change retains all checks and cutoffs. It computes the legacy
 all-protein and backbone clash statistics from the same 256-row distance blocks,
@@ -338,3 +362,87 @@ promoted or pushed to the lab branch.
 Evidence is in sibling review directories `cache-cause-20261209`,
 `decoder-overhead-20261209` and `cache-a40-20261209`, including frozen manifests,
 raw timings, full geometry diagnostics, exact-input checks and labeled CIFs.
+
+### Shared cache integration (2026-12-09)
+
+Runtime commit `9433171` makes the static atom-pair cache independent of decoder
+pruning. Public Mosaic configuration enables it for both all-copy and pruning;
+the low-level sampler still defaults off. Commit `f6b4344` exposes the effective
+choice in CLI summaries and provides complete examples for both paths. The
+all-copy backend remains the public default. These changes are on the isolated
+experiment branch, not published to the lab branch.
+
+The cache stores each atom attention block's `to_b(P_LL)` result and reuses it
+across diffusion steps and recycling. A fresh cache is created for every sampling
+run. A replaced initializer tensor invalidates its entries, including the
+partial-conditioning path that rebuilds the initializer. Geometry, neighbour
+selection, hidden states, token-pair features and the diffusion time input remain
+dynamic. No precision change, hidden-state sharing or fixed-order pooling was
+introduced in production.
+
+The public YAML -> internal experiment -> resolved sampling -> sampler route was
+checked for both examples with standard and low memory: all four cases selected
+the intended backend, policy and effective cache setting. Reduced-network tests
+also compare full-copy cache on/off coordinates, logits and sequence indices
+bitwise, exercise repeated hits, and reject explicit caching with chunked atom
+features. Existing geometry, output accounting and official-control routing
+remain covered by regression tests.
+
+Further cache expansion was not made: neighbour indices and hidden features
+depend on the current diffusion state, and durable publication/ledger writes
+provide interrupted-run accounting. The earlier distance-block optimization
+already removes duplicate clash-distance calculation. This iteration stops at
+sharing the proven static projection cache and retaining the existing overhead
+optimization, rather than adding unvalidated approximations.
+
+H100 job `6001354` completed all 30 outputs with exit code 0 in 7m28s. All five
+methods ran in the same allocation on `lrz-hgx-h100-008`, with pinned native
+`551a901`, runtime `9433171`, the same checkpoint, standard memory, FP32 and a
+50-timestep schedule (49 network calls). For each of the two fixed poses, round
+0 was a Mosaic fixed-order-pooling equivalence diagnostic (native warm-up);
+rounds 1 and 2 used ordinary pooling for warmed performance. The native and
+Mosaic noise/constraint semantics still differ. Complete-generation time excludes
+queueing, model load and pose preparation and includes synchronized phase hooks.
+
+Means over the two warmed repeats, seconds for poses 0 / 8:
+
+| Method | Complete generation | Denoiser |
+| --- | --- | --- |
+| pinned native RFD3 | 9.830 / 8.322 | 7.493 / 6.498 |
+| all-copy + overhead optimization | 10.203 / 8.632 | 7.221 / 6.309 |
+| all-copy + overhead + cache | 9.251 / 7.997 | 6.250 / 5.643 |
+| decoder pruning + overhead | 9.412 / 8.366 | 6.583 / 5.850 |
+| decoder pruning + overhead + cache | 9.138 / 7.885 | 6.118 / 5.543 |
+
+Cache-on reduced generation time by 9.3% / 7.4% for all-copy and 2.9% / 5.7%
+for pruning in this batch. Cached pruning was only 1.2% / 1.4% faster than
+cached all-copy; the pose-0 repeat ranges overlap. This supports retaining
+all-copy as the default and pruning as an option, not a broad ranking of quality
+or throughput from two poses.
+
+For both backends and both poses, fixed-order-pooling cache-on/off runs matched
+bitwise at all 49 steps for coordinates, sequence logits and indices, and in the
+final coordinates (maximum absolute difference 0 A). These four comparisons
+verify the tested cache reuse, not deterministic ordinary CUDA trajectories.
+Every cached run recorded six misses and 435 hits. Retained projection storage
+was 3.106 / 2.103 GB, but peak allocated GPU memory was unchanged at 29.019 /
+20.111 GB. Peak reserved memory was likewise unchanged by enabling the cache:
+30.428 / 21.164 GB for all-copy and 30.432 / 21.169 GB for pruning. Extra retained
+cache bytes do not necessarily increase the run's earlier memory peak; larger
+inputs still require their own memory assessment.
+
+All 24 Mosaic outputs had zero interchain CA clashes; native pose 8 had 27 in
+each repeat. This is not an all-atom quality pass. In the four warmed cases per
+Mosaic method, absolute backbone checks passed 1/4 for uncached all-copy, 2/4 for
+cached all-copy, 3/4 for uncached pruning and 1/4 for cached pruning. Sidechain
+checks passed 4/4, 4/4, 4/4 and 3/4 respectively. Cached pruning pose 0 failed
+sidechain checking in performance repeat 1; its two warmed heavy-atom clash
+counts were 12 and 18, versus 9/9 for cached all-copy. All these failures remain
+in the archive and index. The fixed-order cache pairs are identical despite
+ordinary-pooling trajectory differences, but these small samples do not establish
+equal quality distributions. No downstream folding validation was performed.
+
+Frozen plans, source/input manifests, raw timing records, public configuration
+validation, full geometry metadata and the labeled 30-CIF archive are in
+`rfd3-mosaic-review/shared-cache-20261209` beside the repository. These are two
+poses with method/repeat/diagnostic labels, not 30 independent starting poses.
