@@ -369,8 +369,10 @@ Runtime commit `9433171` makes the static atom-pair cache independent of decoder
 pruning. Public Mosaic configuration enables it for both all-copy and pruning;
 the low-level sampler still defaults off. Commit `f6b4344` exposes the effective
 choice in CLI summaries and provides complete examples for both paths. The
-all-copy backend remains the public default. These changes are on the isolated
-experiment branch, not published to the lab branch.
+all-copy backend remains the public default. Both cached paths are retained for
+publication, with pruning selected explicitly. Generated sidechain flags are
+retained as advisory evidence for downstream MPNN sequence design; MPNN has not
+been run as part of this benchmark. Backbone and symmetry diagnostics remain.
 
 The cache stores each atom attention block's `to_b(P_LL)` result and reuses it
 across diffusion steps and recycling. A fresh cache is created for every sampling
@@ -396,7 +398,7 @@ sharing the proven static projection cache and retaining the existing overhead
 optimization, rather than adding unvalidated approximations.
 
 H100 job `6001354` completed all 30 outputs with exit code 0 in 7m28s. All five
-methods ran in the same allocation on `lrz-hgx-h100-008`, with pinned native
+methods ran in the same single-GPU allocation, with pinned native
 `551a901`, runtime `9433171`, the same checkpoint, standard memory, FP32 and a
 50-timestep schedule (49 network calls). For each of the two fixed poses, round
 0 was a Mosaic fixed-order-pooling equivalence diagnostic (native warm-up);
@@ -446,3 +448,14 @@ Frozen plans, source/input manifests, raw timing records, public configuration
 validation, full geometry metadata and the labeled 30-CIF archive are in
 `rfd3-mosaic-review/shared-cache-20261209` beside the repository. These are two
 poses with method/repeat/diagnostic labels, not 30 independent starting poses.
+The portable [benchmark record](validation/shared_cache_20261209.json) is tracked
+in this repository and includes all 30 output hashes, individual timings and
+geometry flags, warmed statistics and the four cache equivalence comparisons.
+
+Publication validation passed 1,565 CPU tests and 365 subtests; one CUDA-only
+test was skipped on the CPU host. All 25 public documents passed the surface
+check. The full regression exposed a branch-local `dataclasses.replace` import
+that shadowed the existing module import in full-copy scaffold/transport paths;
+the redundant import was removed. Existing scaffold and reference-transport
+regressions now pass. This import-scope fix does not alter the benchmarked
+LHD101 fixed-pose calculations; the GPU record retains its exact runtime hash.

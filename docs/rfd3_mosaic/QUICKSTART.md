@@ -58,14 +58,33 @@ rfd3-mosaic run my-design.yaml
 ```
 
 The default is standard-memory, all-copy inference (`low_memory_mode: false`,
-`execution_backend: explicit_all_copy`), with 50 timesteps. Opt into the
-memory-saving path only when needed:
+`execution_backend: explicit_all_copy`), with 50 timesteps and static atom-pair
+bias caching. Both retained generation paths include the output-overhead
+optimization and all geometry diagnostics:
+
+| Path | Sampling configuration |
+| --- | --- |
+| All-copy (default) | `execution_backend: explicit_all_copy` |
+| Decoder dependency pruning (optional, supported Cn inputs) | `execution_backend: representative_monomer` and `representative_hidden_policy: decoder_dependencies` |
+
+Both use `low_memory_mode: false` and `cache_static_atom_pair_bias: true`.
+The cache reuses fixed atom-pair projections within each trajectory; neighbour
+geometry and hidden states still update at every step. It does not change the
+GPU memory limit. Ready-to-edit examples are
+[all-copy](../../examples/rfd3_mosaic/simple_interface_seed.yaml) and
+[decoder pruning](../../examples/rfd3_mosaic/simple_interface_seed_decoder_cached.yaml);
+set `output.root` before running. See the
+[matched timing and numerical checks](REPRESENTATIVE_MONOMER.md#shared-cache-integration-2026-12-09)
+for the tested scope.
+
+Opt into the memory-saving path only when needed:
 
 ```bash
 rfd3-mosaic run my-design.yaml --low-memory
 ```
 
-This saves GPU memory but may increase runtime. The flag overrides
+This saves GPU memory but may increase runtime and automatically disables the
+extra static cache. The flag overrides
 `sampling.low_memory_mode` in the YAML for this run. Use `--no-low-memory`
 to force standard memory for an older YAML that explicitly enables it.
 Both flags also work with `plan`, `validate`, and `render`.
@@ -100,6 +119,12 @@ shows progress. Completed structures appear incrementally as plain CIFs in
 ZIP. The report separates generated outputs, geometry-contract checks and
 advisory measurements. A generated structure is not yet proof of folding or
 experimental success; flagged outputs remain available for inspection.
+
+For backbone candidates intended for downstream MPNN sequence design, generated
+sidechain checks remain advisory diagnostics rather than a release blocker for
+these two inference paths. MPNN is a subsequent stage, not automatically run by
+this command. Backbone, fixed-motif, symmetry and clash diagnostics remain
+available; this policy does not mark failed geometry as passed.
 
 ## Choose motion and diversity when needed
 
