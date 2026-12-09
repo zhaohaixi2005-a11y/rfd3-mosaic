@@ -25,29 +25,59 @@ def dispatch(mode=None):
     )
 
 
-def test_default_check_only_and_explicit_repair_reach_sampler():
-    for mode, expected in ((None, False), ("check_only", False), ("repair", True)):
-        sampler = ConditionalDiffusionSampler(gamma_0=0.6, **dispatch(mode)).sampler
-        assert sampler.enable_generated_peptide_geometry_repair is expected
-        assert sampler.enable_generated_covalent_geometry_repair is expected
-        assert sampler.enable_generated_polymer_continuity_guidance is expected
+@pytest.mark.parametrize("backend", ["explicit_all_copy", "representative_monomer"])
+def test_check_only_defaults_for_both_backends(backend):
+    for mode in (None, "check_only"):
+        options = dispatch(mode)
+        options["symmetry_execution_backend"] = backend
+        if backend == "representative_monomer":
+            options["representative_hidden_policy"] = "decoder_dependencies"
+        sampler = ConditionalDiffusionSampler(gamma_0=0.6, **options).sampler
+        assert not sampler.enable_generated_peptide_geometry_repair
+        assert not sampler.enable_generated_covalent_geometry_repair
+        assert not sampler.enable_generated_polymer_continuity_guidance
         assert sampler.preserve_fixed_motif_during_symmetry
         assert sampler.symmetry_state_mode == "orbit_average"
+    for mode in ("repair", "skip_checks"):
+        with pytest.raises(ValueError, match="removed"):
+            dispatch(mode)
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        "enable_generated_polymer_continuity_guidance",
+        "enable_generated_peptide_geometry_repair",
+        "enable_generated_covalent_geometry_repair",
+        "enable_final_covalent_graph_refinement",
+    ],
+)
+def test_archived_solver_flags_are_rejected_at_low_level(flag):
+    from rfd3.model.inference_sampler import (
+        SampleDiffusionConfig,
+        SampleDiffusionWithSymmetry,
+    )
+
+    with pytest.raises(ValueError, match="removed"):
+        SampleDiffusionConfig(**{flag: True})
+    with pytest.raises(ValueError, match="removed"):
+        SampleDiffusionWithSymmetry(gamma_0=0.6, **{flag: True})
+    options = dispatch()
+    options[flag] = True
+    with pytest.raises(ValueError, match="removed"):
+        ConditionalDiffusionSampler(gamma_0=0.6, **options)
+    with pytest.raises(ValueError, match="removed"):
+        ConditionalDiffusionSampler(kind="default", **{flag: True})
+
+
+def test_public_sampling_plan_rejects_archived_repair():
+    spec = {"name": "lean", "input": "motif.pdb", "symmetry": "C3"}
+    design = UserDesignSpec.model_validate(spec)
+    assert compile_sampling_plan(design).diffusion.geometry_postprocess == "check_only"
     with pytest.raises(ValueError):
-        dispatch("skip_checks")
-
-
-def test_public_sampling_plan_preserves_repair_choice():
-    for mode in ("check_only", "repair"):
-        design = UserDesignSpec.model_validate(
-            {
-                "name": "lean",
-                "input": "motif.pdb",
-                "symmetry": "C3",
-                "sampling": {"geometry_postprocess": mode},
-            }
+        UserDesignSpec.model_validate(
+            {**spec, "sampling": {"geometry_postprocess": "repair"}}
         )
-        assert compile_sampling_plan(design).diffusion.geometry_postprocess == mode
 
 
 def test_check_only_never_calls_solvers_but_reports_failed_geometry():
@@ -63,14 +93,6 @@ def test_check_only_never_calls_solvers_but_reports_failed_geometry():
     prefix = "rfd3.inference.symmetry."
     with (
         patch(
-            prefix + "peptide_geometry_repair.repair_native_generated_peptides",
-            side_effect=AssertionError("solver called"),
-        ),
-        patch(
-            prefix + "covalent_geometry_repair.repair_native_covalent_geometry",
-            side_effect=AssertionError("solver called"),
-        ),
-        patch(
             prefix + "predicted_output_binding.bind_predicted_output",
             return_value=(object(), {}),
         ),
@@ -79,16 +101,11 @@ def test_check_only_never_calls_solvers_but_reports_failed_geometry():
             return_value=failure.copy(),
         ) as audit,
     ):
-        result, checks, peptide, covalent = sampler._finalize_physical_output(
+        result, checks = sampler._finalize_physical_output(
             x,
             {},
             {},
             runtime,
-            None,
-            None,
-            None,
-            None,
-            None,
             lambda *a, **k: None,
             48,
             torch.zeros(4, dtype=torch.bool),
@@ -97,4 +114,3 @@ def test_check_only_never_calls_solvers_but_reports_failed_geometry():
     torch.testing.assert_close(result, x, atol=0, rtol=0)
     assert audit.call_count == 1
     assert checks[0]["absolute_backbone_passed"] is False
-    assert peptide is None and covalent is None

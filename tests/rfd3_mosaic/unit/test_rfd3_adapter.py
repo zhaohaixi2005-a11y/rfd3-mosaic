@@ -901,17 +901,7 @@ class RFD3AdapterTestCase(unittest.TestCase):
             emitted["extra"]["generated_coordinate_initialization"],
             "local_fixed_anchor",
         )
-        self.assertEqual(
-            emitted["extra"]["generated_polymer_continuity_guidance"],
-            {
-                "enabled": True,
-                "application_phase": "final_only",
-                "scope": "adjacent_generated_protein_tokens",
-                "target_ca_distance": 3.8,
-                "tolerance": 0.5,
-                "projection_iterations": 64,
-            },
-        )
+        self.assertNotIn("generated_polymer_continuity_guidance", emitted["extra"])
         self.assertEqual(
             emitted["extra"]["full_symmetry_multiplicity"],
             4,

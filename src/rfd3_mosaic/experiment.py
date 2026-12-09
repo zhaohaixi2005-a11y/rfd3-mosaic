@@ -758,8 +758,10 @@ def resolve_experiment(
         raise ValueError(
             "sampling.representative_hidden_policy must be independent or decoder_dependencies"
         )
-    if geometry_postprocess not in {"check_only", "repair"}:
-        raise ValueError("sampling.geometry_postprocess must be check_only or repair")
+    if geometry_postprocess != "check_only":
+        raise ValueError(
+            "Iterative geometry repair was removed; sampling.geometry_postprocess must be check_only"
+        )
     resolved_sampling = {
         "preset": preset,
         "timesteps": timesteps,

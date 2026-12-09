@@ -513,25 +513,6 @@ class AADesignTrainer(FabricTrainer):
                 metadata_dict[i]["final_export_geometry_diagnostics"] = (
                     audit_exported_geometry(atom_array)
                 )
-                from rfd3.inference.symmetry.final_candidate_adapter import (
-                    verify_actual_export,
-                )
-
-                scoped = metadata_dict[i].get("final_output_geometry_diagnostics", [])
-                binding = (
-                    verify_actual_export(atom_array, scoped[0])
-                    if len(scoped) == 1
-                    else None
-                )
-                if binding is not None:
-                    metadata_dict[i]["final_export_geometry_diagnostics"][
-                        "refinement_native_binding"
-                    ] = binding
-                    if not binding["accepted"]:
-                        metadata_dict[i]["final_export_geometry_diagnostics"].update(
-                            accepted=False,
-                            reason="refinement_actual_export_identity_mismatch",
-                        )
 
             if (
                 "active_donor" in atom_array.get_annotation_categories()

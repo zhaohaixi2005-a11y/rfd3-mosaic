@@ -15,7 +15,6 @@ from rfd3.inference.symmetry.cylindrical_projector import (
     CylindricalCoordinateProjector,
 )
 from rfd3.inference.symmetry.generated_routes import apply_generated_route_guidance
-from rfd3.inference.symmetry.geometry_restoration import restore_generated_geometry
 from rfd3.inference.symmetry.graph_interface_guidance import (
     GraphInterfaceGuidanceConfig,
     GraphInterfacePatchState,
@@ -43,7 +42,6 @@ from rfd3.inference.symmetry.scaffold_core_guidance import (
     apply_scaffold_core_guidance,
     build_scaffold_core_topology,
     compiled_capture_chain_indices,
-    project_generated_polymer_continuity,
     robust_assembly_capture_energy,
     scaffold_core_energy,
     scaffold_geometry_guard,
@@ -236,14 +234,11 @@ class SampleDiffusionConfig:
     assembly_capture_weight: float = 1.0
     enable_supplied_interface_robust_capture: bool = False
     supplied_interface_capture_weight: float = 1.0
-    # Mosaic may request a final kinematic safety projection for generated
-    # peptide paths.  This must never be applied to an intermediate noisy
-    # diffusion state: enforcing clean 3.8-A CA geometry on X_t destroys the
-    # sampler's noise schedule and moves subsequent denoising off-distribution.
+    # Compatibility only: false is accepted; enabling archived repair is an error.
     enable_generated_polymer_continuity_guidance: bool = False
+    # Shared with the separate partial cylindrical conditioning feature.
     generated_polymer_continuity_target_ca_distance: float = 3.8
     generated_polymer_continuity_tolerance: float = 0.5
-    generated_polymer_continuity_iterations: int = 64
     # Compiler-owned, topology-neutral protection for two-anchor generated
     # runs.  The routing field uses relative endpoint-corridor ownership; it
     # neither creates an interface nor imposes a pore/compactness target.
@@ -276,10 +271,10 @@ class SampleDiffusionConfig:
     graph_interface_guidance_unsatisfied_step_fraction: float = 0.50
     graph_interface_guidance_final_polish_steps: int = 12
     graph_interface_guidance_terminal_kinematic_proposals: bool = True
-    enable_generated_peptide_geometry_repair: bool = True
-    enable_generated_covalent_geometry_repair: bool = True
+    # Archived repair switches are rejected by __post_init__.
+    enable_generated_peptide_geometry_repair: bool = False
+    enable_generated_covalent_geometry_repair: bool = False
     enable_final_covalent_graph_refinement: bool = False
-    final_covalent_graph_refinement_steps: int = 1
     enable_partial_cylindrical_network_conditioning: bool = False
     graph_interface_guidance_token_smoothing_weight: float = 0.5
     graph_interface_guidance_token_smoothing_passes: int = 1
@@ -356,6 +351,19 @@ class SampleDiffusionConfig:
 
     # Recycling
     n_recycle: int | None = None  # Override model default n_recycle for inference
+
+    def __post_init__(self) -> None:
+        for name in (
+            "enable_generated_polymer_continuity_guidance",
+            "enable_generated_peptide_geometry_repair",
+            "enable_generated_covalent_geometry_repair",
+            "enable_final_covalent_graph_refinement",
+        ):
+            if getattr(self, name):
+                raise ValueError(
+                    f"{name} was removed: iterative geometry repair is archived. "
+                    "Use check_only and screen the final geometry diagnostics."
+                )
 
 
 class SampleDiffusionWithMotif(SampleDiffusionConfig):
@@ -463,12 +471,6 @@ class SampleDiffusionWithMotif(SampleDiffusionConfig):
         ref_initializer_outputs: dict[str, Any] | None,
         f_ref: dict[str, Any] | None,
     ) -> dict[str, Any]:
-        if self.enable_final_covalent_graph_refinement:
-            from rfd3.inference.symmetry.final_candidate_adapter import (
-                validate_refinement_scope,
-            )
-
-            validate_refinement_scope(self, f, diffusion_batch_size)
         # Motif setup to recenter the motif at every step
         is_motif_atom_with_fixed_coord = f["is_motif_atom_with_fixed_coord"]
 
@@ -748,9 +750,6 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         robust_capture_active, robust_capture_weight = (
             self._assembly_robust_capture_settings()
         )
-        polymer_continuity_active = bool(
-            self.enable_generated_polymer_continuity_guidance
-        )
         if scaffold_core_active and not exact_state:
             raise ValueError(
                 "Scaffold intra/inter guidance requires exact orbit-average "
@@ -772,11 +771,6 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             raise ValueError(
                 "Assembly robust capture requires "
                 "motif_mobility_proposal_source=scaffold_boundary"
-            )
-        if polymer_continuity_active and not exact_state:
-            raise ValueError(
-                "Generated polymer continuity guidance requires exact "
-                "orbit-average state and coupled-noise modes"
             )
         if self.enable_generated_cross_chain_topology_guidance and not exact_state:
             raise ValueError(
@@ -800,8 +794,6 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             raise ValueError(
                 "generated_polymer_continuity_tolerance cannot be negative"
             )
-        if int(self.generated_polymer_continuity_iterations) < 1:
-            raise ValueError("generated_polymer_continuity_iterations must be positive")
         if float(self.scaffold_core_intra_chain_weight) < 0.0:
             raise ValueError("scaffold_core_intra_chain_weight cannot be negative")
         if not 0.0 <= float(self.scaffold_core_inter_chain_weight) <= 2.0:
@@ -1891,30 +1883,15 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         f,
         outs,
         constraint_runtime,
-        scaffold_core_topology,
-        scaffold_core_guidance_config,
-        graph_interface_topology,
-        graph_interface_guidance_config,
-        graph_interface_patch_state,
         record_feasibility,
         step_num,
         is_motif_atom_with_fixed_coord,
         coord_atom_lvl_to_be_noised,
     ):
-        """Actual terminal sampler caller, separately testable without NN replay."""
-        if self.enable_final_covalent_graph_refinement:
-            from rfd3.inference.symmetry.final_candidate_adapter import snapshot
-
-            original_observer = record_feasibility
-
-            def record_feasibility(stage, coordinates, step, **extra):
-                # Logging must never obtain a live accepted coordinate tensor
-                # or mutable decision dictionary from the terminal caller.
-                original_observer(
-                    stage, coordinates.detach().clone(), step, **snapshot(extra)
-                )
-
-        from rfd3.inference.symmetry.output_geometry_guard import audit_bound_geometry
+        """Finalize hard constraints and audit; never repair or replace a prediction."""
+        from rfd3.inference.symmetry.final_output_geometry import (
+            finalize_generated_output,
+        )
         from rfd3.inference.symmetry.predicted_output_binding import (
             bind_predicted_output,
         )
@@ -1925,7 +1902,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             and outs.get("sequence_logits_I") is not None
             else None
         )
-        final_output_bindings = [
+        bindings = [
             bind_predicted_output(
                 f,
                 final_sequence_indices,
@@ -1934,184 +1911,11 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             )
             for b in range(len(X_L))
         ]
-        pre_geometry_repair = X_L.clone()
-        adapter = None
-        if self.enable_final_covalent_graph_refinement:
-            from rfd3.inference.symmetry.final_candidate_adapter import (
-                FinalCandidateAdapter,
-                validate_refinement_scope,
-            )
-
-            validate_refinement_scope(self, f, len(X_L))
-            if constraint_runtime is None:
-                raise ValueError("Final refinement requires the constraint runtime")
-            adapter = FinalCandidateAdapter(
-                self,
-                f,
-                X_L,
-                constraint_runtime,
-                graph_interface_topology,
-                graph_interface_guidance_config,
-                graph_interface_patch_state,
-                scaffold_core_topology,
-                scaffold_core_guidance_config or self._scaffold_core_guidance_config(),
-            )
-        final_output_geometry_diagnostics = None
-        peptide_geometry_repair_diagnostics = None
-        covalent_geometry_repair_diagnostics = None
-        if (
-            self.enable_generated_peptide_geometry_repair
-            and constraint_runtime is not None
-        ):
-            from rfd3.inference.symmetry.graph_interface_guidance import (
-                graph_interface_proposal_acceptable,
-            )
-            from rfd3.inference.symmetry.peptide_geometry_repair import (
-                repair_native_generated_peptides,
-            )
-
-            physical_baseline = X_L
-            ca_guard = (
-                scaffold_geometry_guard(
-                    X_L,
-                    scaffold_core_topology,
-                    scaffold_core_guidance_config
-                    or self._scaffold_core_guidance_config(),
-                )
-                if scaffold_core_topology is not None
-                else None
-            )
-
-            def physical_task_guard(candidate):
-                record_feasibility(
-                    "physical_geometry_repair_candidate",
-                    candidate.detach().clone() if adapter is not None else candidate,
-                    step_num,
-                )
-                ca = ca_guard(candidate) if ca_guard is not None else {"accepted": True}
-                if graph_interface_topology is not None:
-                    config = replace(
-                        graph_interface_guidance_config, contact_prior_weight=0.0
-                    )
-                    assignments = (
-                        graph_interface_patch_state.assignments
-                        if graph_interface_patch_state is not None
-                        else None
-                    )
-                    before = graph_interface_energy(
-                        physical_baseline,
-                        graph_interface_topology,
-                        config,
-                        patch_assignments=assignments,
-                    )
-                    after = graph_interface_energy(
-                        candidate,
-                        graph_interface_topology,
-                        config,
-                        patch_assignments=assignments,
-                    )
-                    decision = {}
-                    accepted = graph_interface_proposal_acceptable(
-                        before, after, config, decision=decision, evaluate_all=True
-                    )
-                    return {
-                        "accepted": bool(ca["accepted"] and accepted),
-                        "ca_guard": ca,
-                        "original_graph_acceptance": decision,
-                    }
-                return {"accepted": bool(ca["accepted"]), "ca_guard": ca}
-
-            record_feasibility("pre_peptide_geometry_repair", X_L, step_num)
-            X_L, peptide_geometry_repair_diagnostics = repair_native_generated_peptides(
-                X_L,
-                f,
-                projector=lambda candidate: constraint_runtime._project(
-                    candidate, label="Final generated peptide geometry repair"
-                ),
-                candidate_validator=physical_task_guard,
-            )
-            peptide_sidechain_checks = []
-            for b, (bound, binding) in enumerate(final_output_bindings):
-                check = (
-                    audit_bound_geometry(
-                        X_L[b : b + 1], bound, pre_geometry_repair[b : b + 1]
-                    )
-                    if bound is not None
-                    else {"accepted": False, "reason": binding["reason"]}
-                )
-                peptide_sidechain_checks.append(check)
-                if not check["accepted"]:
-                    X_L[b : b + 1] = pre_geometry_repair[b : b + 1]
-            peptide_geometry_repair_diagnostics["final_identity_sidechain_checks"] = (
-                peptide_sidechain_checks
-            )
-            if not all(c["accepted"] for c in peptide_sidechain_checks):
-                peptide_geometry_repair_diagnostics.update(
-                    applied=False,
-                    absolute_backbone_passed=False,
-                    reason="final_identity_sidechain_guard_rejected",
-                )
-            record_feasibility(
-                "post_peptide_geometry_repair",
-                X_L,
-                step_num,
-                diagnostic=peptide_geometry_repair_diagnostics,
-            )
-            if self.enable_generated_covalent_geometry_repair and (
-                not peptide_geometry_repair_diagnostics.get(
-                    "absolute_backbone_passed", False
-                )
-                or (
-                    self.enable_final_covalent_graph_refinement
-                    and any(
-                        not check.get("absolute_sidechain_geometry_passed", False)
-                        or check.get("nonadjacent_allheavy_clash_pair_count", 0) != 0
-                        for check in peptide_sidechain_checks
-                    )
-                )
-            ):
-                from rfd3.inference.symmetry.covalent_geometry_repair import (
-                    repair_native_covalent_geometry,
-                )
-
-                record_feasibility("pre_covalent_geometry_repair", X_L, step_num)
-                X_L, covalent_geometry_repair_diagnostics = (
-                    repair_native_covalent_geometry(
-                        X_L,
-                        f,
-                        projector=lambda candidate: constraint_runtime._project(
-                            candidate, label="Final generated covalent geometry repair"
-                        ),
-                        candidate_validator=physical_task_guard,
-                        candidate_transformer=adapter.transform
-                        if adapter is not None
-                        else None,
-                        per_sample_candidate_validator=adapter.validate_original_policy
-                        if adapter is not None
-                        else None,
-                        sequence_indices=final_sequence_indices,
-                        association_scheme=f.get(
-                            "final_output_association_scheme", "dense"
-                        ),
-                        require_absolute_clearance=self.enable_final_covalent_graph_refinement,
-                    )
-                )
-                record_feasibility(
-                    "post_covalent_geometry_repair",
-                    X_L,
-                    step_num,
-                    diagnostic=covalent_geometry_repair_diagnostics,
-                )
-
+        baseline = X_L.clone()
         record_feasibility("pre_finalize", X_L, step_num)
-        from rfd3.inference.symmetry.final_output_geometry import (
-            finalize_generated_output,
-        )
 
         def final_output_projector(candidate):
             if constraint_runtime is not None:
-                if adapter is not None:
-                    return adapter.prepare_final(candidate)
                 return constraint_runtime.finalize(candidate)
             if torch.any(is_motif_atom_with_fixed_coord) and self.allow_realignment:
                 return self._finalize_with_fixed_motif(
@@ -2122,29 +1926,10 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 )
             return candidate
 
-        X_L, final_output_geometry_diagnostics = finalize_generated_output(
-            X_L,
-            pre_geometry_repair,
-            final_output_bindings,
-            finalizer=final_output_projector,
-            isolate_batches=adapter is not None,
-            peptide_diagnostics=peptide_geometry_repair_diagnostics,
-            covalent_diagnostics=covalent_geometry_repair_diagnostics,
+        X_L, checks = finalize_generated_output(
+            X_L, baseline, bindings, finalizer=final_output_projector
         )
-
-        if adapter is not None:
-            X_L = constraint_runtime.finalize_verified(X_L)
-            adapter.bind_final_diagnostics(
-                X_L,
-                final_output_geometry_diagnostics,
-                covalent_geometry_repair_diagnostics,
-            )
-        return (
-            X_L,
-            final_output_geometry_diagnostics,
-            peptide_geometry_repair_diagnostics,
-            covalent_geometry_repair_diagnostics,
-        )
+        return X_L, checks
 
     def sample_diffusion_like_af3(
         self,
@@ -2161,12 +1946,6 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         f_ref: dict[str, Any] | None,
         **_,
     ) -> dict[str, Any]:
-        if self.enable_final_covalent_graph_refinement:
-            from rfd3.inference.symmetry.final_candidate_adapter import (
-                validate_refinement_scope,
-            )
-
-            validate_refinement_scope(self, f, diffusion_batch_size)
         # Motif setup to recenter the motif at every step
         is_motif_atom_with_fixed_coord = torch.as_tensor(
             f["is_motif_atom_with_fixed_coord"],
@@ -2265,7 +2044,6 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         scaffold_core_guidance_config = None
         scaffold_core_diagnostics: list[dict[str, Any]] = []
         generated_route_diagnostics: list[dict[str, Any]] = []
-        polymer_continuity_diagnostics: list[dict[str, Any]] = []
         reference_transport = None
         reference_scaffold_active = f.get("mosaic_scaffold_contract") is not None
         if reference_scaffold_active:
@@ -2311,9 +2089,6 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             or self.enable_graph_interface_guidance
             or self.enable_symmetric_scaffold_packing
         )
-        polymer_continuity_active = bool(
-            self.enable_generated_polymer_continuity_guidance
-        )
         joint_packing_mobility = False
         mobility_schedule_diagnostics = None
         effective_motif_mobility_update_interval = int(
@@ -2347,7 +2122,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 "Automatic symmetric scaffold packing initialized: "
                 f"edges={len(graph_interface_topology.edges)}"
             )
-        if scaffold_core_topology_required or polymer_continuity_active:
+        if scaffold_core_topology_required:
             scaffold_core_topology = build_scaffold_core_topology(
                 f,
                 is_motif_atom_with_fixed_coord,
@@ -2534,10 +2309,8 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                         f"{self.motif_mobility_update_interval}, target="
                         f"{self.motif_mobility_target_update_count})"
                     )
-                    # Final continuity also needs core topology data. Its
-                    # presence must not disable the joint transaction. Active
-                    # core/route/capture objectives join the pose gradient and
-                    # the same atomic acceptance decision below.
+                    # Active core/route/capture objectives join the pose gradient
+                    # and the same atomic acceptance decision below.
                     joint_packing_mobility = graph_interface_topology is not None
                     if joint_packing_mobility:
                         ranked_logger.info(
@@ -3586,44 +3359,6 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             t_hats.append(t_hat)
 
         record_feasibility("final_euler_state", X_L, step_num)
-        final_geometry_restoration = None
-        # Repair the actual final state before packing polish. Diffusion can
-        # reintroduce violations after a locally guarded guidance step.
-        if polymer_continuity_active and scaffold_core_topology is not None:
-
-            def geometry_projector(candidate):
-                if constraint_runtime is not None:
-                    return constraint_runtime.project_post_guidance(
-                        candidate, step_num=max(len(noise_schedule) - 2, 0)
-                    )
-                return self._project_stepwise_updated_coordinates(
-                    candidate, f, is_motif_atom_with_fixed_coord, fixed_target
-                )
-
-            X_L, final_geometry_restoration = restore_generated_geometry(
-                X_L,
-                scaffold_core_topology,
-                replace(
-                    scaffold_core_guidance_config
-                    or self._scaffold_core_guidance_config(),
-                    backbone_distance=float(
-                        self.generated_polymer_continuity_target_ca_distance
-                    ),
-                    backbone_tolerance=float(
-                        self.generated_polymer_continuity_tolerance
-                    ),
-                ),
-                projector=geometry_projector,
-                iterations=int(self.generated_polymer_continuity_iterations),
-                observer=(
-                    lambda stage, coordinates, iteration, **extra: record_feasibility(
-                        stage, coordinates, iteration, **extra
-                    )
-                )
-                if feasibility_trace is not None
-                else None,
-            )
-            record_feasibility("post_final_geometry_restoration", X_L, step_num)
 
         final_graph_interface_energy = None
         final_graph_interface_quality_satisfied = None
@@ -3751,69 +3486,11 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     diagnostic=interface_step,
                 )
 
-        if polymer_continuity_active:
-            if scaffold_core_topology is None:
-                raise RuntimeError("Polymer continuity topology was not initialized")
-            if constraint_runtime is not None:
-
-                def final_continuity_projector(candidate):
-                    return constraint_runtime.project_post_guidance(
-                        candidate,
-                        step_num=max(len(noise_schedule) - 2, 0),
-                    )
-            else:
-
-                def final_continuity_projector(candidate):
-                    return self._project_stepwise_updated_coordinates(
-                        candidate,
-                        f,
-                        is_motif_atom_with_fixed_coord,
-                        fixed_target,
-                    )
-
-            X_L, final_continuity_step = project_generated_polymer_continuity(
-                X_L,
-                scaffold_core_topology,
-                target_ca_distance=float(
-                    self.generated_polymer_continuity_target_ca_distance
-                ),
-                tolerance=float(self.generated_polymer_continuity_tolerance),
-                iterations=int(self.generated_polymer_continuity_iterations),
-                projector=final_continuity_projector,
-                candidate_validator=scaffold_geometry_guard(
-                    X_L,
-                    scaffold_core_topology,
-                    replace(
-                        scaffold_core_guidance_config
-                        or self._scaffold_core_guidance_config(),
-                        backbone_distance=float(
-                            self.generated_polymer_continuity_target_ca_distance
-                        ),
-                        backbone_tolerance=float(
-                            self.generated_polymer_continuity_tolerance
-                        ),
-                    ),
-                ),
-            )
-            final_continuity_step["phase"] = "final_only"
-            polymer_continuity_diagnostics.append(final_continuity_step)
-            record_feasibility("post_final_continuity", X_L, step_num)
-
-        (
-            X_L,
-            final_output_geometry_diagnostics,
-            peptide_geometry_repair_diagnostics,
-            covalent_geometry_repair_diagnostics,
-        ) = self._finalize_physical_output(
+        X_L, final_output_geometry_diagnostics = self._finalize_physical_output(
             X_L,
             f,
             outs,
             constraint_runtime,
-            scaffold_core_topology,
-            scaffold_core_guidance_config,
-            graph_interface_topology,
-            graph_interface_guidance_config,
-            graph_interface_patch_state,
             record_feasibility,
             step_num,
             is_motif_atom_with_fixed_coord,
@@ -3903,14 +3580,6 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         if partial_cylindrical_conditioning_diagnostics:
             result["partial_cylindrical_conditioning_diagnostics"] = (
                 partial_cylindrical_conditioning_diagnostics
-            )
-        if peptide_geometry_repair_diagnostics is not None:
-            result["peptide_geometry_repair_diagnostics"] = (
-                peptide_geometry_repair_diagnostics
-            )
-        if covalent_geometry_repair_diagnostics is not None:
-            result["covalent_geometry_repair_diagnostics"] = (
-                covalent_geometry_repair_diagnostics
             )
         if constraint_runtime is not None:
             result["constraint_runtime_diagnostics"] = constraint_runtime.diagnostics()
@@ -4117,26 +3786,6 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     "replaces_straight_chord_ownership": True,
                 },
             }
-        if polymer_continuity_active:
-            result["generated_polymer_continuity_diagnostics"] = {
-                "schema_version": 2,
-                "runtime_active": True,
-                "application_phase": "final_only",
-                "trajectory_projection_steps": 0,
-                "target_ca_distance": float(
-                    self.generated_polymer_continuity_target_ca_distance
-                ),
-                "tolerance": float(self.generated_polymer_continuity_tolerance),
-                "configured_iterations": int(
-                    self.generated_polymer_continuity_iterations
-                ),
-                "steps": polymer_continuity_diagnostics,
-                "geometry_restoration": final_geometry_restoration,
-                "all_steps_within_tolerance": all(
-                    bool(step["within_tolerance"])
-                    for step in polymer_continuity_diagnostics
-                ),
-            }
         if feasibility_trace is not None:
             result["phase_feasibility_trace"] = feasibility_trace.diagnostics()
         if interface_observation is not None:
@@ -4205,6 +3854,16 @@ class ConditionalDiffusionSampler:
         ranked_logger.info(
             f"Initializing ConditionalDiffusionSampler with kind: {kind}"
         )
+        for flag in (
+            "enable_generated_polymer_continuity_guidance",
+            "enable_generated_peptide_geometry_repair",
+            "enable_generated_covalent_geometry_repair",
+            "enable_final_covalent_graph_refinement",
+        ):
+            if kwargs.get(flag, False):
+                raise ValueError(
+                    f"{flag} was removed: iterative geometry repair is archived"
+                )
         if kind == "default":
             unsupported = []
             if (

@@ -155,6 +155,7 @@ workflow with its own supported scope.
 
 Public runs use 50 timesteps and `sampling.geometry_postprocess: check_only` by
 default: generate, restore hard constraints, audit and export. Iterative C-alpha,
-peptide and covalent repair is optional with `geometry_postprocess: repair`.
-Failed geometry remains flagged in output metadata; disabling repair does not
+peptide and covalent repair has been removed; `geometry_postprocess: repair`
+is rejected. See the [archive record](archive/iterative_geometry_repair/README.md).
+Failed geometry remains flagged in output metadata; removing repair does not
 turn failed checks into passes.

@@ -63,13 +63,15 @@ predictions. Query/output counts are reported separately in diagnostics.
 
 ## Default postprocessing
 
-Public Mosaic runs default to `sampling.geometry_postprocess: check_only`.
-The final C-alpha continuity, peptide and covalent repair solvers do not run.
-Hard symmetry/fixed-motif projection and final geometry auditing remain. A bad
-prediction is retained with failed geometry diagnostics; generation is not a
-claim that geometry passed. Explicit `geometry_postprocess: repair` restores the
-previous optional repair stages. Native low-level sampler flags remain available
-for existing research scripts; public preflight and execution share dispatch.
+Mosaic supports only `sampling.geometry_postprocess: check_only`.
+Iterative C-alpha continuity, peptide and covalent repair implementations have
+been removed. Hard symmetry/fixed-motif projection and final geometry auditing
+remain. Bad predictions are retained with failed diagnostics, without repair,
+rollback to an earlier prediction, or replacement sampling. Explicit `repair`
+or enabled legacy solver flags fail with a migration error. Disabled legacy
+flags remain accepted for existing check-only inputs.
+
+See the [archive and migration record](archive/iterative_geometry_repair/README.md).
 
 ## Scope and remaining cost
 
