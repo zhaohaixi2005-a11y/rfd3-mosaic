@@ -609,7 +609,9 @@ class LocalTokenTransformer(nn.Module):
             ]
         )
 
-    def forward(self, A_I, S_I, Z_II, f, X_L, full=False):
+    def forward(
+        self, A_I, S_I, Z_II, f, X_L, full=False, query_indices=None, **sync_options
+    ):
         indices = create_attention_indices(
             X_L=X_L,
             f=f,
@@ -629,7 +631,9 @@ class LocalTokenTransformer(nn.Module):
                 S_I,
                 Z_II,
                 indices=indices,
+                query_indices=query_indices,
                 full=full,  # (self.training and torch.is_grad_enabled()),  # Does not accelerate inference, but memory *does* scale better
+                **sync_options,
             )
 
         return A_I
@@ -689,6 +693,41 @@ class StructureLocalAtomTransformerBlock(nn.Module):
         initializer_outputs=None,
         **kwargs,
     ):
+        query_indices = kwargs.get("query_indices")
+        sync_slots = kwargs.pop("orbit_sync_slots", None)
+        sync_policy = kwargs.pop("orbit_sync_policy", None)
+        transition_queries = kwargs.pop("shared_transition_queries", None)
+        transition_slots = kwargs.pop("shared_transition_slots", None)
+        if transition_queries is not None and query_indices is not None:
+            raise ValueError(
+                "Shared token transition requires native full-query attention"
+            )
+        if query_indices is not None:
+            selected = Q_L[:, query_indices] + self.dropout(
+                self.attention_pair_bias(
+                    Q_L,
+                    C_L,
+                    P_LL,
+                    f=f,
+                    chunked_pairwise_embedder=chunked_pairwise_embedder,
+                    initializer_outputs=initializer_outputs,
+                    **kwargs,
+                )
+            )
+            selected = selected + (
+                self.transition_block(selected, C_L[:, query_indices])
+                if C_L is not None
+                else self.transition_block(selected)
+            )
+            if sync_slots is not None:
+                if sync_policy == "copy":
+                    return selected[:, sync_slots]
+                if sync_policy == "residual":
+                    return Q_L + (selected - Q_L[:, query_indices])[:, sync_slots]
+                raise ValueError("Invalid orbit synchronization policy")
+            output = Q_L.clone()
+            output[:, query_indices] = selected
+            return output
         Q_L = Q_L + self.dropout(
             self.attention_pair_bias(
                 Q_L,
@@ -700,6 +739,15 @@ class StructureLocalAtomTransformerBlock(nn.Module):
                 **kwargs,
             )
         )
+        if transition_queries is not None:
+            delta = (
+                self.transition_block(
+                    Q_L[:, transition_queries], C_L[:, transition_queries]
+                )
+                if C_L is not None
+                else self.transition_block(Q_L[:, transition_queries])
+            )
+            return Q_L + delta[:, transition_slots]
         if exists(C_L):
             Q_L = Q_L + self.transition_block(Q_L, C_L)
         else:
@@ -753,17 +801,30 @@ class CompactStreamingDecoder(nn.Module):
         f=None,
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
+        query_indices=None,
+        dependency_queries=None,
+        **sync_options,
     ):
         for i in range(self.n_blocks):
+            block_queries = query_indices
+            if dependency_queries is not None:
+                block_queries = dependency_queries[i]
+                if (
+                    len(block_queries) == Q_L.shape[1]
+                    and chunked_pairwise_embedder is None
+                ):
+                    block_queries = None
             Q_L = self.upcast[i](Q_L, A_I, tok_idx=tok_idx)
             Q_L = self.atom_transformer[i](
                 Q_L,
                 C_L,
                 P_LL,
                 indices=indices,
+                query_indices=block_queries,
                 f=f,
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,
+                **sync_options,
             )
 
         # Downcast to sequence

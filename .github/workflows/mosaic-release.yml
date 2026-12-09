@@ -1,0 +1,59 @@
+name: mosaic-release
+
+on:
+  push:
+    branches:
+      - main
+      - production
+      - hx/rfd3-mosaic-product-core
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wheel-and-cpu-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install CPU development environment
+        run: |
+          # Install the CPU wheel first.  Resolving the unconstrained PyPI
+          # torch package on a clean runner may pull multi-gigabyte CUDA
+          # dependencies even though this job never uses a GPU.
+          pip install --index-url https://download.pytorch.org/whl/cpu \
+            "torch>=2.2"
+          pip install -e ".[rfd3,dev]"
+      - name: RFD3-Mosaic CPU contracts and coverage
+        env:
+          DEBUG: "false"
+          TYPE_CHECK: "false"
+          NAN_CHECK: "true"
+          CCD_MIRROR_PATH: ""
+          PDB_MIRROR_PATH: ""
+        run: |
+          coverage run --source=src/rfd3_mosaic \
+            -m unittest discover \
+            -s tests/rfd3_mosaic/unit \
+            -p 'test_*.py'
+          coverage report --show-missing
+          coverage xml -o mosaic-coverage.xml
+      - name: Validate public documentation boundary
+        run: python scripts/rfd3_mosaic/check_public_surface.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mosaic-cpu-coverage
+          path: mosaic-coverage.xml
+      - name: Build and smoke wheel outside checkout
+        run: |
+          pip install build
+          python -m build
+          bash scripts/rfd3_mosaic/release_smoke.sh

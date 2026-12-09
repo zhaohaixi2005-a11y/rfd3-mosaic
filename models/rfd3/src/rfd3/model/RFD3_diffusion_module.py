@@ -183,12 +183,42 @@ class RFD3DiffusionModule(nn.Module):
         # Chunked memory optimization parameters
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
+        representative_context=None,
+        atom_pair_bias_cache=None,
         **kwargs,
     ):
         """
         Diffusion forward pass with recycling.
         Computes denoised positions given encoded features and noisy coordinates.
         """
+        if representative_context is not None and self.training:
+            raise ValueError(
+                "representative_monomer is an inference-only experimental backend"
+            )
+        if (
+            representative_context is not None
+            and representative_context.hidden_policy in {"token_ffn", "decoder_cached"}
+            and chunked_pairwise_embedder is not None
+        ):
+            raise ValueError("This hidden policy requires standard-memory inference")
+        query_atoms = (
+            None
+            if representative_context is None
+            else representative_context.query_indices(
+                chunked=chunked_pairwise_embedder is not None
+            )
+        )
+        atom_sync = (
+            {}
+            if representative_context is None
+            else representative_context.sync_options()
+        )
+        if atom_pair_bias_cache is not None:
+            if chunked_pairwise_embedder is not None:
+                raise ValueError(
+                    "Static atom-pair bias caching requires standard memory"
+                )
+            atom_sync["pair_bias_cache"] = atom_pair_bias_cache
         # ... Collect inputs
         tok_idx = f["atom_to_token_map"]
         L = len(tok_idx)
@@ -199,6 +229,19 @@ class RFD3DiffusionModule(nn.Module):
             n_attn_keys=self.n_attn_keys,
             n_attn_seq_neighbours=self.n_attn_seq_neighbours,
         )
+        decoder_queries = None
+        if (
+            representative_context is not None
+            and representative_context.hidden_policy
+            in {"decoder_dependencies", "decoder_cached"}
+        ):
+            from rfd3.inference.symmetry.representative_monomer import (
+                decoder_query_dependencies,
+            )
+
+            decoder_queries = decoder_query_dependencies(
+                f["attn_indices"], representative_context.atoms, self.decoder.n_blocks
+            )
 
         # ... Expand t tensors
         t_L = t.unsqueeze(-1).expand(-1, L) * (
@@ -228,6 +271,8 @@ class RFD3DiffusionModule(nn.Module):
             Q_L = self.encoder(
                 Q_L,
                 C_L,
+                query_indices=query_atoms,
+                **atom_sync,
                 P_LL=None,
                 indices=f["attn_indices"],
                 f=f,  # Pass feature dict for chunked computation
@@ -236,12 +281,22 @@ class RFD3DiffusionModule(nn.Module):
             )
         else:
             # Standard mode: use full P_LL
-            Q_L = self.encoder(Q_L, C_L, P_LL, indices=f["attn_indices"])
+            Q_L = self.encoder(
+                Q_L,
+                C_L,
+                P_LL,
+                indices=f["attn_indices"],
+                query_indices=query_atoms,
+                **atom_sync,
+            )
         A_I = self.downcast_q(Q_L, A_I=A_I, S_I=S_I, tok_idx=tok_idx)
 
         # ... Run forward with recycling
         recycled_features = self.forward_with_recycle(
             n_recycle,
+            decoder_queries=decoder_queries,
+            representative_context=representative_context,
+            atom_pair_bias_cache=atom_pair_bias_cache,
             X_noisy_L=X_noisy_L,
             R_L_uniform=R_L_uniform,
             t_L=t_L,
@@ -312,8 +367,37 @@ class RFD3DiffusionModule(nn.Module):
         Z_II,
         chunked_pairwise_embedder=None,
         initializer_outputs=None,
+        representative_context=None,
+        atom_pair_bias_cache=None,
+        decoder_queries=None,
         **_,
     ):
+        query_atoms = (
+            None
+            if representative_context is None
+            else representative_context.query_indices(
+                chunked=chunked_pairwise_embedder is not None
+            )
+        )
+        atom_sync = (
+            {}
+            if representative_context is None
+            else representative_context.sync_options()
+        )
+        if atom_pair_bias_cache is not None:
+            atom_sync["pair_bias_cache"] = atom_pair_bias_cache
+        query_tokens = (
+            None
+            if representative_context is None
+            else representative_context.query_indices(
+                tokens=True, chunked=chunked_pairwise_embedder is not None
+            )
+        )
+        token_sync = (
+            {}
+            if representative_context is None
+            else representative_context.sync_options(tokens=True)
+        )
         # ... Embed token level features with atom level encodings
         S_I, Z_II = self.diffusion_token_encoder(
             f=f,
@@ -330,6 +414,8 @@ class RFD3DiffusionModule(nn.Module):
             A_I,
             S_I,
             Z_II,
+            query_indices=query_tokens,
+            **token_sync,
             f=f,
             X_L=(
                 X_noisy_L[..., f["is_ca"], :]
@@ -352,6 +438,9 @@ class RFD3DiffusionModule(nn.Module):
                 P_LL=None,  # Not used in chunked mode
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
+                query_indices=query_atoms,
+                **atom_sync,
+                dependency_queries=decoder_queries,
                 f=f,  # Pass f for chunked computation
                 chunked_pairwise_embedder=chunked_pairwise_embedder,
                 initializer_outputs=initializer_outputs,
@@ -367,13 +456,29 @@ class RFD3DiffusionModule(nn.Module):
                 P_LL=P_LL,
                 tok_idx=f["atom_to_token_map"],
                 indices=f["attn_indices"],
+                query_indices=query_atoms,
+                **atom_sync,
+                dependency_queries=decoder_queries,
             )
 
         # ... Process outputs to positions update
-        R_update_L = self.to_r_update(Q_L)
-        X_out_L = self.scale_positions_out(R_update_L, X_noisy_L, t_L)
-
-        sequence_logits_I, sequence_indices_I = self.sequence_head(A_I=A_I)
+        if representative_context is None:
+            R_update_L = self.to_r_update(Q_L)
+            X_out_L = self.scale_positions_out(R_update_L, X_noisy_L, t_L)
+            sequence_logits_I, sequence_indices_I = self.sequence_head(A_I=A_I)
+        else:
+            head_atoms, head_tokens = (
+                representative_context.atoms,
+                representative_context.tokens,
+            )
+            R_update_L = self.to_r_update(Q_L[:, head_atoms])
+            master = self.scale_positions_out(
+                R_update_L, X_noisy_L[:, head_atoms], t_L[:, head_atoms]
+            )
+            X_out_L = representative_context.expand_coordinates(master)
+            logits, sequence = self.sequence_head(A_I=A_I[:, head_tokens])
+            sequence_logits_I = representative_context.expand_tokens(logits)
+            sequence_indices_I = representative_context.expand_tokens(sequence)
         D_II_self = self.bucketize_fn(X_out_L[..., f["is_ca"], :].detach())
 
         return {

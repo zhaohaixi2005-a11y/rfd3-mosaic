@@ -1,199 +1,364 @@
-# Protein design with Foundry
+<h1 align="center">RFD3-Mosaic</h1>
 
-Foundry provides tooling and infrastructure for using and training all classes of models for protein design, including design (RFD3), inverse folding (ProteinMPNN) and protein folding (RF3).
+<p align="center">
+  <strong>Constraint-compiled symmetric protein assembly design with RFdiffusion3</strong>
+</p>
 
-All models within Foundry rely on [AtomWorks](https://github.com/RosettaCommons/atomworks) - a unified framework for manipulating and processing biomolecular structures - for both training and inference. 
+<p align="center">
+  <a href="docs/rfd3_mosaic/PROJECT_STATUS.md"><img alt="Project status: research preview" src="https://img.shields.io/badge/status-research_preview-334155?style=flat-square"></a>
+  <a href="pyproject.toml"><img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-2563EB?style=flat-square&amp;logo=python&amp;logoColor=white"></a>
+  <a href="LICENSE.md"><img alt="License: BSD 3-Clause" src="https://img.shields.io/badge/license-BSD--3--Clause-0F766E?style=flat-square"></a>
+  <a href="models/rfd3/README.md"><img alt="Backend: RFdiffusion3" src="https://img.shields.io/badge/backend-RFdiffusion3-7C3AED?style=flat-square"></a>
+</p>
 
+<p align="center">
+  <a href="#getting-started">Getting started</a> ·
+  <a href="docs/rfd3_mosaic/WORKFLOW_GUIDE.md">User guide</a> ·
+  <a href="#design-workflows">Design workflows</a> ·
+  <a href="#how-mosaic-works">Architecture</a> ·
+  <a href="#outputs-and-interpretation">Outputs</a> ·
+  <a href="#repository-layout">Repository layout</a> ·
+  <a href="docs/rfd3_mosaic/README.md">Documentation</a>
+</p>
 
-> [!NOTE]
-> We have a slack now! Join for updates and to get your questions answered [here](https://join.slack.com/t/proteinmodelfoundry/shared_invite/zt-3pj032444-jC8MRqsV8nhpKX0PGowQ4A).
+RFD3-Mosaic is a constraint-compilation and execution framework for symmetric
+protein backbone design with [RFdiffusion3](models/rfd3/README.md). Starting
+from a user-defined assembly specification, it constructs symmetry-aware RFD3
+inputs, freezes one initial pose per task, executes constrained backbone
+generation and records structural audits with full run provenance.
 
-## Getting Started
-### Quickstart guide
-**Installation**
+The ordinary workflow is **`init → run → report`**. Supply the seed, its fixed
+residue selectors, target symmetry and generation lengths; RFD3 generates the
+new backbone, including its secondary structure. No secondary-structure
+blueprint is required.
+
+The framework supports fixed-motif scaffolding, supplied-interface
+preservation, multi-component assembly graphs, controlled rigid-body motion
+and reproducible batch generation through one consistent workflow.
+
+For an explicit packed-backbone reference, the experimental
+[`prepare-scaffold` workflow](docs/rfd3_mosaic/COMPLETE_SCAFFOLD.zh-CN.md)
+constructs and checks a complete scaffold on CPU, freezes one task pose, and
+connects it to partial diffusion with matching geometry audits. This currently
+supports full Cn/Dn assemblies with bounded generated runs, required backbone
+and helix-support audits, and coupled rigid seed/reference motion; generation
+yield and folding success are not established by the CPU checks.
+
+> [!IMPORTANT]
+> RFD3-Mosaic is an actively developed research preview. Cn and Dn workflows
+> form the current release target; finite polyhedral groups and advanced
+> multi-interface designs are available as research workflows. Validation
+> evidence is summarized in the
+> [project status](docs/rfd3_mosaic/PROJECT_STATUS.md).
+
+## Getting started
+
+### Requirements
+
+- Python 3.12;
+- a PyTorch installation compatible with the target CPU or CUDA runtime;
+- an authorized RFdiffusion3 checkpoint;
+- a GPU suitable for RFdiffusion3 inference when generating structures.
+
+Portable local and Slurm execution profiles separate scientific designs from
+site configuration. Resource requirements scale with assembly size and
+symmetry multiplicity.
+
+### Install
+
+Install PyTorch for the target environment first, then install the current
+development branch:
+
 ```bash
-pip install "rc-foundry[all]"
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install \
+  "rfd3-mosaic[rfd3] @ git+https://github.com/zhaohaixi2005-a11y/rfd3-mosaic.git@refactor/product-core-v1"
 ```
 
-**Intel XPU Installation**
+RFD3 model weights are not redistributed by this repository. Place an
+authorized `rfd3_latest.ckpt` in `~/.foundry/checkpoints/`, or configure its
+location in an execution profile.
 
-For Intel XPU devices, install PyTorch with XPU support first, then install Foundry.
+Verify the installation without launching inference:
+
 ```bash
-pip install torch --index-url https://download.pytorch.org/whl/xpu
-pip install "rc-foundry[all]"
+rfd3-mosaic doctor --profile local
+rfd3-mosaic capabilities
 ```
-> [!NOTE]
-> Use `pip` (not `uv`) for XPU installs since UV re-resolves dependencies and may replace your XPU torch with the standard PyPI version.
 
-**macOS (Apple Silicon) Installation**
+See the [installation guide](docs/rfd3_mosaic/INSTALLATION.md) for editable
+installs, checkpoints and portable Slurm profiles.
 
-MPS support is available via a community fork. Install PyTorch first, then install directly from the fork:
+### Run a first design
+
+Create a design with the simple two-sided supplied-interface initializer:
+
 ```bash
-pip install torch
-pip install "rc-foundry[all] @ git+https://github.com/fnachon/foundry.git"
+rfd3-mosaic init design.yaml \
+  --input interface-seed.pdb \
+  --side-a A20-35 \
+  --side-b B40-55 \
+  --symmetry C3 \
+  --designs 2
 ```
 
-All three models — **RFD3**, **RF3**, and **ProteinMPNN/LigandMPNN** — run on Apple Silicon MPS.
+Replace the input path and selectors with your own structure. The short
+supplied-interface initializer supports Cn; Dn requires an explicit connection
+graph. One task means one YAML and one input pose, even for `designs: 1000`.
+See [task poses and motion modes](docs/rfd3_mosaic/TASK_POSES.zh-CN.md) for
+creating multiple tasks with distinct poses.
 
-> [!NOTE]
-> - The `rf3` extra (cuEquivariance) is Linux-only and is automatically skipped on macOS.
-> - Use `float32` precision — `bfloat16` is not supported on MPS. The MPS accelerator is selected and float32 precision is enforced automatically.
-> - Inference only; multi-GPU training is not supported on MPS.
-> - For `rf3 fold`, pass an absolute path to the input CIF file.
+Run the task, then open its report:
 
-**Downloading weights** Models can be downloaded to a target folder with:
-```
-foundry install base-models --checkpoint-dir <path/to/ckpt/dir>
-```
-where `checkpoint-dir` will be `~/.foundry/checkpoints` by default. Foundry always searches `~/.foundry/checkpoints` plus any colon-separated entries in `$FOUNDRY_CHECKPOINT_DIRS` during inference or subsequent commands to find checkpoints. `base-models` installs the latest RFD3, RF3 and MPNN variants - you can also download all of the models supported (including multiple checkpoints of RF3) with `all`, or by listing the models sequentially (e.g. `foundry install rfd3 rf3 ...`).
-To list the registry of available checkpoints:
-```
-foundry list-available
-```
-To check what you already have downloaded (searches `~/.foundry/checkpoints` plus `$FOUNDRY_CHECKPOINT_DIRS` if set):
-```
-foundry list-installed
+```bash
+rfd3-mosaic run design.yaml
+rfd3-mosaic report RUN_ID_OR_DIRECTORY
 ```
 
->*See `examples/all.ipynb` for how to run each model and design proteins end-to-end in a notebook.*
+`run` validates and freezes the input before inference. `--side-a` together
+with `--side-b` selects the supplied-interface task; `--motif-selector`
+selects the central-motif task. `--task` remains available as an explicit
+choice. Mixing the two selector forms is rejected.
 
-### Docker Image
+For an optional preview or environment diagnosis:
 
-There is an official [Foundry image](https://hub.docker.com/r/rosettacommons/foundry) maintained by the [Rosetta Commons](https://rosettacommons.org/). The default image comes with the model weights for the available models, but you can use the `slim` tag to either use pre-exiting model weights or use the image to download the available model weights. 
+```bash
+rfd3-mosaic plan design.yaml
+rfd3-mosaic validate design.yaml
+rfd3-mosaic status RUN_ID_OR_DIRECTORY
+```
 
-For more information and example syntax, see the [Overview on DockerHub](https://hub.docker.com/r/rosettacommons/foundry).
+`plan` summarizes the shared initial pose, seed motion, generated connections
+and output location. Add `--details` for compiler and guidance details.
+`validate` additionally runs CPU input, sampler-compatibility and feature
+checks; it does not load model weights or test a model forward pass.
 
-The recipe to create the Docker image can be found in `foundry/examples/docker` and can be used as a "blue-print" for creating your own images. 
+For supplied non-covalent partners that should also form an additional
+symmetry-related interface, start from the maintained compositional example:
 
-### Google Colab
-For an interactive Google Colab notebook walking through a basic design pipeline with RFD3, MPNN, and RF3, please see the [IPD Design Pipeline Tutorial](https://colab.research.google.com/drive/1ZwIMV3n9h0ZOnIXX0GyKUuoiahgifBxh?usp=sharing).
+```bash
+rfd3-mosaic examples --copy supplied-interface-oligomer --output design.yaml
+```
 
-### RFdiffusion3 (RFD3)
+That example keeps the declared interface partners joint-rigid, grows their
+scaffold without adding an artificial peptide bond, and explicitly opts into
+an additional generated Cn interface. Sequence masking, all-glycine
+conditioning, symmetric ligands, RASA, hotspots and H-bond conditioning are
+optional fields in the same public YAML rather than separate task-specific
+programs.
 
-[RFdiffusion3](https://www.biorxiv.org/content/10.1101/2025.09.18.676967v2) is an all-atom generative model capable of designing protein structures under complex constraints. 
+The [quick-start guide](docs/rfd3_mosaic/QUICKSTART.md) covers portable
+examples, component motion, execution profiles and result inspection.
+Use `rfd3-mosaic --help` or `rfd3-mosaic init --help` for common operations;
+`--help-all` lists the existing advanced commands or options.
+The [complete user workflow guide](docs/rfd3_mosaic/WORKFLOW_GUIDE.md)
+separates required and optional input, provides copy-ready examples for every
+supported ordinary-user task, and documents batch generation plus native RFD3
+conditioning.
+The simple initializer accepts two interface sides. The general public
+assembly graph is not limited to two components: it supports multiple rigid
+or joint-rigid components, multiple preserved/generated interface relations,
+and explicit generated polymer connections.
+The [native RFD3 capability matrix](docs/rfd3_mosaic/RFD3_NATIVE_CAPABILITIES.md)
+maps each supported conditioning control to its Mosaic configuration field
+and execution behavior.
 
-<div align="center">
-  <img src="docs/_static/cover.png" alt="RFdiffusion3 generation trajectory." width="700">
-</div>
+## Design workflows
 
-> *See [models/rfd3/README.md](models/rfd3/README.md) for complete documentation.*
+Mosaic provides two primary backbone-generation workflows.
 
-### RFdiffusion3NA (RFD3NA)
+### Preserve a supplied interface
 
-[RFdiffusion3NA](https://www.biorxiv.org/content/10.1101/2025.09.18.676967v3) is an extension of RFDiffusion3 capable of designing also nucleic acid structures under complex constraints. 
+Use this workflow when the input already contains the interface geometry that
+must remain unchanged. Mosaic treats both sides as one joint-rigid object:
+their internal geometry is exact, while the complete object may translate and
+rotate relative to the symmetry frame when the design permits motion.
 
-<div align="center">
-  <img src="models/rfd3na/docs/.assets/multipolymer.png" alt="RFdiffusion3NA multi polymer" width="400">
-</div>
+```bash
+rfd3-mosaic init design.yaml \
+  --input interface-seed.pdb \
+  --side-a A20-35 \
+  --side-b B40-55 \
+  --symmetry C3
+```
 
-> *See [models/rfd3na/README.md](models/rfd3na/README.md) for complete documentation.*
+### Generate an interface around a motif
 
-### RosettaFold3 (RF3)
+Use this workflow when the input supplies a fixed structural motif and the
+surrounding scaffold and symmetry-related interface must be generated.
 
-[RF3](https://doi.org/10.1101/2025.08.14.670328) is a structure prediction neural network that narrows the gap between closed-source AF-3 and open-source alternatives.
+```bash
+rfd3-mosaic init design.yaml \
+  --input motif.pdb \
+  --motif-selector A12-20 \
+  --symmetry C3 \
+  --component-motion guided
+```
 
-<div align="center">
-  <img src="docs/_static/prot_dna.png" alt="Protein-DNA complex prediction" width="400">
-</div>
+Interface relations are explicit in the assembly specification. A supplied
+interface is preserved as declared, while generated interfaces can be added
+independently with their own packing guidance.
 
-> *See [models/rf3/README.md](models/rf3/README.md) for complete documentation.*
+### Fixed and movable geometry
 
-### ProteinMPNN
-[ProteinMPNN](https://www.science.org/doi/10.1126/science.add2187) and [LigandMPNN](https://www.nature.com/articles/s41592-025-02626-1) are lightweight inverse-folding models which can be use to design diverse sequences for backbones under constrained conditions.
+Mosaic separates three levels that are often conflated in diffusion inputs:
 
-> *See [models/mpnn/README.md](models/mpnn/README.md) for complete documentation.*
+- **fixed atoms** retain their declared coordinates;
+- **joint-rigid components** preserve internal geometry while moving as a
+  single SE(3) body;
+- **generated polymer** is sampled by RFD3 under the compiled constraints.
 
----
+Each task uses **one input pose**. `designs: N` generates N diffusion
+trajectories from that same pose with one model load. Runtime mobility is
+independent: locked components stay fixed; movable components can follow
+different trajectories while each supplied seed remains internally rigid.
+Use `prepare-poses` to create separate tasks with different input poses.
+
+Bounded-mobile components use coarse-to-fine SE(3) optimization during
+diffusion, allowing broad early pose adaptation followed by progressively
+smaller refinements. Early capture evaluates a bounded multi-start
+neighbourhood and uses the design seed to choose reproducibly among
+near-optimal improving proposals. Generated-interface and supplied-interface
+tasks use intra-chain core support by default, including a smooth worst-window
+term for long unsupported arms. Movable cyclic supplied interfaces also use
+pre-diffusion pose-feasibility checks and a robust neighbour-core capture
+term. The schedule, objective terms and geometric invariants are defined in the
+[rigid-mobility mathematical contract](docs/rfd3_mosaic/RIGID_MOBILITY_MATHEMATICAL_CONTRACT.md).
+
+## How Mosaic works
+
+<p align="center">
+  <img
+    src="docs/rfd3_mosaic/assets/rfd3_mosaic_architecture.svg"
+    alt="RFD3-Mosaic architecture: design declaration, assembly compiler, independent pose ensemble, constrained RFdiffusion3 sampling and auditable outputs"
+    width="100%"
+  >
+</p>
+
+The compiler resolves named components, motif and interface orbits, polymer
+paths, symmetry transforms and motion policies before inference. Every
+executable design is lowered to an explicit RFD3 specification with frozen
+configuration, seeds and software provenance. Sampling then applies the
+compiled fixed-geometry, symmetry, mobility and optional guidance contracts.
+
+The execution stack separates five responsibilities:
+
+| Layer | Responsibility |
+| --- | --- |
+| User specification | Declares the intended assembly and scientific constraints |
+| Mosaic compiler | Resolves topology, symmetry, geometry, polymer paths and task-level poses |
+| RFdiffusion3 | Generates conditioned protein backbones |
+| Mosaic runtime | Enforces compiled constraints and records guidance behavior |
+| Mosaic audits | Measures declared contracts and advisory structural properties |
+
+## Outputs and interpretation
+
+Each run preserves the resolved configuration, compiled input, generated
+coordinates, runtime provenance and audit reports. Completed structures are
+mirrored incrementally into `generated_structures_cif/` as plain CIF files;
+the completed run also provides a structure-only ZIP for batch inspection.
+
+Mosaic reports three different outcomes:
+
+1. **Generated** — inference produced a finite coordinate structure.
+2. **Contract checks** — declared invariants such as fixed geometry, symmetry,
+   continuity and topology were measured.
+3. **Advisory measurements** — task-dependent descriptors support ranking and
+   scientific review.
+
+All generated coordinates are retained. Contract results and advisory
+measurements are reported separately, providing a traceable basis for
+downstream ranking, sequence design, independent refolding and experimental
+selection.
+
+Useful post-run commands are:
+
+```bash
+rfd3-mosaic status RUN_ID_OR_DIRECTORY
+rfd3-mosaic report RUN_ID_OR_DIRECTORY
+rfd3-mosaic audit RUN_ID_OR_DIRECTORY
+```
+
+## Current capabilities
+
+| Area | Current maturity |
+| --- | --- |
+| Cn/Dn symmetry, fixed motifs and supplied interfaces | Supported release target |
+| Locked, bounded-mobile and joint-rigid components | Supported release target |
+| Multiple components, motif orbits and polymer connections | Supported release target |
+| Distinct task-level input poses | Supported release target |
+| Generated-interface guidance | Implemented; scientific calibration continues |
+| T/O/I finite-group execution | Research capability with path-specific GPU evidence |
+| Stabilizers, cosets, quotient orbits and advanced multi-interface cases | Controlled research capability |
+
+The compiler validates symmetry, topology, connectivity and component-motion
+semantics before execution, and reports actionable diagnostics when a design
+specification is incomplete. Sequence design, independent refolding and
+experimental validation are planned downstream workflow integrations.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/rfd3_mosaic/` | Compiler, runtime, CLI, reporting and audit implementation |
+| `examples/rfd3_mosaic/` | Maintained, packaged user examples and small structure fixtures |
+| `configs/rfd3_mosaic/` | Compatibility, symmetry and portable execution profiles |
+| `docs/rfd3_mosaic/` | User guides, capability contracts and evidence summaries |
+| `tests/rfd3_mosaic/` | CPU regression and public-contract tests |
+| `models/rfd3/` | RFdiffusion3 backend and upstream model configuration |
+
+Installed profiles are portable; the source checkout additionally contains
+site profiles and frozen validation configurations for reproducible testing.
+
+## Documentation
+
+- [Documentation index](docs/rfd3_mosaic/README.md)
+- [Installation and execution](docs/rfd3_mosaic/INSTALLATION.md)
+- [Quick start](docs/rfd3_mosaic/QUICKSTART.md)
+- [Complete user workflow guide](docs/rfd3_mosaic/WORKFLOW_GUIDE.md)
+- [CLI reference](docs/rfd3_mosaic/USER_CLI.md)
+- [Project status and GPU evidence](docs/rfd3_mosaic/PROJECT_STATUS.md)
+- [Development status](DEVELOPMENT_STATUS.md)
+- [Packing-guidance semantics](docs/rfd3_mosaic/PACKING_GUIDANCE.md)
+- [Metric provenance](docs/rfd3_mosaic/STRUCTURE_METRIC_PROVENANCE.md)
+- [Backbone-evaluation evidence](docs/rfd3_mosaic/BACKBONE_EVALUATION_EVIDENCE.md)
+- [Security and sensitive-data policy](SECURITY.md)
 
 ## Development
 
-### Code Organization
-
-**Strict dependency flow:** `foundry` → `atomworks`
-
-- **atomworks**: Structure I/O, preprocessing, featurization
-- **foundry**: Model architectures, training, inference endpoints
-- **models/\<model\>:** Released models.
-
-#### For Core Developers (Multiple Packages)
-
-Install both `foundry` and models in editable mode for development:
-
 ```bash
-uv pip install -e '.[all,dev]'
+git clone --branch refactor/product-core-v1 \
+  https://github.com/zhaohaixi2005-a11y/rfd3-mosaic.git rfd3-mosaic
+cd rfd3-mosaic
+python -m pip install -e ".[rfd3,dev]"
+make local-test
+make mosaic-release-smoke
 ```
 
-This approach allows you to:
-- Modify `foundry` shared utilities and see changes immediately
-- Work on specific models without installing all models
-- Add new models as independent packages in `models/`
+Contributions should preserve validated workflows, add focused regression
+tests and distinguish CPU evidence from GPU evidence. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-> [!NOTE]
-> Running tests is not currently supported, test files may be missing.
+Before sharing logs or structures, review the [security policy](SECURITY.md).
 
-### Adding New Models
+## Upstream software and citation
 
-To add a new model:
+RFD3-Mosaic is a research extension of the open-source
+[Foundry](https://github.com/RosettaCommons/foundry) and RFdiffusion3 stack. It
+is not an official Rosetta Commons or Institute for Protein Design release.
 
-1. Create `models/<model_name>/` directory with its own `pyproject.toml`
-2. Add `foundry` as a dependency
-3. Implement model-specific code in `models/<model_name>/src/`
-4. Users can install with: `uv pip install -e ./models/<model_name>`
+Until a dedicated RFD3-Mosaic publication is available, cite the relevant
+RFdiffusion3, Foundry, AtomWorks and model publications used in the workflow.
+The upstream model documentation is retained in
+[models/rfd3/README.md](models/rfd3/README.md).
 
-### Pre-commit Formatting
+## License
 
-We ship a `.pre-commit-config.yaml` that runs `make format` (via `ruff format`) before each commit. Enable it once per clone:
+RFD3-Mosaic retains the upstream BSD 3-Clause license. See
+[LICENSE.md](LICENSE.md).
 
-```bash
-pip install pre-commit  # if not already installed
-pre-commit install
-```
+### Ho-Yeung initial poses
 
-After installation the hook automatically formats the repo whenever you `git commit`. Use `pre-commit run --all-files` to apply it manually.
-
-## Citation
-
-If you use this repository code or data in your work, please cite the relavant work as below:
-
-```bibtex
-@article{corley2025accelerating,
-  title={Accelerating biomolecular modeling with atomworks and rf3},
-  author={Corley, Nathaniel and Mathis, Simon and Krishna, Rohith and Bauer, Magnus S and Thompson, Tuscan R and Ahern, Woody and Kazman, Maxwell W and Brent, Rafael I and Didi, Kieran and Kubaney, Andrew and others},
-  journal={bioRxiv},
-  year={2025}
-}
-
-@article {butcher2025_rfdiffusion3,
-    author = {Butcher, Jasper and Krishna, Rohith and Mitra, Raktim and Brent, Rafael Isaac and Li, Yanjing and Corley, Nathaniel and Kim, Paul T and Funk, Jonathan and Mathis, Simon Valentin and Salike, Saman and Muraishi, Aiko and Eisenach, Helen and Thompson, Tuscan Rock and Chen, Jie and Politanska, Yuliya and Sehgal, Enisha and Coventry, Brian and Zhang, Odin and Qiang, Bo and Didi, Kieran and Kazman, Maxwell and DiMaio, Frank and Baker, David},
-    title = {De novo Design of All-atom Biomolecular Interactions with RFdiffusion3},
-    elocation-id = {2025.09.18.676967},
-    year = {2025},
-    doi = {10.1101/2025.09.18.676967},
-    publisher = {Cold Spring Harbor Laboratory},
-    URL = {https://www.biorxiv.org/content/early/2025/11/19/2025.09.18.676967},
-    eprint = {https://www.biorxiv.org/content/early/2025/11/19/2025.09.18.676967.full.pdf},
-    journal = {bioRxiv}
-}
-
-@article{dauparas2022robust,
-  title={Robust deep learning--based protein sequence design using ProteinMPNN},
-  author={Dauparas, Justas and Anishchenko, Ivan and Bennett, Nathaniel and Bai, Hua and Ragotte, Robert J and Milles, Lukas F and Wicky, Basile IM and Courbet, Alexis and de Haas, Rob J and Bethel, Neville and others},
-  journal={Science},
-  volume={378},
-  number={6615},
-  pages={49--56},
-  year={2022},
-  publisher={American Association for the Advancement of Science}
-}
-
-@article{dauparas2025atomic,
-  title={Atomic context-conditioned protein sequence design using LigandMPNN},
-  author={Dauparas, Justas and Lee, Gyu Rie and Pecoraro, Robert and An, Linna and Anishchenko, Ivan and Glasscock, Cameron and Baker, David},
-  journal={Nature Methods},
-  pages={1--7},
-  year={2025},
-  publisher={Nature Publishing Group US New York}
-}
-```
-## Acknowledgments
-We thank Rachel Clune and Hope Woods from the RosettaCommons for their collaboration on the codebase, documentation, tutorials and examples. 
+`rfd3-mosaic prepare-poses` defaults to 1000 independent Ho-Yeung LHD101/C3 poses, retaining every draw. This CPU preparation does not launch inference. See the [initializer guide](docs/rfd3_mosaic/HO_YEUNG_LHD101_C3.md) for supported inputs and the explicit generic `--method geometry` alternative.

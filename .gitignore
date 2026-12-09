@@ -135,7 +135,10 @@ celerybeat.pid
 
 # Environments
 .env
+.env.*
+!.env.example
 .venv
+.venv-local/
 env/
 venv/
 ENV/
@@ -199,6 +202,11 @@ lib
 *.gif
 *.bmp
 *.tiff
+!docs/rfd3_mosaic/assets/rfd3_mosaic_architecture.svg
+
+# Molecular-visualization and local diagnostic artifacts
+*.pse
+/axis_check
 
 # Versioning
 **/version.py
@@ -225,6 +233,14 @@ logs/
 *.ckpt
 **/distillation/
 **/benchmarks/
+
+# Local research records and presentation artifacts
+/docs/internal/
+/reports/
+/*.pptx
+/scripts/rfd3_mosaic/generate_keynote_compatible_presentation.py
+/scripts/rfd3_mosaic/generate_status_presentation.py
+/scripts/rfd3_mosaic/archive/legacy_direct/
 
 # macOS
 .DS_Store

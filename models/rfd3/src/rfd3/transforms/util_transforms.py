@@ -214,6 +214,174 @@ class AggregateFeaturesLikeAF3WithoutMSA(Transform):
                 atom_array.get_annotation("partial_t")
             )
 
+        # Preserve the complete-scaffold contract as inference metadata. The
+        # binding is made AFTER atom processing, using real protein CA identity;
+        # a reordering/drop cannot silently change the template correspondence.
+        contract = (data.get("specification", {}).get("extra") or {}).get(
+            "mosaic_scaffold_contract"
+        )
+        if contract is not None:
+            from rfd3_mosaic.validation.scaffold_contract import (
+                validate_scaffold_contract,
+            )
+
+            contract = validate_scaffold_contract(contract)
+            ca = (np.asarray(atom_array.atom_name) == "CA") & np.asarray(
+                atom_array.is_protein, dtype=bool
+            )
+            indices = np.flatnonzero(ca)
+            observed = list(
+                zip(
+                    np.asarray(atom_array.chain_id)[ca].tolist(),
+                    np.asarray(atom_array.res_id)[ca].tolist(),
+                )
+            )
+            expected = [
+                (r["chain_id"], r["residue_number"]) for r in contract["residues"]
+            ]
+            fixed = np.asarray(atom_array.is_motif_atom_with_fixed_coord, dtype=bool)[
+                ca
+            ]
+            if observed != expected or fixed.tolist() != [
+                r["fixed"] for r in contract["residues"]
+            ]:
+                raise ValueError(
+                    "Scaffold contract protein CA identity/fixed-mask mapping changed during transforms"
+                )
+            data["feats"]["mosaic_scaffold_contract"] = contract
+            data["feats"]["mosaic_scaffold_ca_atom_indices"] = torch.from_numpy(indices)
+            if contract["schema_version"] == 2:
+                from rfd3_mosaic.validation.generated_backbone import BACKBONE_ATOMS
+
+                lookup = {}
+                for index, (chain, residue, atom) in enumerate(
+                    zip(
+                        atom_array.chain_id,
+                        atom_array.res_id,
+                        atom_array.atom_name,
+                        strict=True,
+                    )
+                ):
+                    if atom not in BACKBONE_ATOMS:
+                        continue
+                    key = (str(chain), int(residue), str(atom))
+                    if key in lookup:
+                        raise ValueError(f"Duplicate scaffold backbone identity {key}")
+                    lookup[key] = index
+                try:
+                    backbone_indices = np.asarray(
+                        [
+                            [
+                                lookup[(r["chain_id"], r["residue_number"], atom)]
+                                for atom in BACKBONE_ATOMS
+                            ]
+                            for r in contract["residues"]
+                        ],
+                        dtype=np.int64,
+                    )
+                except KeyError as error:
+                    raise ValueError(
+                        f"Missing scaffold backbone atom after transforms: {error}"
+                    ) from error
+                expected_fixed = np.asarray([r["fixed"] for r in contract["residues"]])[
+                    :, None
+                ]
+                actual_fixed = np.asarray(
+                    atom_array.is_motif_atom_with_fixed_coord, dtype=bool
+                )[backbone_indices]
+                reference = np.asarray(
+                    [r["reference_backbone"] for r in contract["residues"]]
+                )
+                observed_backbone = np.asarray(atom_array.coord_to_be_noised)[
+                    backbone_indices
+                ]
+                if (
+                    not np.all(actual_fixed == expected_fixed)
+                    or not np.isfinite(observed_backbone).all()
+                    or np.any(
+                        np.linalg.norm(observed_backbone - reference, axis=-1)
+                        > contract["limits"]["geometry_tolerance"]
+                    )
+                ):
+                    raise ValueError(
+                        "Complete scaffold N/CA/C/O coordinates or fixed mask changed during transforms"
+                    )
+                data["feats"]["mosaic_scaffold_backbone_atom_indices"] = (
+                    torch.from_numpy(backbone_indices)
+                )
+                transport = (data.get("specification", {}).get("extra") or {}).get(
+                    "mosaic_reference_transport"
+                )
+                if transport is not None:
+                    import copy
+
+                    # Preserve immutable compiler metadata; the mobility
+                    # runtime validates/owns transported reference state.
+                    data["feats"]["mosaic_reference_transport"] = copy.deepcopy(
+                        transport
+                    )
+                    # Dense Atom14 renames sidechains to model slots (V0,
+                    # V1, ...). Bind physical fixed atoms by the preserved
+                    # chemical name, not by that model-internal slot name.
+                    chemical_names = (
+                        atom_array.gt_atom_name
+                        if "gt_atom_name" in atom_array.get_annotation_categories()
+                        else atom_array.atom_name
+                    )
+                    atom_lookup = {}
+                    for i in np.flatnonzero(
+                        np.asarray(
+                            atom_array.is_motif_atom_with_fixed_coord, dtype=bool
+                        )
+                    ):
+                        key = (
+                            str(atom_array.chain_id[i]),
+                            int(atom_array.res_id[i]),
+                            str(chemical_names[i]),
+                        )
+                        if key in atom_lookup:
+                            raise ValueError(
+                                "Duplicate fixed chemical atom identity after transforms"
+                            )
+                        atom_lookup[key] = i
+                    try:
+                        transport_indices = np.asarray(
+                            [
+                                atom_lookup[
+                                    (r["chain_id"], r["residue_number"], r["atom_name"])
+                                ]
+                                for r in transport["fixed_atoms"]
+                            ],
+                            dtype=np.int64,
+                        )
+                    except KeyError as error:
+                        raise ValueError(
+                            "Reference transport fixed atom identity is missing after transforms"
+                        ) from error
+                    selected_fixed = np.flatnonzero(
+                        np.asarray(
+                            atom_array.is_motif_atom_with_fixed_coord, dtype=bool
+                        )
+                    )
+                    if not np.array_equal(
+                        np.sort(transport_indices), selected_fixed
+                    ) or np.any(
+                        np.linalg.norm(
+                            atom_array.coord[transport_indices]
+                            - np.asarray(
+                                [r["coordinate"] for r in transport["fixed_atoms"]]
+                            ),
+                            axis=-1,
+                        )
+                        > contract["limits"]["fixed_ca_tolerance"]
+                    ):
+                        raise ValueError(
+                            "Reference transport fixed atom binding changed during transforms"
+                        )
+                    data["feats"]["mosaic_transport_fixed_atom_indices"] = (
+                        torch.from_numpy(transport_indices)
+                    )
+
         return data
 
 
