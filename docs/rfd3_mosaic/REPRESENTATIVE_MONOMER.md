@@ -1,11 +1,13 @@
-# Experimental representative-monomer inference
+# Mosaic inference paths and experiment history
 
 Set this in a supported Cn design:
 
 ```yaml
 sampling:
   execution_backend: representative_monomer
+  representative_hidden_policy: decoder_dependencies
   low_memory_mode: false
+  cache_static_atom_pair_bias: true
   timesteps: 50
 ```
 
@@ -19,9 +21,12 @@ rfd3-mosaic run ./monomer-poses/trial-0000/mosaic.yaml
 Pose preparation preserves the selected backend in every emitted task. It does
 not launch generation jobs. The existing default backend remains
 `explicit_all_copy`; choosing the experimental mode is explicit.
-Standard-memory all-copy inference is the default. This experimental backend
-supports standard or low-memory mode and normally updates every neighbour's hidden states;
-it is not a demonstrated single-monomer network speedup.
+Standard-memory all-copy inference is the default. The current optional path is
+decoder dependency pruning with the explicit policy above. The older
+`representative_monomer_c3.yaml` filename now selects that same policy and cache,
+so following its preparation command does not select the earlier head-only mode.
+Historical head-only, hidden-state-sharing and shared-FFN experiments remain
+documented below for reproducibility; they are not the current recommended paths.
 
 The public configuration now enables `sampling.cache_static_atom_pair_bias: true`
 for either backend. This retains the immutable atom-pair bias projections within
@@ -46,16 +51,15 @@ explicit choice via `representative_hidden_policy: decoder_dependencies` and
 
 ## Computation
 
-Every diffusion step uses the current symmetry-expanded coordinates. All neighbour
-hidden states update in every encoder, token-transformer and decoder block with
-their own geometric conditioning. Hidden states are neither frozen nor copied
-as identical channels between rotated neighbours. Standard-memory inference reuses full atom-pair features; low-memory
-inference uses the vectorized query-row implementation. Coordinate and sequence heads run only on
-the representative monomer; coordinates expand through exact symmetry transforms.
-
-This retains all-copy hidden-state computation. It is not a monomer-sized neural
-network, and master-only predictions are not equivalent to averaging independent
-all-copy predictions. Query/output counts are reported separately in diagnostics.
+Every diffusion step uses the current symmetry-expanded coordinates. Decoder
+dependency pruning retains the full encoder and token-transformer updates and
+the neighbour updates needed to produce the representative decoder output.
+Unneeded decoder query rows are skipped. Hidden states are neither frozen nor
+copied as identical channels between rotated neighbours. Coordinate and sequence
+heads run on the representative monomer; coordinates expand through exact
+symmetry transforms. This is not a monomer-sized neural network, and
+representative predictions are not equivalent to averaging the full-copy
+predictions. Query/output counts are reported separately in diagnostics.
 
 ## Default postprocessing
 
@@ -77,9 +81,10 @@ for existing research scripts; public preflight and execution share dispatch.
   polyhedral symmetry, multiple independent monomer orbits or ligands in this mode.
 - Existing complete-scaffold and symmetric-generated-packing public restrictions
   still apply. Mobile-motif compatibility has not been validated on a trained model.
-- Full token-pair encoding, attention-neighbour searches and hidden-state updates,
-  sampler state/trajectory storage and output audits remain. Only the coordinate
-  and sequence output heads are restricted to a representative monomer.
+- Full token-pair encoding, attention-neighbour searches, sampler state/trajectory
+  storage and output audits remain. Decoder dependency pruning skips only query
+  rows not needed for the representative output; the earlier `independent`
+  policy restricted just the coordinate and sequence heads.
 
 Native CPU preflight validates the selected orbit after feature construction,
 before loading weights. Output JSON retains `representative_monomer_diagnostics`,

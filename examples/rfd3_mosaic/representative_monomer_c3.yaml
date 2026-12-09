@@ -19,7 +19,9 @@ constraints:
     coupling_group: supplied_interface
 sampling:
   execution_backend: representative_monomer
+  representative_hidden_policy: decoder_dependencies
   low_memory_mode: false
+  cache_static_atom_pair_bias: true
   timesteps: 50
   geometry_postprocess: check_only
   seed: 42
