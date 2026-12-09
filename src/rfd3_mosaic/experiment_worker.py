@@ -500,6 +500,12 @@ def _sampler_dispatch_overrides(
         **sampling["sampler"],
         **({"num_timesteps": sampling["timesteps"]} if "timesteps" in sampling else {}),
         "symmetry_execution_backend": sampling["execution_backend"],
+        "representative_hidden_policy": sampling.get("representative_hidden_policy", "independent"),
+        "cache_static_atom_pair_bias": bool(
+            sampling.get("cache_static_atom_pair_bias", False)
+            and not sampling.get("low_memory_mode", False)
+            and sampling.get("preset") != "official_rfd3"
+        ),
         **({"symmetry_neighbour_radius": sampling["neighbour_radius"]} if "neighbour_radius" in sampling else {}),
         "enable_orbit_rigid_motif_mobility": mobility_enabled,
         "motif_mobility_proposal_source": proposal,

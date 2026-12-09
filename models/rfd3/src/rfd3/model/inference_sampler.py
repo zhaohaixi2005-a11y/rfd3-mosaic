@@ -309,6 +309,7 @@ class SampleDiffusionConfig:
         "explicit_all_copy", "local_neighbourhood", "representative_monomer"
     ] = "explicit_all_copy"
     symmetry_neighbour_radius: int = 1
+    cache_static_atom_pair_bias: bool = False
     representative_hidden_policy: Literal["independent", "copy", "residual", "decoder_dependencies", "decoder_cached", "token_ffn"] = "independent"
     symmetry_include_dihedral_mate: bool = True
     symmetry_orbit_max_error: float = 1e-3
@@ -1995,6 +1996,20 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             representative_context = replace(representative_context, hidden_policy=self.representative_hidden_policy)
             representative_kwargs["representative_context"] = representative_context
 
+        atom_pair_bias_cache = None
+        legacy_pair_cache = (representative_context is not None
+                             and representative_context.hidden_policy == "decoder_cached")
+        if (self.cache_static_atom_pair_bias or legacy_pair_cache) and "chunked_pairwise_embedder" not in initializer_outputs:
+            from rfd3.model.layers.representative_attention import StaticAtomPairBiasCache
+            # Sampling-run lifetime: never reuse initializer features across poses.
+            atom_pair_bias_cache = (
+                representative_context.atom_pair_bias_cache
+                if representative_context is not None
+                and representative_context.hidden_policy == "decoder_cached"
+                else StaticAtomPairBiasCache()
+            )
+            representative_kwargs["atom_pair_bias_cache"] = atom_pair_bias_cache
+
         L = f["ref_element"].shape[0]
         D = diffusion_batch_size
         if self._uses_local_symmetry_neighbourhood:
@@ -3394,6 +3409,14 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             result["representative_monomer_diagnostics"] = (
                 representative_context.diagnostics()
             )
+        result["static_atom_pair_bias_cache_diagnostics"] = {
+            "requested": bool(self.cache_static_atom_pair_bias),
+            "legacy_policy_requested": legacy_pair_cache,
+            "enabled": atom_pair_bias_cache is not None,
+            "reason": ("sampling_run_static_initializer" if atom_pair_bias_cache is not None
+                       else "low_memory_mode" if self.cache_static_atom_pair_bias else "disabled"),
+            **(atom_pair_bias_cache.diagnostics() if atom_pair_bias_cache is not None else {}),
+        }
         result["geometry_postprocess_diagnostics"] = {
             "ca_repair_enabled": bool(self.enable_generated_polymer_continuity_guidance),
             "peptide_repair_enabled": bool(self.enable_generated_peptide_geometry_repair),

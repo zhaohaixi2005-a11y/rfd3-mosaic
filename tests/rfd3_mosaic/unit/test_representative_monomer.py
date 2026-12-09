@@ -453,6 +453,19 @@ class RepresentativeMonomerTest(unittest.TestCase):
         self.assertEqual(ordinary["X_L"].shape, (1, 24, 3))
         for handle in sync_handles:
             handle.remove()
+        from rfd3.model.layers.representative_attention import StaticAtomPairBiasCache
+        cache = StaticAtomPairBiasCache()
+        with torch.no_grad():
+            for _ in range(2):
+                cached_full = model(X_noisy_L=x, t=torch.tensor([2.0]), f=f,
+                                    P_LL=pairs, atom_pair_bias_cache=cache, **initial)
+                for key in ("X_L", "sequence_logits_I", "sequence_indices_I"):
+                    torch.testing.assert_close(cached_full[key], ordinary[key], atol=0, rtol=0)
+            with self.assertRaisesRegex(ValueError, "standard memory"):
+                model(X_noisy_L=x, t=torch.tensor([2.0]), f=f, P_LL=None,
+                      chunked_pairwise_embedder=embedder, atom_pair_bias_cache=cache, **initial)
+        self.assertGreater(cache.hits, 0)
+        self.assertGreater(cache.misses, 0)
         for policy in ('decoder_dependencies', 'decoder_cached', 'token_ffn'):
             counts = []
             handles = [b.register_forward_pre_hook(
