@@ -266,13 +266,23 @@ class LocalAttentionPairBias(nn.Module):
         projected_bias = None
         if pair_bias_cache is not None:
             if P_LL is None or chunked_pairwise_embedder is not None:
-                raise ValueError("Static atom pair-bias caching requires standard memory")
+                raise ValueError(
+                    "Static atom pair-bias caching requires standard memory"
+                )
             projected_bias = pair_bias_cache.project(self, P_LL)
         if query_indices is not None:
             from rfd3.model.layers.representative_attention import attend_representative
+
             return attend_representative(
-                self, Q_L, C_L, P_LL, query_indices, indices, f,
-                chunked_pairwise_embedder, initializer_outputs,
+                self,
+                Q_L,
+                C_L,
+                P_LL,
+                query_indices,
+                indices,
+                f,
+                chunked_pairwise_embedder,
+                initializer_outputs,
                 full=full,
                 projected_bias=projected_bias,
             )

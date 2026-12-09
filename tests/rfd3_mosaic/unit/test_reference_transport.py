@@ -168,7 +168,8 @@ def test_transport_guard_checks_moving_scaffold_instead_of_frozen_junctions():
     assert not physical_guard(frozen_trial)["accepted"]
     runtime = ScaffoldReferenceTransport(features, topology)
     validate = runtime.candidate_validator(
-        original, projector=lambda candidate, target: candidate,
+        original,
+        projector=lambda candidate, target: candidate,
         geometry_guard=physical_guard,
     )
     report = validate(frozen_trial)
@@ -211,9 +212,7 @@ def test_replay_requires_matching_plan_even_when_no_movement():
 
 
 @pytest.mark.parametrize("valid", [True, False])
-def test_native_sampler_coupled_commit_or_rollback_and_final_audit(
-    monkeypatch, valid
-):
+def test_native_sampler_coupled_commit_or_rollback_and_final_audit(monkeypatch, valid):
     from rfd3.model.inference_sampler import SampleDiffusionWithSymmetry
     from test_symmetry_motif_finalization import _RecordingScaffoldController
 
@@ -266,8 +265,12 @@ def test_native_sampler_coupled_commit_or_rollback_and_final_audit(
         torch.tensor(features["mosaic_transport_fixed_atom_indices"])[g["atom_indices"]]
         for g in plan["groups"].values()
     )
-    controller.motifs[0].master_atom_indices = controller.motifs[0].group_atom_indices[0]
-    controller.motifs[0].template_master = original[:, controller.motifs[0].master_atom_indices]
+    controller.motifs[0].master_atom_indices = controller.motifs[0].group_atom_indices[
+        0
+    ]
+    controller.motifs[0].template_master = original[
+        :, controller.motifs[0].master_atom_indices
+    ]
     monkeypatch.setattr(
         "rfd3.model.inference_sampler.OrbitRigidMotifController.from_features",
         controller.bind_runtime_frames,

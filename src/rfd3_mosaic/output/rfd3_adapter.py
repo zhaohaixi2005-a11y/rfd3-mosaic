@@ -751,9 +751,7 @@ def _runtime_interface_constraint_groups(
         ):
             port = instances.ports[port_instance_id]
             port_fragment_instance_ids = tuple(port.fragment_instance_ids)
-            coupled_fragments = coupled_nonpolymer_fragments(
-                port_fragment_instance_ids
-            )
+            coupled_fragments = coupled_nonpolymer_fragments(port_fragment_instance_ids)
             member_fragment_ids = tuple(
                 dict.fromkeys(
                     (
@@ -798,9 +796,9 @@ def _runtime_interface_constraint_groups(
                                 fragment_instance_id=masters[0].id,
                             )
                         )
-                        canonical_transform_by_source_id[fragment.source_id] = (
-                            masters[0].transform_id
-                        )
+                        canonical_transform_by_source_id[fragment.source_id] = masters[
+                            0
+                        ].transform_id
                     try:
                         source_component = selector_by_source_id[fragment.source_id]
                     except KeyError as error:
@@ -811,8 +809,7 @@ def _runtime_interface_constraint_groups(
                         ) from error
                 actual_components = (
                     source_component.split(",")
-                    if spec.fragments[fragment.source_id].entity_type.value
-                    != "protein"
+                    if spec.fragments[fragment.source_id].entity_type.value != "protein"
                     else _selector_source_components(source_component)
                 )
                 stable_components = correspondence_components(fragment)
@@ -2572,9 +2569,7 @@ def compile_assembly_rfd3_input(
     # symmetry runtime.  Preserve the historical aggregate count for older
     # consumers, but also publish the polymer count explicitly so topology
     # validation never mistakes one ligand selector for N protein chains.
-    asu_polymer_chain_count = sum(
-        len(segment.contig_chains) for segment in segments
-    )
+    asu_polymer_chain_count = sum(len(segment.contig_chains) for segment in segments)
     asu_chain_count = asu_polymer_chain_count
     preexpanded_chain_layout: list[dict[str, Any]] | None = None
     compact_chain_layout: list[dict[str, Any]] | None = None

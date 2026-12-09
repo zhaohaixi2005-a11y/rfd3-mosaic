@@ -54,9 +54,7 @@ class CapabilityLedgerTestCase(unittest.TestCase):
         self.assertEqual(schema.maturity, CapabilityMaturity.SCHEMA_ONLY)
 
     def test_out_of_scope_roadmap_items_are_not_advertised(self) -> None:
-        identifiers = {
-            item["id"] for item in capability_manifest()["capabilities"]
-        }
+        identifiers = {item["id"] for item in capability_manifest()["capabilities"]}
 
         self.assertTrue(
             {
@@ -88,9 +86,7 @@ class CapabilityLedgerTestCase(unittest.TestCase):
     def test_prepositioned_multi_seed_resolver_is_not_overclaimed(
         self,
     ) -> None:
-        record = capability_by_id(
-            "ordinary_prepositioned_multi_seed_cn"
-        )
+        record = capability_by_id("ordinary_prepositioned_multi_seed_cn")
 
         self.assertEqual(record.maturity, CapabilityMaturity.CPU_VALIDATED)
         self.assertTrue(record.public_interface)
@@ -130,9 +126,7 @@ class CapabilityLedgerTestCase(unittest.TestCase):
                     }
                 ],
                 "sampling": {
-                    "initial_pose": {
-                        "radius": {"minimum": 20.0, "maximum": 30.0}
-                    }
+                    "initial_pose": {"radius": {"minimum": 20.0, "maximum": 30.0}}
                 },
             }
         )
@@ -172,9 +166,7 @@ class CapabilityLedgerTestCase(unittest.TestCase):
             }
         )
 
-        observed = {
-            item.id for item in required_capabilities_for_design(design)
-        }
+        observed = {item.id for item in required_capabilities_for_design(design)}
         self.assertEqual(
             observed,
             {"public_fixed_xyz", "bounded_orbit_mobility"},
@@ -197,15 +189,11 @@ class CapabilityLedgerTestCase(unittest.TestCase):
                         "length": 30,
                     }
                 ],
-                "constraints": [
-                    {"kind": "fixed_xyz", "selector": "A1-10"}
-                ],
+                "constraints": [{"kind": "fixed_xyz", "selector": "A1-10"}],
             }
         )
 
-        observed = {
-            item.id for item in required_capabilities_for_design(design)
-        }
+        observed = {item.id for item in required_capabilities_for_design(design)}
         self.assertEqual(
             observed,
             {
@@ -232,15 +220,11 @@ class CapabilityLedgerTestCase(unittest.TestCase):
                         "length": 30,
                     }
                 ],
-                "constraints": [
-                    {"kind": "fixed_xyz", "selector": "A1-10"}
-                ],
+                "constraints": [{"kind": "fixed_xyz", "selector": "A1-10"}],
             }
         )
 
-        observed = {
-            item.id for item in required_capabilities_for_design(design)
-        }
+        observed = {item.id for item in required_capabilities_for_design(design)}
         self.assertEqual(
             observed,
             {
@@ -266,9 +250,7 @@ class CapabilityLedgerTestCase(unittest.TestCase):
             }
         )
 
-        observed = {
-            item.id for item in required_capabilities_for_design(design)
-        }
+        observed = {item.id for item in required_capabilities_for_design(design)}
         self.assertEqual(observed, {"assembly_shape_contract"})
 
     def test_component_initial_poses_require_static_pose_sampling(self) -> None:
@@ -290,9 +272,7 @@ class CapabilityLedgerTestCase(unittest.TestCase):
             }
         )
 
-        observed = {
-            item.id for item in required_capabilities_for_design(design)
-        }
+        observed = {item.id for item in required_capabilities_for_design(design)}
         self.assertEqual(
             observed,
             {"static_pose_sampling", "polyhedral_groups"},
@@ -320,9 +300,7 @@ class CapabilityLedgerTestCase(unittest.TestCase):
             }
         )
 
-        observed = {
-            item.id for item in required_capabilities_for_design(design)
-        }
+        observed = {item.id for item in required_capabilities_for_design(design)}
         self.assertEqual(
             observed,
             {
@@ -363,8 +341,7 @@ class CapabilityLedgerTestCase(unittest.TestCase):
         )
 
         observed = {
-            item.id: item.maturity
-            for item in required_capabilities_for_design(design)
+            item.id: item.maturity for item in required_capabilities_for_design(design)
         }
         self.assertEqual(
             observed,
@@ -411,9 +388,7 @@ class CapabilityLedgerTestCase(unittest.TestCase):
             }
         )
 
-        observed = {
-            item.id for item in required_capabilities_for_design(design)
-        }
+        observed = {item.id for item in required_capabilities_for_design(design)}
         self.assertEqual(
             observed,
             {
@@ -437,15 +412,11 @@ class CapabilityLedgerTestCase(unittest.TestCase):
                         "length": 20,
                     }
                 ],
-                "constraints": [
-                    {"kind": "fixed_xyz", "selector": "A1-2"}
-                ],
+                "constraints": [{"kind": "fixed_xyz", "selector": "A1-2"}],
             }
         )
 
-        observed = {
-            item.id for item in required_capabilities_for_design(design)
-        }
+        observed = {item.id for item in required_capabilities_for_design(design)}
         self.assertEqual(
             observed,
             {"public_fixed_xyz", "graph_interface_guidance"},
@@ -466,16 +437,12 @@ class CapabilityLedgerTestCase(unittest.TestCase):
                         "length": 20,
                     }
                 ],
-                "constraints": [
-                    {"kind": "fixed_xyz", "selector": "A1-2"}
-                ],
+                "constraints": [{"kind": "fixed_xyz", "selector": "A1-2"}],
                 "sampling": {"scaffold_packing": "off"},
             }
         )
 
-        observed = {
-            item.id for item in required_capabilities_for_design(design)
-        }
+        observed = {item.id for item in required_capabilities_for_design(design)}
         self.assertEqual(
             observed,
             {"public_fixed_xyz", "polyhedral_groups"},

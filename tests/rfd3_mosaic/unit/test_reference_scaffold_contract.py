@@ -227,7 +227,9 @@ class ReferenceScaffoldTensorTests(unittest.TestCase):
             build_scaffold_core_topology(features, torch.tensor(fixed))
         features["motif_pos"] -= 1
         features["motif_constraint_orbit_mobility_mode"] = torch.tensor([1])
-        with self.assertRaisesRegex(ValueError, "validated coupled reference transport plan"):
+        with self.assertRaisesRegex(
+            ValueError, "validated coupled reference transport plan"
+        ):
             build_scaffold_core_topology(features, torch.tensor(fixed))
 
     def test_sampler_activates_contract_without_legacy_route_switch_or_links(self):

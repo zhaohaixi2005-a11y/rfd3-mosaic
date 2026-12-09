@@ -177,9 +177,7 @@ class ConstraintOrbitLayout:
         if group_count == 0:
             raise ValueError("Constraint orbit layout has no groups")
         if group_orbit_index.shape != (group_count,):
-            raise ValueError(
-                "motif_constraint_group_orbit_index must have shape [G]"
-            )
+            raise ValueError("motif_constraint_group_orbit_index must have shape [G]")
         if group_transform_id.shape != (group_count,):
             raise ValueError(
                 "motif_constraint_group_orbit_transform_id must have shape [G]"
@@ -191,21 +189,13 @@ class ConstraintOrbitLayout:
                 "motif_constraint_orbit_master_group_index must have shape [O]"
             )
         if mobility_mode.shape != (orbit_count,):
-            raise ValueError(
-                "motif_constraint_orbit_mobility_mode must have shape [O]"
-            )
+            raise ValueError("motif_constraint_orbit_mobility_mode must have shape [O]")
         if bounds.shape != (orbit_count, 2):
-            raise ValueError(
-                "motif_constraint_orbit_bounds must have shape [O, 2]"
-            )
+            raise ValueError("motif_constraint_orbit_bounds must have shape [O, 2]")
         if subspace_codes.shape != (orbit_count,):
-            raise ValueError(
-                "motif_constraint_orbit_subspace must have shape [O]"
-            )
+            raise ValueError("motif_constraint_orbit_subspace must have shape [O]")
         if proposal_codes.shape != (orbit_count,):
-            raise ValueError(
-                "motif_constraint_orbit_proposal must have shape [O]"
-            )
+            raise ValueError("motif_constraint_orbit_proposal must have shape [O]")
         if any(
             int(value) not in _MOBILITY_SUBSPACES
             for value in subspace_codes.detach().cpu().tolist()
@@ -217,48 +207,50 @@ class ConstraintOrbitLayout:
         ):
             raise ValueError("Unknown constraint-orbit proposal source")
         if torch.any((mobility_mode != 0) & (mobility_mode != 1)):
-            raise ValueError(
-                "Constraint orbit mobility mode may contain only 0 or 1"
-            )
+            raise ValueError("Constraint orbit mobility mode may contain only 0 or 1")
         if not torch.isfinite(bounds).all() or torch.any(bounds < 0.0):
             raise ValueError(
                 "Constraint orbit mobility bounds must be finite and non-negative"
             )
-        if torch.any(
-            (group_orbit_index < 0) | (group_orbit_index >= orbit_count)
-        ):
+        if torch.any((group_orbit_index < 0) | (group_orbit_index >= orbit_count)):
             raise ValueError("Every constraint group must reference a valid orbit")
-        if torch.any(
-            (master_group_index < 0) | (master_group_index >= group_count)
-        ):
+        if torch.any((master_group_index < 0) | (master_group_index >= group_count)):
             raise ValueError("Every constraint orbit must reference a valid master")
 
         transform_keys = {
-            int(transform_id)
-            for transform_id in features.get("sym_transform", {})
+            int(transform_id) for transform_id in features.get("sym_transform", {})
         }
         if not transform_keys:
-            raise ValueError(
-                "Constraint orbits require runtime sym_transform entries"
-            )
+            raise ValueError("Constraint orbits require runtime sym_transform entries")
         for transform_id, transform in features["sym_transform"].items():
             if not isinstance(transform, (tuple, list)) or len(transform) != 2:
-                raise ValueError(f"Constraint symmetry transform {transform_id} must contain rotation and translation")
-            rotation, translation = (torch.as_tensor(value, device=device) for value in transform)
+                raise ValueError(
+                    f"Constraint symmetry transform {transform_id} must contain rotation and translation"
+                )
+            rotation, translation = (
+                torch.as_tensor(value, device=device) for value in transform
+            )
             if rotation.shape != (3, 3) or translation.shape != (3,):
-                raise ValueError(f"Constraint symmetry transform {transform_id} has invalid shape")
-            if not torch.isfinite(rotation).all() or not torch.isfinite(translation).all():
-                raise ValueError(f"Constraint symmetry transform {transform_id} must be finite")
+                raise ValueError(
+                    f"Constraint symmetry transform {transform_id} has invalid shape"
+                )
+            if (
+                not torch.isfinite(rotation).all()
+                or not torch.isfinite(translation).all()
+            ):
+                raise ValueError(
+                    f"Constraint symmetry transform {transform_id} must be finite"
+                )
             # Use the same bounded SO(3) serialization tolerance as the exact
             # orbit runtime; reject reflections and materially nonrigid input.
             from .symmetry_utils import _nearest_proper_rotation
 
             with torch.autocast(device_type=rotation.device.type, enabled=False):
-                _nearest_proper_rotation(rotation.to(torch.float32), transform_id=int(transform_id))
+                _nearest_proper_rotation(
+                    rotation.to(torch.float32), transform_id=int(transform_id)
+                )
 
-        membership_value = features.get(
-            "motif_constraint_group_membership"
-        )
+        membership_value = features.get("motif_constraint_group_membership")
         membership = None
         if membership_value is not None:
             membership = torch.as_tensor(
@@ -277,17 +269,11 @@ class ConstraintOrbitLayout:
             valid = group_atom_mask[group_index]
             atom_indices = group_atom_indices[group_index, valid]
             if atom_indices.numel() == 0:
-                raise ValueError(
-                    f"Constraint group {group_index} has no atoms"
-                )
+                raise ValueError(f"Constraint group {group_index} has no atoms")
             if torch.any((atom_indices < 0) | (atom_indices >= atom_count)):
-                raise ValueError(
-                    f"Constraint group {group_index} has invalid atoms"
-                )
+                raise ValueError(f"Constraint group {group_index} has invalid atoms")
             if torch.unique(atom_indices).numel() != atom_indices.numel():
-                raise ValueError(
-                    f"Constraint group {group_index} repeats atoms"
-                )
+                raise ValueError(f"Constraint group {group_index} repeats atoms")
             masked_padding = group_atom_indices[group_index, ~valid]
             if masked_padding.numel() and torch.any(masked_padding != -1):
                 raise ValueError(
@@ -340,9 +326,7 @@ class ConstraintOrbitLayout:
             else None
         )
         if schedule is not None and schedule.shape != (orbit_count, 5):
-            raise ValueError(
-                "motif_constraint_orbit_schedule must have shape [O, 5]"
-            )
+            raise ValueError("motif_constraint_orbit_schedule must have shape [O, 5]")
         if schedule is not None and not torch.isfinite(schedule).all():
             raise ValueError("Constraint-orbit mobility schedule must be finite")
         objective_values = features.get(
@@ -350,9 +334,7 @@ class ConstraintOrbitLayout:
             tuple(() for _ in range(orbit_count)),
         )
         if len(objective_values) != orbit_count:
-            raise ValueError(
-                "motif_constraint_orbit_objective_ids must have length O"
-            )
+            raise ValueError("motif_constraint_orbit_objective_ids must have length O")
         orbit_ids = tuple(
             str(value)
             for value in features.get(
@@ -368,9 +350,7 @@ class ConstraintOrbitLayout:
             )
         )
         if len(orbit_ids) != orbit_count or len(component_ids) != orbit_count:
-            raise ValueError(
-                "Constraint-orbit identifier features must have length O"
-            )
+            raise ValueError("Constraint-orbit identifier features must have length O")
         if (
             any(not value for value in orbit_ids + component_ids)
             or len(set(orbit_ids)) != orbit_count
@@ -392,17 +372,13 @@ class ConstraintOrbitLayout:
                 .tolist()
             )
             if not orbit_group_indices:
-                raise ValueError(
-                    f"Constraint orbit {orbit_index} has no groups"
-                )
+                raise ValueError(f"Constraint orbit {orbit_index} has no groups")
             master = int(master_group_index[orbit_index].item())
             if master not in orbit_group_indices:
                 raise ValueError(
                     f"Master group {master} is not in constraint orbit {orbit_index}"
                 )
-            atom_sizes = {
-                len(atoms_by_group[index]) for index in orbit_group_indices
-            }
+            atom_sizes = {len(atoms_by_group[index]) for index in orbit_group_indices}
             if len(atom_sizes) != 1:
                 raise ValueError(
                     "All groups in one constraint orbit must have equal atom counts"
@@ -413,9 +389,7 @@ class ConstraintOrbitLayout:
             mode: Literal["fixed", "orbit_rigid"] = (
                 "orbit_rigid" if mode_value == 1 else "fixed"
             )
-            subspace = _MOBILITY_SUBSPACES[
-                int(subspace_codes[orbit_index].item())
-            ]
+            subspace = _MOBILITY_SUBSPACES[int(subspace_codes[orbit_index].item())]
             proposal_source = _MOBILITY_PROPOSALS[
                 int(proposal_codes[orbit_index].item())
             ]
@@ -425,9 +399,7 @@ class ConstraintOrbitLayout:
                 raise ValueError(
                     "A fixed constraint orbit cannot declare mobility controls"
                 )
-            if mode == "orbit_rigid" and (
-                subspace is None or proposal_source is None
-            ):
+            if mode == "orbit_rigid" and (subspace is None or proposal_source is None):
                 raise ValueError(
                     "A mobile constraint orbit requires subspace and proposal"
                 )
@@ -443,29 +415,21 @@ class ConstraintOrbitLayout:
                     and maximum_translation <= 0.0
                 ):
                     raise ValueError(
-                        f"{subspace} mobility requires a positive "
-                        "translation bound"
+                        f"{subspace} mobility requires a positive " "translation bound"
                     )
                 if (
-                    subspace
-                    in {"radial_rotation", "radial_axial_rotation"}
+                    subspace in {"radial_rotation", "radial_axial_rotation"}
                     and maximum_rotation <= 0.0
                 ):
                     raise ValueError(
-                        f"{subspace} mobility requires a positive rotation "
-                        "bound"
+                        f"{subspace} mobility requires a positive rotation " "bound"
                     )
-                if (
-                    subspace == "tilt_only"
-                    and maximum_rotation <= 0.0
-                ):
+                if subspace == "tilt_only" and maximum_rotation <= 0.0:
                     raise ValueError(
-                        "tilt_only mobility requires a positive rotation "
-                        "bound"
+                        "tilt_only mobility requires a positive rotation " "bound"
                     )
                 if subspace == "bounded_se3" and (
-                    maximum_translation <= 0.0
-                    or maximum_rotation <= 0.0
+                    maximum_translation <= 0.0 or maximum_rotation <= 0.0
                 ):
                     raise ValueError(
                         "bounded_se3 mobility requires positive translation "
@@ -484,8 +448,7 @@ class ConstraintOrbitLayout:
                         )
                     if schedule_row is not None:
                         orbit_schedule = tuple(
-                            float(value)
-                            for value in schedule_row.tolist()
+                            float(value) for value in schedule_row.tolist()
                         )
                 if orbit_schedule is not None:
                     start, end, response, step_translation, step_rotation = (
@@ -522,15 +485,12 @@ class ConstraintOrbitLayout:
                     proposal_source=proposal_source,
                     schedule=orbit_schedule,
                     objective_ids=tuple(
-                        str(value)
-                        for value in objective_values[orbit_index]
+                        str(value) for value in objective_values[orbit_index]
                     ),
                 )
             )
             atoms_by_orbit.append(
-                set().union(
-                    *(atoms_by_group[index] for index in orbit_group_indices)
-                )
+                set().union(*(atoms_by_group[index] for index in orbit_group_indices))
             )
 
         for orbit in orbits:
@@ -539,8 +499,7 @@ class ConstraintOrbitLayout:
             for other in orbits:
                 if (
                     other.index != orbit.index
-                    and atoms_by_orbit[orbit.index]
-                    & atoms_by_orbit[other.index]
+                    and atoms_by_orbit[orbit.index] & atoms_by_orbit[other.index]
                 ):
                     raise ValueError(
                         "A mobile constraint orbit cannot overlap another orbit"

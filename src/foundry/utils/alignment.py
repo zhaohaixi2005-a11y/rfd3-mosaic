@@ -96,9 +96,7 @@ def weighted_rigid_align(
         # rotation. It feeds `U @ F @ V` below, where matmul requires a shared
         # dtype. U and V carry `alignment_dtype`, so F must too; this also
         # preserves float64 callers.
-        F = torch.eye(
-            3, 3, device=X_L.device, dtype=alignment_dtype
-        )[None].tile(
+        F = torch.eye(3, 3, device=X_L.device, dtype=alignment_dtype)[None].tile(
             (
                 B,
                 1,

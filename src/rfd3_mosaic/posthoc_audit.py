@@ -335,7 +335,9 @@ def audit_existing_run(
                 ledger_updates[example_id] = {
                     "audit_status": "completed",
                     "contract_status": screening_payload["contract_status"],
-                    "chemical_status": screening_payload.get("chemical_status", "not_evaluated"),
+                    "chemical_status": screening_payload.get(
+                        "chemical_status", "not_evaluated"
+                    ),
                     "chemical_geometry": chemical_geometry,
                     "task_and_chemical_status": joint_status["status"],
                     "task_and_chemical_passed": joint_status["passed"],
@@ -423,7 +425,9 @@ def audit_existing_run(
                     "audit_status": "completed",
                     "contract_met": contract_met,
                     "contract_status": screening_payload["contract_status"],
-                    "chemical_status": screening_payload.get("chemical_status", "not_evaluated"),
+                    "chemical_status": screening_payload.get(
+                        "chemical_status", "not_evaluated"
+                    ),
                     "chemical_geometry": chemical_geometry,
                     "task_and_chemical_status": joint_status["status"],
                     "task_and_chemical_passed": joint_status["passed"],
@@ -450,12 +454,10 @@ def audit_existing_run(
             for record in refreshed_designs
         )
         joint_pass_count = sum(
-            record["task_and_chemical_passed"] is True
-            for record in refreshed_designs
+            record["task_and_chemical_passed"] is True for record in refreshed_designs
         )
         joint_failed_count = sum(
-            record["task_and_chemical_passed"] is False
-            for record in refreshed_designs
+            record["task_and_chemical_passed"] is False for record in refreshed_designs
         )
         recommended_count = sum(
             record["recommendation"] == "recommended_for_next_stage"
@@ -564,7 +566,9 @@ def audit_existing_run(
                 "status": (
                     prior_execution_status
                     if prior_execution_status in {"running", "partial", "failed"}
-                    else "completed" if completeness["complete"] else "partial"
+                    else "completed"
+                    if completeness["complete"]
+                    else "partial"
                 ),
                 "execution_completed": bool(completeness["complete"]),
                 "generation_completeness": completeness,

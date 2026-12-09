@@ -139,9 +139,7 @@ class FragmentSpec(StrictModel):
     entity_type: EntityType
     role: FragmentRole
     fixed_atoms: str | list[str] | None = None
-    sequence_conditioning: SequenceConditioningMode = (
-        SequenceConditioningMode.FIXED
-    )
+    sequence_conditioning: SequenceConditioningMode = SequenceConditioningMode.FIXED
     rfd3_conditioning: RFD3FragmentConditioningSpec = Field(
         default_factory=RFD3FragmentConditioningSpec
     )
@@ -160,8 +158,7 @@ class FragmentSpec(StrictModel):
         if self.sequence_conditioning != SequenceConditioningMode.FIXED:
             fixed = self.fixed_atoms
             if fixed is None or (
-                isinstance(fixed, str)
-                and fixed.lower() not in {"backbone", "bkbn"}
+                isinstance(fixed, str) and fixed.lower() not in {"backbone", "bkbn"}
             ):
                 raise ValueError(
                     "masked/glycine sequence conditioning requires "

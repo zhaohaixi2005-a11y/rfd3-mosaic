@@ -16,10 +16,7 @@ from rfd3_mosaic.schema import FrameMethod, InterfacePortFrameSpec
 from rfd3_mosaic.structure import load_selected_atoms
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-LHD101_CONFIG = (
-    REPOSITORY_ROOT
-    / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
-)
+LHD101_CONFIG = REPOSITORY_ROOT / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
 
 
 class LHD101ReferenceIntegrationTestCase(unittest.TestCase):

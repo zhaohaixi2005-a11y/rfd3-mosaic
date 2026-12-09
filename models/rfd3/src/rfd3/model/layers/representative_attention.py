@@ -18,15 +18,23 @@ class StaticAtomPairBiasCache:
 
     def project(self, module, pairs):
         if module.training or torch.is_grad_enabled():
-            raise ValueError("Static atom pair-bias caching requires eval and no gradients")
+            raise ValueError(
+                "Static atom pair-bias caching requires eval and no gradients"
+            )
         try:
             version = pairs._version
         except RuntimeError:  # torch.inference_mode tensors
             version = None
         autocast = torch.is_autocast_enabled(pairs.device.type)
-        signature = (version, id(module.to_b.weight), module.to_b.weight._version,
-                     pairs.dtype, pairs.device, autocast,
-                     torch.get_autocast_dtype(pairs.device.type) if autocast else None)
+        signature = (
+            version,
+            id(module.to_b.weight),
+            module.to_b.weight._version,
+            pairs.dtype,
+            pairs.device,
+            autocast,
+            torch.get_autocast_dtype(pairs.device.type) if autocast else None,
+        )
         entry = self.entries.get(module)
         if entry is None or entry[0] is not pairs or entry[1] != signature:
             entry = (pairs, signature, module.to_b(pairs))
@@ -37,9 +45,13 @@ class StaticAtomPairBiasCache:
         return entry[2]
 
     def diagnostics(self):
-        return {"hits": self.hits, "misses": self.misses,
-                "projected_bias_bytes": sum(e[2].numel() * e[2].element_size()
-                                            for e in self.entries.values())}
+        return {
+            "hits": self.hits,
+            "misses": self.misses,
+            "projected_bias_bytes": sum(
+                e[2].numel() * e[2].element_size() for e in self.entries.values()
+            ),
+        }
 
 
 def attend_representative(
@@ -72,8 +84,13 @@ def attend_representative(
     if full and pairs is not None:
         # Rectangular dense attention, with exactly the native neighbour mask.
         pair_rows = pairs[query_indices] if pairs.ndim == 3 else pairs[:, query_indices]
-        bias = (module.to_b(pair_rows) if projected_bias is None else
-                projected_bias[query_indices] if projected_bias.ndim == 3 else projected_bias[:, query_indices])
+        bias = (
+            module.to_b(pair_rows)
+            if projected_bias is None
+            else projected_bias[query_indices]
+            if projected_bias.ndim == 3
+            else projected_bias[:, query_indices]
+        )
         if bias.ndim == 3:
             bias = bias.unsqueeze(0).expand(states.shape[0], -1, -1, -1)
         batch, queries, channels = q.shape
@@ -84,17 +101,26 @@ def attend_representative(
         scores = (qh @ kh.transpose(-1, -2)) / (channels // heads) ** 0.5
         mask = torch.zeros((batch, queries, keys), device=q.device, dtype=torch.bool)
         mask.scatter_(-1, neighbours, True)
-        scores = (scores + bias.permute(0, 3, 1, 2)).masked_fill(~mask[:, None], float('-inf'))
-        output = (scores.softmax(-1) @ vh).transpose(1, 2).reshape(batch, queries, channels)
+        scores = (scores + bias.permute(0, 3, 1, 2)).masked_fill(
+            ~mask[:, None], float("-inf")
+        )
+        output = (
+            (scores.softmax(-1) @ vh).transpose(1, 2).reshape(batch, queries, channels)
+        )
         output = module.to_o(output * module.to_g(selected))
         if conditioning is not None:
-            output = output * module.linear_output_project(conditioning[:, query_indices])
+            output = output * module.linear_output_project(
+                conditioning[:, query_indices]
+            )
         return output
     if projected_bias is not None:
         batch = torch.arange(states.shape[0], device=states.device)[:, None, None]
         rows = query_indices[None, :, None]
-        bias = (projected_bias[rows, neighbours] if projected_bias.ndim == 3 else
-                projected_bias[batch, rows, neighbours])
+        bias = (
+            projected_bias[rows, neighbours]
+            if projected_bias.ndim == 3
+            else projected_bias[batch, rows, neighbours]
+        )
     elif chunked_pairwise_embedder is not None and pairs is None:
         pair_rows = chunked_pairwise_embedder.forward_queries(
             f,

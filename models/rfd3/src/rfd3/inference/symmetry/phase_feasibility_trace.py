@@ -30,16 +30,26 @@ class PhaseFeasibilityTrace:
                 return
             cpu = coordinates.detach().contiguous().cpu()
             payload = {
-                "schema_version": 1, "seed": self.seed, "stage": stage,
-                "step": int(step), "shape": list(cpu.shape),
-                "dtype": str(cpu.dtype), "source_device": str(coordinates.device),
-                "contract": reference.contract, "extra": extra,
+                "schema_version": 1,
+                "seed": self.seed,
+                "stage": stage,
+                "step": int(step),
+                "shape": list(cpu.shape),
+                "dtype": str(cpu.dtype),
+                "source_device": str(coordinates.device),
+                "contract": reference.contract,
+                "extra": extra,
             }
             arrays = {
                 "coordinates_storage": cpu.reshape(-1).view(torch.uint8).numpy().copy(),
-                "backbone_atom_indices": reference.backbone_atom_indices.detach().cpu().numpy().copy(),
+                "backbone_atom_indices": reference.backbone_atom_indices.detach()
+                .cpu()
+                .numpy()
+                .copy(),
                 "fixed_atom_mask": fixed_mask.detach().cpu().numpy().copy(),
-                "metadata_json": np.frombuffer(json.dumps(payload, allow_nan=False).encode(), dtype=np.uint8),
+                "metadata_json": np.frombuffer(
+                    json.dumps(payload, allow_nan=False).encode(), dtype=np.uint8
+                ),
             }
             self.directory.mkdir(parents=True, exist_ok=True)
             path = self.directory / f"phase-{self.count:04d}.npz"
@@ -51,8 +61,14 @@ class PhaseFeasibilityTrace:
             self.errors.append(f"{type(error).__name__}: {error}")
 
     def diagnostics(self):
-        return {"directory": str(self.directory), "seed": self.seed,
-                "captured": self.count, "bytes": self.bytes,
-                "limit": self.limit, "max_bytes": self.max_bytes,
-                "skipped": self.skipped, "errors": list(self.errors),
-                "scope": "actual stage coordinates and reference; opt-in observation only"}
+        return {
+            "directory": str(self.directory),
+            "seed": self.seed,
+            "captured": self.count,
+            "bytes": self.bytes,
+            "limit": self.limit,
+            "max_bytes": self.max_bytes,
+            "skipped": self.skipped,
+            "errors": list(self.errors),
+            "scope": "actual stage coordinates and reference; opt-in observation only",
+        }

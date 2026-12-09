@@ -49,7 +49,9 @@ def test_same_chain_nonlocal_clash_is_preserved():
 
 @pytest.mark.parametrize("distance, expected", [(1.49, 1), (1.5, 0), (1.51, 0)])
 def test_native_clash_cutoff_is_unchanged(distance, expected):
-    array = _atoms([[0, 0, 0], [distance, 0, 0]], residue_ids=[10, 10], chain_ids=[0, 1])
+    array = _atoms(
+        [[0, 0, 0], [distance, 0, 0]], residue_ids=[10, 10], chain_ids=[0, 1]
+    )
     measured = get_clash_metrics(array)
     assert measured["n_clashing.interresidue_clashes_w_backbone"] == expected
     assert measured["n_clashing.interresidue_clashes_w_sidechain"] == expected
@@ -58,7 +60,8 @@ def test_native_clash_cutoff_is_unchanged(distance, expected):
 def test_legacy_backbone_scope_excludes_oxygen_but_all_protein_scope_includes_it():
     array = _atoms(
         [[0, 0, 0], [30, 0, 0], [1, 0, 0], [50, 0, 0]],
-        residue_ids=[10, 10, 10, 10], chain_ids=[0, 0, 1, 1],
+        residue_ids=[10, 10, 10, 10],
+        chain_ids=[0, 0, 1, 1],
         atom_names=["N", "CA", "O", "CA"],
     )
     measured = get_clash_metrics(array)
@@ -83,8 +86,10 @@ def test_blocked_counts_match_legacy_dense_reference(count, cutoff):
     array.chain_iid[-1] = 4
     distances = np.linalg.norm(array.coord[:, None] - array.coord[None], axis=-1)
     mask = np.triu(np.ones_like(distances), k=1).astype(bool)
-    mask[(array.chain_iid[:, None] == array.chain_iid[None, :])
-         & (np.abs(array.res_id[:, None] - array.res_id[None, :]) <= 1)] = False
+    mask[
+        (array.chain_iid[:, None] == array.chain_iid[None, :])
+        & (np.abs(array.res_id[:, None] - array.res_id[None, :]) <= 1)
+    ] = False
     distances[~mask] = 999
     expected_all = int((distances.min(axis=-1) < cutoff).sum())
     backbone = np.isin(array.atom_name, ["N", "CA", "C"])

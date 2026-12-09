@@ -22,9 +22,7 @@ class RunCatalogTestCase(unittest.TestCase):
             json.dumps({"repository": {"commit": revision}}),
             encoding="utf-8",
         )
-        (run / f"rfd3_input_design-{job_id}_0_model_0.cif.gz").write_bytes(
-            b"structure"
-        )
+        (run / f"rfd3_input_design-{job_id}_0_model_0.cif.gz").write_bytes(b"structure")
         update_run_state(
             root=self.root,
             job_id=job_id,
@@ -54,9 +52,7 @@ class RunCatalogTestCase(unittest.TestCase):
         self.assertEqual(payload["structure_count"], 2)
         self.assertEqual(
             (
-                catalog
-                / "retained"
-                / f"1001__design-1001__completed__{'a' * 12}"
+                catalog / "retained" / f"1001__design-1001__completed__{'a' * 12}"
             ).resolve(),
             retained_run.resolve(),
         )

@@ -20,23 +20,24 @@ class AssemblyCompilerTestCase(unittest.TestCase):
             output = Path(directory)
             expected = output / "rfd3_input.json"
             mapping = output / "mapping.json"
-            with patch(
-                "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
-                return_value=AssemblyCompilationRequest(
-                    specification_path=output / "assembly.yaml",
-                    example_id="central-c3",
-                    audit_requirements=(
-                        AuditRequirement.EXACT_CONSTRAINT_ORBIT,
+            with (
+                patch(
+                    "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
+                    return_value=AssemblyCompilationRequest(
+                        specification_path=output / "assembly.yaml",
+                        example_id="central-c3",
+                        audit_requirements=(AuditRequirement.EXACT_CONSTRAINT_ORBIT,),
+                        audit_metadata={"probe_fixed_selector": "A1-31"},
                     ),
-                    audit_metadata={"probe_fixed_selector": "A1-31"},
-                ),
-            ) as lower, patch(
-                "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
-                return_value=SimpleNamespace(
-                    input_path=expected,
-                    mapping_path=mapping,
-                ),
-            ) as compile_native:
+                ) as lower,
+                patch(
+                    "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
+                    return_value=SimpleNamespace(
+                        input_path=expected,
+                        mapping_path=mapping,
+                    ),
+                ) as compile_native,
+            ):
                 artifact = compile_experiment_assembly(
                     {"kind": "central_motif"},
                     output,
@@ -67,21 +68,22 @@ class AssemblyCompilerTestCase(unittest.TestCase):
                 input_path=expected_input,
                 mapping_path=expected_mapping,
             )
-            with patch(
-                "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
-                return_value=AssemblyCompilationRequest(
-                    specification_path=Path("assembly.yaml"),
-                    example_id="interface-c5",
-                    audit_requirements=(
-                        AuditRequirement.INTERFACE_GEOMETRY,
+            with (
+                patch(
+                    "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
+                    return_value=AssemblyCompilationRequest(
+                        specification_path=Path("assembly.yaml"),
+                        example_id="interface-c5",
+                        audit_requirements=(AuditRequirement.INTERFACE_GEOMETRY,),
+                        pose_seed=42,
+                        linker_length=80,
                     ),
-                    pose_seed=42,
-                    linker_length=80,
                 ),
-            ), patch(
-                "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
-                return_value=adapter_outputs,
-            ) as compile_interface:
+                patch(
+                    "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
+                    return_value=adapter_outputs,
+                ) as compile_interface,
+            ):
                 artifact = compile_experiment_assembly(
                     {
                         "kind": "interface_seed",
@@ -112,29 +114,28 @@ class AssemblyCompilerTestCase(unittest.TestCase):
             AssemblyCompilationRequest(
                 specification_path=Path("central.yaml"),
                 example_id="central",
-                audit_requirements=(
-                    AuditRequirement.EXACT_CONSTRAINT_ORBIT,
-                ),
+                audit_requirements=(AuditRequirement.EXACT_CONSTRAINT_ORBIT,),
             ),
             AssemblyCompilationRequest(
                 specification_path=Path("interface.yaml"),
                 example_id="interface",
-                audit_requirements=(
-                    AuditRequirement.INTERFACE_GEOMETRY,
-                ),
+                audit_requirements=(AuditRequirement.INTERFACE_GEOMETRY,),
             ),
         )
         outputs = SimpleNamespace(
             input_path=Path("rfd3_input.json"),
             mapping_path=Path("mapping.json"),
         )
-        with patch(
-            "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
-            side_effect=requests,
-        ), patch(
-            "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
-            return_value=outputs,
-        ) as native:
+        with (
+            patch(
+                "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
+                side_effect=requests,
+            ),
+            patch(
+                "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
+                return_value=outputs,
+            ) as native,
+        ):
             compile_experiment_assembly(
                 {"kind": "central_motif"},
                 "/tmp/central",
@@ -156,21 +157,24 @@ class AssemblyCompilerTestCase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             expected_input = output / "rfd3_input.json"
-            with patch(
-                "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
-                return_value=AssemblyCompilationRequest(
-                    specification_path=output / "assembly.yaml",
-                    example_id="mobile-c3",
-                    audit_requirements=(
-                        AuditRequirement.EXACT_CONSTRAINT_ORBIT,
-                        AuditRequirement.BOUNDED_COMPONENT_MOBILITY,
+            with (
+                patch(
+                    "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
+                    return_value=AssemblyCompilationRequest(
+                        specification_path=output / "assembly.yaml",
+                        example_id="mobile-c3",
+                        audit_requirements=(
+                            AuditRequirement.EXACT_CONSTRAINT_ORBIT,
+                            AuditRequirement.BOUNDED_COMPONENT_MOBILITY,
+                        ),
                     ),
                 ),
-            ), patch(
-                "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
-                return_value=SimpleNamespace(
-                    input_path=expected_input,
-                    mapping_path=output / "mapping.json",
+                patch(
+                    "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
+                    return_value=SimpleNamespace(
+                        input_path=expected_input,
+                        mapping_path=output / "mapping.json",
+                    ),
                 ),
             ):
                 artifact = compile_experiment_assembly(
@@ -199,21 +203,24 @@ class AssemblyCompilerTestCase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             expected_input = output / "rfd3_input.json"
-            with patch(
-                "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
-                return_value=AssemblyCompilationRequest(
-                    specification_path=output / "assembly.yaml",
-                    example_id="graph-c3",
-                    audit_requirements=(
-                        AuditRequirement.EXACT_CONSTRAINT_ORBIT,
-                        AuditRequirement.ASSEMBLY_INTERFACE_RELATIONS,
+            with (
+                patch(
+                    "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
+                    return_value=AssemblyCompilationRequest(
+                        specification_path=output / "assembly.yaml",
+                        example_id="graph-c3",
+                        audit_requirements=(
+                            AuditRequirement.EXACT_CONSTRAINT_ORBIT,
+                            AuditRequirement.ASSEMBLY_INTERFACE_RELATIONS,
+                        ),
                     ),
                 ),
-            ), patch(
-                "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
-                return_value=SimpleNamespace(
-                    input_path=expected_input,
-                    mapping_path=output / "mapping.json",
+                patch(
+                    "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
+                    return_value=SimpleNamespace(
+                        input_path=expected_input,
+                        mapping_path=output / "mapping.json",
+                    ),
                 ),
             ):
                 artifact = compile_experiment_assembly(
@@ -241,22 +248,25 @@ class AssemblyCompilerTestCase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             expected_input = output / "rfd3_input.json"
-            with patch(
-                "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
-                return_value=AssemblyCompilationRequest(
-                    specification_path=output / "assembly.yaml",
-                    example_id="contact-c3",
-                    audit_requirements=(
-                        AuditRequirement.EXACT_CONSTRAINT_ORBIT,
-                        AuditRequirement.ASSEMBLY_INTERFACE_RELATIONS,
-                        AuditRequirement.GRAPH_INTERFACE_GUIDANCE,
+            with (
+                patch(
+                    "rfd3_mosaic.assembly_compiler.lower_experiment_topology",
+                    return_value=AssemblyCompilationRequest(
+                        specification_path=output / "assembly.yaml",
+                        example_id="contact-c3",
+                        audit_requirements=(
+                            AuditRequirement.EXACT_CONSTRAINT_ORBIT,
+                            AuditRequirement.ASSEMBLY_INTERFACE_RELATIONS,
+                            AuditRequirement.GRAPH_INTERFACE_GUIDANCE,
+                        ),
                     ),
                 ),
-            ), patch(
-                "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
-                return_value=SimpleNamespace(
-                    input_path=expected_input,
-                    mapping_path=output / "mapping.json",
+                patch(
+                    "rfd3_mosaic.assembly_compiler.compile_assembly_rfd3_input",
+                    return_value=SimpleNamespace(
+                        input_path=expected_input,
+                        mapping_path=output / "mapping.json",
+                    ),
                 ),
             ):
                 artifact = compile_experiment_assembly(

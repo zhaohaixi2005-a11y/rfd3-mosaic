@@ -145,38 +145,56 @@ def _canonical_transform_order(layout, symmetry_id):
         # identity; repeated homogeneous powers needlessly accumulate centre
         # error in translated high-order float32 registries.
         matrices[index] = rotation.to(torch.float64)
-    identity = torch.eye(3, dtype=next(iter(matrices.values())).dtype,
-                         device=next(iter(matrices.values())).device)
+    identity = torch.eye(
+        3,
+        dtype=next(iter(matrices.values())).dtype,
+        device=next(iter(matrices.values())).device,
+    )
 
     def identify(matrix):
-        matches = [index for index, value in matrices.items()
-                   if torch.allclose(value, matrix, atol=2e-4, rtol=1e-5)]
+        matches = [
+            index
+            for index, value in matrices.items()
+            if torch.allclose(value, matrix, atol=2e-4, rtol=1e-5)
+        ]
         if len(matches) != 1:
-            raise ValueError("Local neighbourhood frames do not resolve one finite group action")
+            raise ValueError(
+                "Local neighbourhood frames do not resolve one finite group action"
+            )
         return matches[0]
 
     identity_id = identify(identity)
     if order == 1:
         return (identity_id,)
     expected_angle = 2.0 * math.pi / order
+
     def rotation_angle(rotation):
-        antisymmetric = torch.stack((
-            rotation[2, 1] - rotation[1, 2],
-            rotation[0, 2] - rotation[2, 0],
-            rotation[1, 0] - rotation[0, 1],
-        ))
-        return float(torch.atan2(
-            0.5 * torch.linalg.vector_norm(antisymmetric),
-            (torch.trace(rotation) - 1.0) / 2.0,
-        ))
-    generators = [index for index in sorted(matrices)
-                  if index != identity_id and abs(
-                      rotation_angle(matrices[index]) - expected_angle
-                  ) < 1e-5]
+        antisymmetric = torch.stack(
+            (
+                rotation[2, 1] - rotation[1, 2],
+                rotation[0, 2] - rotation[2, 0],
+                rotation[1, 0] - rotation[0, 1],
+            )
+        )
+        return float(
+            torch.atan2(
+                0.5 * torch.linalg.vector_norm(antisymmetric),
+                (torch.trace(rotation) - 1.0) / 2.0,
+            )
+        )
+
+    generators = [
+        index
+        for index in sorted(matrices)
+        if index != identity_id
+        and abs(rotation_angle(matrices[index]) - expected_angle) < 1e-5
+    ]
     if not generators:
         raise ValueError("Local neighbourhood cannot identify its cyclic generator")
     generator = matrices[generators[0]]
-    powers = [torch.linalg.matrix_power(generator, exponent) for exponent in range(order)]
+    powers = [
+        torch.linalg.matrix_power(generator, exponent) for exponent in range(order)
+    ]
     cyclic = tuple(identify(power) for power in powers)
     if len(set(cyclic)) != order:
         raise ValueError("Local neighbourhood cyclic generator has the wrong order")
@@ -200,13 +218,10 @@ def build_local_symmetry_neighbourhood(
     if like.ndim != 3 or like.shape[-1] != 3:
         raise ValueError("like must have shape [batch, atoms, 3]")
     resolved_layout = (
-        build_symmetry_orbit_layout(sym_feats, like=like)
-        if layout is None
-        else layout
+        build_symmetry_orbit_layout(sym_feats, like=like) if layout is None else layout
     )
     asu_transform_ids = {
-        asu_transform_id
-        for _, asu_transform_id, _ in resolved_layout.entity_orbits
+        asu_transform_id for _, asu_transform_id, _ in resolved_layout.entity_orbits
     }
     if len(asu_transform_ids) != 1:
         raise ValueError(
@@ -221,7 +236,9 @@ def build_local_symmetry_neighbourhood(
         neighbour_radius=neighbour_radius,
         include_dihedral_mate=include_dihedral_mate,
     )
-    selected_transform_ids = tuple(canonical_order[index] for index in canonical_selected)
+    selected_transform_ids = tuple(
+        canonical_order[index] for index in canonical_selected
+    )
 
     available_transform_ids = set(resolved_layout.sym_transforms)
     missing = set(selected_transform_ids) - available_transform_ids
@@ -323,21 +340,15 @@ def crop_features_to_local_neighbourhood(
         selected_global_tokens,
         minlength=token_count,
     )
-    if torch.any(
-        (selected_counts > 0) & (selected_counts != full_counts)
-    ):
-        raise ValueError(
-            "Local symmetry selection splits at least one atomized token"
-        )
+    if torch.any((selected_counts > 0) & (selected_counts != full_counts)):
+        raise ValueError("Local symmetry selection splits at least one atomized token")
 
     local_features: dict[str, Any] = {}
     atom_count = neighbourhood.full_atom_count
     atom_indices = neighbourhood.atom_indices
     for key, raw_value in features.items():
         if key == "atom_to_token_map":
-            local_features[key] = global_to_local_token[
-                selected_global_tokens
-            ]
+            local_features[key] = global_to_local_token[selected_global_tokens]
             continue
         if key == "sym_transform" or not hasattr(raw_value, "shape"):
             local_features[key] = raw_value
@@ -407,14 +418,10 @@ def expand_local_prediction_to_full_orbit(
         or local_prediction.shape[-1] != 3
         or local_prediction.shape[-2] != len(neighbourhood.atom_indices)
     ):
-        raise ValueError(
-            "local_prediction must have shape [batch, selected_atoms, 3]"
-        )
+        raise ValueError("local_prediction must have shape [batch, selected_atoms, 3]")
 
     work_dtype = (
-        torch.float64
-        if full_template.dtype == torch.float64
-        else torch.float32
+        torch.float64 if full_template.dtype == torch.float64 else torch.float32
     )
     local = local_prediction.to(dtype=work_dtype)
     expanded = full_template.to(dtype=work_dtype).clone()
@@ -429,9 +436,7 @@ def expand_local_prediction_to_full_orbit(
             for transform_id, global_indices in copies:
                 if transform_id not in selected_ids:
                     continue
-                local_indices = neighbourhood.global_to_local_atom[
-                    global_indices
-                ]
+                local_indices = neighbourhood.global_to_local_atom[global_indices]
                 if torch.any(local_indices < 0):
                     raise ValueError(
                         "Selected transform has incomplete local atom coverage: "
@@ -485,8 +490,7 @@ def expand_local_token_prediction_to_full_orbit(
     missing = required - set(full_features)
     if missing:
         raise ValueError(
-            "Token-orbit expansion requires features "
-            f"{sorted(missing)}"
+            "Token-orbit expansion requires features " f"{sorted(missing)}"
         )
     atom_to_token = torch.as_tensor(
         full_features["atom_to_token_map"],
@@ -521,9 +525,8 @@ def expand_local_token_prediction_to_full_orbit(
     ):
         raise ValueError("Atomwise token-orbit features must have equal 1D shape")
     token_count = int(atom_to_token.max().item()) + 1
-    if (
-        local_prediction.ndim < 2
-        or local_prediction.shape[-2] != len(feature_view.token_indices)
+    if local_prediction.ndim < 2 or local_prediction.shape[-2] != len(
+        feature_view.token_indices
     ):
         raise ValueError(
             "local token prediction penultimate dimension must match local tokens"
@@ -568,8 +571,7 @@ def expand_local_token_prediction_to_full_orbit(
         local_token_ids = local_groups.get(key)
         if not local_token_ids:
             raise ValueError(
-                "Local token view does not cover global token orbit "
-                f"{key!r}"
+                "Local token view does not cover global token orbit " f"{key!r}"
             )
         index = torch.tensor(
             local_token_ids,

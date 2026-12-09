@@ -30,9 +30,7 @@ class RunReorganizationTestCase(unittest.TestCase):
             json.dumps({"status": state}),
             encoding="utf-8",
         )
-        submission = (
-            self.root / "old-campaign" / "_submissions" / job_id / "stamp"
-        )
+        submission = self.root / "old-campaign" / "_submissions" / job_id / "stamp"
         submission.mkdir(parents=True)
         (submission / "submission.json").write_text(
             json.dumps(

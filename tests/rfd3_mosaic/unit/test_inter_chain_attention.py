@@ -29,9 +29,7 @@ class InterChainAttentionTestCase(unittest.TestCase):
         return chain_id, distances, token_index, base_mask
 
     def test_every_query_receives_only_inter_chain_reserved_keys(self):
-        chain_id, distances, token_index, base_mask = (
-            self._five_chain_case()
-        )
+        chain_id, distances, token_index, base_mask = self._five_chain_case()
 
         indices = get_sparse_attention_indices_with_inter_chain(
             token_index,
@@ -45,14 +43,10 @@ class InterChainAttentionTestCase(unittest.TestCase):
 
         reserved = indices[0, :, -3:]
         query_chains = chain_id.unsqueeze(-1)
-        self.assertTrue(
-            torch.all(chain_id[reserved] != query_chains)
-        )
+        self.assertTrue(torch.all(chain_id[reserved] != query_chains))
 
     def test_small_attention_budget_remains_valid_for_many_chains(self):
-        chain_id, _, token_index, _ = self._five_chain_case(
-            atoms_per_chain=2
-        )
+        chain_id, _, token_index, _ = self._five_chain_case(atoms_per_chain=2)
         atom_count = len(chain_id)
         features = {
             "atom_to_token_map": token_index,
@@ -73,9 +67,7 @@ class InterChainAttentionTestCase(unittest.TestCase):
 
         self.assertEqual(tuple(indices.shape), (1, atom_count, 8))
         reserved = indices[0, :, -7:]
-        self.assertTrue(
-            torch.all(chain_id[reserved] != chain_id.unsqueeze(-1))
-        )
+        self.assertTrue(torch.all(chain_id[reserved] != chain_id.unsqueeze(-1)))
 
 
 if __name__ == "__main__":

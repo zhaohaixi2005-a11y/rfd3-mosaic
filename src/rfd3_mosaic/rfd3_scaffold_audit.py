@@ -218,7 +218,12 @@ def _audit_final_generated_route_ownership(
     contract = extra.get("mosaic_scaffold_contract")
     plan = extra.get("generated_cross_chain_topology_guidance")
     if contract is None and not isinstance(plan, dict):
-        return {"declared": False, "applicable": False, "required": False, "passed": True}
+        return {
+            "declared": False,
+            "applicable": False,
+            "required": False,
+            "passed": True,
+        }
     if atom_array is None:
         atom_array = _build_runtime_input(input_path)
     protein = getattr(atom_array, "is_protein", None)
@@ -269,27 +274,58 @@ def _audit_final_generated_route_ownership(
             from rfd3_mosaic.validation.reference_transport import (
                 replay_reference_transport,
             )
-            diagnostic = (result_metadata or {}).get("scaffold_contract_diagnostics") or {}
+
+            diagnostic = (result_metadata or {}).get(
+                "scaffold_contract_diagnostics"
+            ) or {}
             history = diagnostic.get("reference_transport")
             if not isinstance(history, dict):
-                raise ValueError("Mobile scaffold output lacks required reference transport history")
-            contract, transforms = replay_reference_transport(contract, transport, history)
+                raise ValueError(
+                    "Mobile scaffold output lacks required reference transport history"
+                )
+            contract, transforms = replay_reference_transport(
+                contract, transport, history
+            )
             mapping = dict(zip(input_chains, output_chains, strict=True))
-            output_lookup = {(a.chain_id, a.residue_number, a.atom_name): np.asarray(a.coordinate)
-                             for a in output_atoms if a.record_type == "ATOM"}
-            ordinal = {(r["chain_id"], r["residue_number"]): i for i, r in enumerate(contract["residues"])}
+            output_lookup = {
+                (a.chain_id, a.residue_number, a.atom_name): np.asarray(a.coordinate)
+                for a in output_atoms
+                if a.record_type == "ATOM"
+            }
+            ordinal = {
+                (r["chain_id"], r["residue_number"]): i
+                for i, r in enumerate(contract["residues"])
+            }
             fixed_error = 0.0
             for atom in transport["fixed_atoms"]:
-                transform = transforms[ordinal[(atom["chain_id"], atom["residue_number"])]]
-                expected = transform[:3, :3] @ np.asarray(atom["coordinate"]) + transform[:3, 3]
-                key = (mapping[atom["chain_id"]], atom["residue_number"], atom["atom_name"])
+                transform = transforms[
+                    ordinal[(atom["chain_id"], atom["residue_number"])]
+                ]
+                expected = (
+                    transform[:3, :3] @ np.asarray(atom["coordinate"])
+                    + transform[:3, 3]
+                )
+                key = (
+                    mapping[atom["chain_id"]],
+                    atom["residue_number"],
+                    atom["atom_name"],
+                )
                 if key not in output_lookup:
-                    raise ValueError("Transported fixed atom is missing from final structure")
-                fixed_error = max(fixed_error, float(np.linalg.norm(output_lookup[key]-expected)))
+                    raise ValueError(
+                        "Transported fixed atom is missing from final structure"
+                    )
+                fixed_error = max(
+                    fixed_error, float(np.linalg.norm(output_lookup[key] - expected))
+                )
             if fixed_error > contract["limits"]["fixed_ca_tolerance"]:
-                raise ValueError("Final fixed atoms disagree with replayed seed rigid motions")
-            transport_report = {"replayed": True, "accepted_transition_count": len(history["accepted_transitions"]),
-                                "maximum_fixed_atom_error_angstrom": fixed_error}
+                raise ValueError(
+                    "Final fixed atoms disagree with replayed seed rigid motions"
+                )
+            transport_report = {
+                "replayed": True,
+                "accepted_transition_count": len(history["accepted_transitions"]),
+                "maximum_fixed_atom_error_angstrom": fixed_error,
+            }
 
         backbone_arguments = {}
         if contract.get("schema_version") == 2:
@@ -432,7 +468,9 @@ def main() -> None:
     report["generated_route_ownership"] = routing
     report["summary"]["passed_generated_route_ownership"] = routing["passed"]
     report["summary"]["generated_route_ownership_applicable"] = routing["applicable"]
-    report["summary"]["generated_route_ownership_required"] = routing.get("required", False)
+    report["summary"]["generated_route_ownership_required"] = routing.get(
+        "required", False
+    )
     if routing.get("measurement") == "explicit_full_scaffold_contract":
         report["scaffold_contract"] = routing
         report["summary"]["passed_scaffold_contract"] = routing["passed"]

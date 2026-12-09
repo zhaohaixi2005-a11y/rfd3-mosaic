@@ -20,7 +20,8 @@ class ComponentIncidenceTestCase(unittest.TestCase):
             right_participant="B",
         )
         selected = [
-            plan for plan in plans
+            plan
+            for plan in plans
             if (plan.left.valency, plan.right.valency) == valencies
         ]
         self.assertTrue(selected)

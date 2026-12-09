@@ -239,10 +239,13 @@ def create_generated_cif_archive(
                 strict=True,
             ):
                 opener = gzip.open if structure.suffix == ".gz" else Path.open
-                with opener(structure, "rb") as source, archive.open(
-                    member_name,
-                    mode="w",
-                ) as target:
+                with (
+                    opener(structure, "rb") as source,
+                    archive.open(
+                        member_name,
+                        mode="w",
+                    ) as target,
+                ):
                     shutil.copyfileobj(source, target, length=1024 * 1024)
         temporary.replace(output)
     finally:

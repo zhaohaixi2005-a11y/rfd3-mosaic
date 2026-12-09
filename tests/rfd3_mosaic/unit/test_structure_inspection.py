@@ -92,8 +92,7 @@ class StructureInspectionTestCase(unittest.TestCase):
         )
         self.assertEqual(intent.inspection.contact_cutoff, 4.5)
         incidence = {
-            item.chain_id: item
-            for item in inspection.component_interface_sets
+            item.chain_id: item for item in inspection.component_interface_sets
         }
         self.assertEqual(incidence["A"].detected_port_count, 1)
         self.assertEqual(incidence["B"].interface_ids, ("interface_A_B",))
@@ -331,9 +330,7 @@ class StructureInspectionTestCase(unittest.TestCase):
         intent = SimpleCageIntentSpec.model_validate(payload)
 
         hypotheses = analyze_simple_architectures(intent)
-        tetrahedral = next(
-            item for item in hypotheses if item.symmetry == "T"
-        )
+        tetrahedral = next(item for item in hypotheses if item.symmetry == "T")
 
         self.assertTrue(tetrahedral.accepted)
         action = tetrahedral.interface_orbit_actions["interface_A_B"]

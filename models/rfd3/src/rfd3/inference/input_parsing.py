@@ -151,10 +151,9 @@ def _initialize_generated_coordinates(
                     left_id = int(left[-1])
                     right_id = int(right[0])
                     fraction = (residue_id_int - left_id) / (right_id - left_id)
-                    anchor = (
-                        (1.0 - fraction) * fixed_anchors[left_id]
-                        + fraction * fixed_anchors[right_id]
-                    )
+                    anchor = (1.0 - fraction) * fixed_anchors[
+                        left_id
+                    ] + fraction * fixed_anchors[right_id]
                 elif len(left):
                     anchor = fixed_anchors[int(left[-1])]
                 elif len(right):
@@ -448,17 +447,29 @@ class DesignInputSpecification(BaseModel):
                 ) == "complete_scaffold_partial_diffusion"
                 if complete_scaffold:
                     declared_symmetry = data.get("symmetry") or {}
-                    if (not exists(data.get("partial_t"))
-                            or declared_symmetry.get("use_declared_frames") is not True
-                            or not declared_symmetry.get("declared_preexpanded_chain_layout")
-                            or not (data.get("extra") or {}).get("mosaic_scaffold_contract")):
+                    if (
+                        not exists(data.get("partial_t"))
+                        or declared_symmetry.get("use_declared_frames") is not True
+                        or not declared_symmetry.get(
+                            "declared_preexpanded_chain_layout"
+                        )
+                        or not (data.get("extra") or {}).get("mosaic_scaffold_contract")
+                    ):
                         raise ValueError(
                             "Complete scaffold input requires partial diffusion, "
                             "declared preexpanded frames and a scaffold contract"
                         )
-                cylindrical = bool((data.get("extra") or {}).get("cylindrical_constraints"))
-                if cylindrical and (data.get("symmetry") or {}).get("use_declared_frames") is not True:
-                    raise ValueError("Cylindrical source reference requires declared symmetry frames")
+                cylindrical = bool(
+                    (data.get("extra") or {}).get("cylindrical_constraints")
+                )
+                if (
+                    cylindrical
+                    and (data.get("symmetry") or {}).get("use_declared_frames")
+                    is not True
+                ):
+                    raise ValueError(
+                        "Cylindrical source reference requires declared symmetry frames"
+                    )
                 # Source cylindrical targets and affine transforms share the
                 # compiler frame; legacy ASU recentering would invalidate it.
                 if exists(data.get("symmetry")) and data["symmetry"].get("id"):
@@ -723,14 +734,24 @@ class DesignInputSpecification(BaseModel):
             atom_array_in = set_common_annotations(
                 atom_array_in, set_src_component_to_res_name=False
             )
-            if (self.extra or {}).get("generated_coordinate_initialization") == "complete_scaffold_partial_diffusion":
+            if (self.extra or {}).get(
+                "generated_coordinate_initialization"
+            ) == "complete_scaffold_partial_diffusion":
                 # Partial inputs bypass contig accumulation, which normally
                 # assigns src_component. Full-chain selectors must survive
                 # this bypass for exact motif membership and atom slots.
                 atom_array_in.set_annotation(
                     "src_component",
-                    np.asarray([f"{chain}{int(residue)}" for chain, residue in
-                                zip(atom_array_in.chain_id, atom_array_in.res_id, strict=True)]),
+                    np.asarray(
+                        [
+                            f"{chain}{int(residue)}"
+                            for chain, residue in zip(
+                                atom_array_in.chain_id,
+                                atom_array_in.res_id,
+                                strict=True,
+                            )
+                        ]
+                    ),
                 )
 
             # ... Override motif annotations from pipeline
@@ -934,7 +955,9 @@ class DesignInputSpecification(BaseModel):
             cylindrical = bool((self.extra or {}).get("cylindrical_constraints"))
             if cylindrical:
                 if exists(self.ori_token) or exists(self.infer_ori_strategy):
-                    raise ValueError("Cylindrical source reference cannot be recentered without transporting its declared frames")
+                    raise ValueError(
+                        "Cylindrical source reference cannot be recentered without transporting its declared frames"
+                    )
             else:
                 atom_array = set_com(
                     atom_array,

@@ -142,38 +142,57 @@ class DesignCompilerTestCase(unittest.TestCase):
     def test_generation_anchor_cannot_duplicate_part_of_a_fixed_fragment(self) -> None:
         declared = self._design(
             task="preserve_supplied_geometry",
-            generation=[{
-                "kind": "terminal", "anchor": "A1-2", "terminus": "c",
-                "length": 5,
-            }],
+            generation=[
+                {
+                    "kind": "terminal",
+                    "anchor": "A1-2",
+                    "terminus": "c",
+                    "length": 5,
+                }
+            ],
             constraints=[{"kind": "fixed_xyz", "selector": "A1-4"}],
         )
         with self.assertRaisesRegex(ValueError, "Materialized motif selectors overlap"):
             lower_user_design(declared)
 
-    def test_partial_overlap_inside_one_constraint_cannot_duplicate_residues(self) -> None:
+    def test_partial_overlap_inside_one_constraint_cannot_duplicate_residues(
+        self,
+    ) -> None:
         declared = self._design(
             task="preserve_supplied_geometry",
-            generation=[{
-                "kind": "terminal", "anchor": "A1-3", "terminus": "n",
-                "length": 5,
-            }],
+            generation=[
+                {
+                    "kind": "terminal",
+                    "anchor": "A1-3",
+                    "terminus": "n",
+                    "length": 5,
+                }
+            ],
             constraints=[{"kind": "fixed_xyz", "selector": "A1-3,A3-4"}],
         )
         with self.assertRaisesRegex(ValueError, "Materialized motif selectors overlap"):
             lower_user_design(declared)
 
     def test_split_nonoverlapping_constraint_fragments_remain_supported(self) -> None:
-        lowered = lower_user_design(self._design(
-            task="preserve_supplied_geometry",
-            generation=[{
-                "kind": "terminal", "anchor": "A1-2", "terminus": "c",
-                "length": 5,
-            }],
-            constraints=[{"kind": "fixed_xyz", "selector": "A1-2,A3-4"}],
-        ))
+        lowered = lower_user_design(
+            self._design(
+                task="preserve_supplied_geometry",
+                generation=[
+                    {
+                        "kind": "terminal",
+                        "anchor": "A1-2",
+                        "terminus": "c",
+                        "length": 5,
+                    }
+                ],
+                constraints=[{"kind": "fixed_xyz", "selector": "A1-2,A3-4"}],
+            )
+        )
         self.assertEqual(
-            [fragment.selection for fragment in lowered.specification.fragments.values()],
+            [
+                fragment.selection
+                for fragment in lowered.specification.fragments.values()
+            ],
             ["A/1-2/*", "A/3-4/*"],
         )
 
@@ -396,9 +415,7 @@ class DesignCompilerTestCase(unittest.TestCase):
         )
 
         lowered = lower_user_design(design)
-        initialization = lowered.specification.initialization[
-            "fixed_component_001"
-        ]
+        initialization = lowered.specification.initialization["fixed_component_001"]
 
         self.assertEqual(design.user_mode, "simple")
         self.assertGreater(initialization.placement.radius.mean, 0.0)
@@ -439,14 +456,10 @@ class DesignCompilerTestCase(unittest.TestCase):
             )
         )
 
-        initialization = lowered.specification.initialization[
-            "fixed_component_001"
-        ]
+        initialization = lowered.specification.initialization["fixed_component_001"]
         self.assertGreater(initialization.placement.radius.mean, 0.0)
         self.assertEqual(
-            lowered.specification.symmetry.orbits[
-                "motif_orbit"
-            ].component_mobility,
+            lowered.specification.symmetry.orbits["motif_orbit"].component_mobility,
             {},
         )
 
@@ -534,9 +547,7 @@ class DesignCompilerTestCase(unittest.TestCase):
                         "length": 20,
                     },
                 ],
-                constraints=[
-                    {"kind": "fixed_xyz", "selector": "A1-2"}
-                ],
+                constraints=[{"kind": "fixed_xyz", "selector": "A1-2"}],
             )
         )
 
@@ -673,11 +684,7 @@ class DesignCompilerTestCase(unittest.TestCase):
             [("motif_001",), ("motif_002",)],
         )
         self.assertEqual(
-            len(
-                lowered.specification.symmetry.orbits[
-                    "motif_orbit"
-                ].master_groups
-            ),
+            len(lowered.specification.symmetry.orbits["motif_orbit"].master_groups),
             2,
         )
 
@@ -723,9 +730,7 @@ class DesignCompilerTestCase(unittest.TestCase):
         )
         self.assertEqual(mobility.bounds.max_translation, 3.0)
         self.assertEqual(mobility.bounds.max_rotation_deg, 10.0)
-        self.assertEqual(
-            orbit.component_mobility.get("fixed_component_002"), None
-        )
+        self.assertEqual(orbit.component_mobility.get("fixed_component_002"), None)
 
     def test_two_independent_mobile_interfaces_lower_to_two_components(
         self,
@@ -772,8 +777,7 @@ class DesignCompilerTestCase(unittest.TestCase):
         self.assertTrue(
             all(
                 mobility.mode.value == "orbit_rigid"
-                and mobility.effective_proposal.value
-                == "scaffold_objectives"
+                and mobility.effective_proposal.value == "scaffold_objectives"
                 for mobility in orbit.component_mobility.values()
             )
         )
@@ -970,9 +974,7 @@ class DesignCompilerTestCase(unittest.TestCase):
             "uniform_so3",
         )
         self.assertEqual(
-            spec.initialization[
-                "fixed_component_001"
-            ].placement.radius.mean,
+            spec.initialization["fixed_component_001"].placement.radius.mean,
             25.0,
         )
         self.assertEqual(
@@ -1039,11 +1041,16 @@ class DesignCompilerTestCase(unittest.TestCase):
                     lines = []
                     for line in source_lines:
                         if line.startswith("ATOM"):
-                            xyz = np.array((
-                                float(line[30:38]) - 7.5,
-                                float(line[38:46]),
-                                float(line[46:54]),
-                            )) + center
+                            xyz = (
+                                np.array(
+                                    (
+                                        float(line[30:38]) - 7.5,
+                                        float(line[38:46]),
+                                        float(line[46:54]),
+                                    )
+                                )
+                                + center
+                            )
                             line = (
                                 line[:30]
                                 + "".join(f"{value:8.3f}" for value in xyz)
@@ -1051,16 +1058,22 @@ class DesignCompilerTestCase(unittest.TestCase):
                             )
                         lines.append(line)
                     shifted.write_text("".join(lines))
-                    lowered = lower_user_design(self._design(
-                        input=str(shifted),
-                        symmetry={"id": symmetry_id, "center": center.tolist()},
-                        task="preserve_supplied_geometry",
-                        generation=[{
-                            "kind": "terminal", "anchor": "A1-2",
-                            "terminus": "n", "length": 20,
-                        }],
-                        constraints=[{"kind": "fixed_xyz", "selector": "A1-2"}],
-                    ))
+                    lowered = lower_user_design(
+                        self._design(
+                            input=str(shifted),
+                            symmetry={"id": symmetry_id, "center": center.tolist()},
+                            task="preserve_supplied_geometry",
+                            generation=[
+                                {
+                                    "kind": "terminal",
+                                    "anchor": "A1-2",
+                                    "terminus": "n",
+                                    "length": 20,
+                                }
+                            ],
+                            constraints=[{"kind": "fixed_xyz", "selector": "A1-2"}],
+                        )
+                    )
                     metadata = {}
                     transforms = build_master_group_transforms(
                         lowered.specification,
@@ -1071,22 +1084,36 @@ class DesignCompilerTestCase(unittest.TestCase):
                     sampled_radii.append(sample["sampled_radius"])
                     transform = transforms["fixed_component_001"]
                     # All eight selected atoms, not just the motif centroid.
-                    points = np.column_stack((
-                        np.arange(8, dtype=float) - 3.5,
-                        np.zeros(8), np.zeros(8),
-                    )) + center
+                    points = (
+                        np.column_stack(
+                            (
+                                np.arange(8, dtype=float) - 3.5,
+                                np.zeros(8),
+                                np.zeros(8),
+                            )
+                        )
+                        + center
+                    )
                     master = points @ transform[:3, :3].T + transform[:3, 3]
                     registry = build_transform_registry(
                         lowered.specification.symmetry.transform_sets["declared"]
                     )
-                    relative_orbits.append(np.stack([
-                        master @ registry.transform(item)[:3, :3].T
-                        + registry.transform(item)[:3, 3] - center
-                        for item in registry.transform_ids
-                    ]))
+                    relative_orbits.append(
+                        np.stack(
+                            [
+                                master @ registry.transform(item)[:3, :3].T
+                                + registry.transform(item)[:3, 3]
+                                - center
+                                for item in registry.transform_ids
+                            ]
+                        )
+                    )
                 self.assertAlmostEqual(sampled_radii[0], sampled_radii[1])
                 np.testing.assert_allclose(
-                    relative_orbits[0], relative_orbits[1], atol=1e-10, rtol=0,
+                    relative_orbits[0],
+                    relative_orbits[1],
+                    atol=1e-10,
+                    rtol=0,
                 )
                 if symmetry_id == "C3":
                     # The centred/z-axis legacy radius remains unchanged:
@@ -1149,9 +1176,9 @@ class DesignCompilerTestCase(unittest.TestCase):
             -1,
         )
         for lowered in (forward, reverse):
-            relation = lowered.runtime_constraint_metadata[
-                "automatic_copy_relations"
-            ][0]
+            relation = lowered.runtime_constraint_metadata["automatic_copy_relations"][
+                0
+            ]
             self.assertEqual(relation["policy"], "nearest_adjacent")
             self.assertEqual(
                 relation["selected_orbit_offset"],
@@ -1162,10 +1189,7 @@ class DesignCompilerTestCase(unittest.TestCase):
             self.assertEqual(len(relation["evaluated_relations"]), 2)
             self.assertNotIn(
                 0,
-                {
-                    item["orbit_offset"]
-                    for item in relation["evaluated_relations"]
-                },
+                {item["orbit_offset"] for item in relation["evaluated_relations"]},
             )
             instances = expand_symmetry_instances(lowered.specification)
             links = tuple(instances.generated_segments.values())
@@ -1274,14 +1298,10 @@ class DesignCompilerTestCase(unittest.TestCase):
                         ],
                     )
                 )
-                transform = lowered.specification.symmetry.transform_sets[
-                    "declared"
-                ]
+                transform = lowered.specification.symmetry.transform_sets["declared"]
                 self.assertEqual(transform.type, symmetry_type)
                 self.assertEqual(transform.order, order)
-                instances = expand_symmetry_instances(
-                    lowered.specification
-                )
+                instances = expand_symmetry_instances(lowered.specification)
                 self.assertEqual(len(instances.fragments), order)
                 self.assertEqual(len(instances.generated_segments), order)
 
@@ -1302,12 +1322,8 @@ class DesignCompilerTestCase(unittest.TestCase):
         def action_payload(participant_plan):
             action = participant_plan.action
             return {
-                "coset_representative_ids": (
-                    action.coset_representative_ids
-                ),
-                "stabilizer_transform_ids": (
-                    action.stabilizer_transform_ids
-                ),
+                "coset_representative_ids": (action.coset_representative_ids),
+                "stabilizer_transform_ids": (action.stabilizer_transform_ids),
                 "transform_to_coset_representative": dict(
                     action.transform_to_coset_representative
                 ),
@@ -1330,9 +1346,7 @@ class DesignCompilerTestCase(unittest.TestCase):
             ):
                 transform = registry.transform(transform_id)
                 for residue in range(1, 5):
-                    for atom_index, atom_name in enumerate(
-                        ("N", "CA", "C", "O")
-                    ):
+                    for atom_index, atom_name in enumerate(("N", "CA", "C", "O")):
                         coordinate = np.asarray(
                             (
                                 18.0 + component_index * 7.0 + residue * 1.2,
@@ -1340,10 +1354,7 @@ class DesignCompilerTestCase(unittest.TestCase):
                                 3.0 + residue * 1.4 + atom_index * 0.1,
                             )
                         )
-                        coordinate = (
-                            coordinate @ transform[:3, :3].T
-                            + transform[:3, 3]
-                        )
+                        coordinate = coordinate @ transform[:3, :3].T + transform[:3, 3]
                         lines.append(
                             f"ATOM  {serial:5d} {atom_name:>4s} ALA "
                             f"{chain:1s}{residue:4d}    "
@@ -1366,20 +1377,22 @@ class DesignCompilerTestCase(unittest.TestCase):
         connections = []
         for component_id, chains, _ in component_chains:
             for chain in chains:
-                connections.append({
-                    "id": f"{component_id}_path_{chain}",
-                    "from": {
-                        "component": component_id,
-                        "selector": f"{chain}1-2",
-                        "terminus": "c",
-                    },
-                    "to": {
-                        "component": component_id,
-                        "selector": f"{chain}3-4",
-                        "terminus": "n",
-                    },
-                    "length": 20,
-                })
+                connections.append(
+                    {
+                        "id": f"{component_id}_path_{chain}",
+                        "from": {
+                            "component": component_id,
+                            "selector": f"{chain}1-2",
+                            "terminus": "c",
+                        },
+                        "to": {
+                            "component": component_id,
+                            "selector": f"{chain}3-4",
+                            "terminus": "n",
+                        },
+                        "length": 20,
+                    }
+                )
 
         design = self._design(
             symmetry="T",
@@ -1405,12 +1418,14 @@ class DesignCompilerTestCase(unittest.TestCase):
                     "selectors": component_selectors["beta"],
                 },
             },
-            interfaces=[{
-                "id": "natural_interface",
-                "between": ["alpha_face", "beta_face"],
-                "relation": {"mode": "preserve_input"},
-                "use": {"exact": 12},
-            }],
+            interfaces=[
+                {
+                    "id": "natural_interface",
+                    "between": ["alpha_face", "beta_face"],
+                    "relation": {"mode": "preserve_input"},
+                    "use": {"exact": 12},
+                }
+            ],
             connections=connections,
         )
 
@@ -1483,9 +1498,7 @@ class DesignCompilerTestCase(unittest.TestCase):
             ["motif_001", "motif_002"],
         )
         self.assertEqual(
-            spec.initialization[
-                "fixed_component_001"
-            ].placement.radius.mean,
+            spec.initialization["fixed_component_001"].placement.radius.mean,
             80.0,
         )
         instances = expand_symmetry_instances(spec)
@@ -1562,15 +1575,11 @@ class DesignCompilerTestCase(unittest.TestCase):
             202,
         )
         self.assertEqual(
-            spec.initialization[
-                "fixed_component_001"
-            ].placement.radius.mean,
+            spec.initialization["fixed_component_001"].placement.radius.mean,
             70.0,
         )
         self.assertEqual(
-            spec.initialization[
-                "fixed_component_002"
-            ].placement.radius.mean,
+            spec.initialization["fixed_component_002"].placement.radius.mean,
             90.0,
         )
 
@@ -1593,9 +1602,7 @@ class DesignCompilerTestCase(unittest.TestCase):
         reversed_payload["initialization"] = dict(
             reversed(list(reversed_payload["initialization"].items()))
         )
-        reversed_spec = AssemblySpecification.model_validate(
-            reversed_payload
-        )
+        reversed_spec = AssemblySpecification.model_validate(reversed_payload)
         reversed_transforms = build_master_group_transforms(
             reversed_spec,
             base_directory=self.root,
@@ -1744,9 +1751,7 @@ class DesignCompilerTestCase(unittest.TestCase):
                     ],
                     "buried": [{"selector": "B1", "atoms": "ALL"}],
                     "hotspots": [{"selector": "A1", "atoms": "CA"}],
-                    "hbond_acceptors": [
-                        {"selector": "B1", "atoms": "O1,O2"}
-                    ],
+                    "hbond_acceptors": [{"selector": "B1", "atoms": "O1,O2"}],
                     "redesign_motif_sidechains": True,
                     "origin_strategy": "hotspots",
                 },
@@ -1808,17 +1813,12 @@ class DesignCompilerTestCase(unittest.TestCase):
             lowered.specification.fragments["motif_001"].fixed_atoms,
             "none",
         )
-        runtime = lowered.runtime_constraint_metadata[
-            "cylindrical_constraints"
-        ]
+        runtime = lowered.runtime_constraint_metadata["cylindrical_constraints"]
         self.assertEqual(len(runtime), 1)
         self.assertEqual(runtime[0]["keep"], ["radius"])
         self.assertEqual(runtime[0]["axis"], [0.0, 0.0, 1.0])
         self.assertEqual(
-            {
-                atom["atom_name"]
-                for atom in runtime[0]["members"][0]["source_atoms"]
-            },
+            {atom["atom_name"] for atom in runtime[0]["members"][0]["source_atoms"]},
             {"CA"},
         )
 

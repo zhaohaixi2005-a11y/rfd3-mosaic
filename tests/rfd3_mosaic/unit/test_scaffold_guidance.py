@@ -362,11 +362,14 @@ class CyclicAxisTestCase(unittest.TestCase):
                 permutation = tuple(range(1, 2 * order)) + (0,)
                 transforms = {}
                 for index, source in enumerate(permutation):
-                    rotation = frame_rotation @ torch.as_tensor(
-                        native[source][0], dtype=torch.float64
-                    ) @ frame_rotation.T
+                    rotation = (
+                        frame_rotation
+                        @ torch.as_tensor(native[source][0], dtype=torch.float64)
+                        @ frame_rotation.T
+                    )
                     transforms[str(index)] = (
-                        rotation.to(dtype), (center - rotation @ center).to(dtype)
+                        rotation.to(dtype),
+                        (center - rotation @ center).to(dtype),
                     )
                 with self.subTest(order=order, dtype=dtype):
                     axis = extract_symmetry_primary_axis(
@@ -379,12 +382,19 @@ class CyclicAxisTestCase(unittest.TestCase):
                     expected_direction = frame_rotation[:, 2].to(dtype)
                     self.assertAlmostEqual(
                         abs(float(torch.dot(axis.direction, expected_direction))),
-                        1.0, places=5,
+                        1.0,
+                        places=5,
                     )
                     offset = axis.point - center.to(dtype)
-                    self.assertLess(float(torch.linalg.vector_norm(
-                        offset - torch.dot(offset, axis.direction) * axis.direction
-                    )), 1e-4)
+                    self.assertLess(
+                        float(
+                            torch.linalg.vector_norm(
+                                offset
+                                - torch.dot(offset, axis.direction) * axis.direction
+                            )
+                        ),
+                        1e-4,
+                    )
 
     def test_d2_retains_declared_primary_axis_convention(self):
         axis = extract_symmetry_primary_axis(_dihedral_transforms(2), symmetry_id="D2")

@@ -15,16 +15,10 @@ def _features():
     membership[1, [2, 3]] = True
     membership[2, [4, 5]] = True
     return {
-        "motif_constraint_group_atom_indices": torch.tensor(
-            [[0, 1], [2, 3], [4, 5]]
-        ),
-        "motif_constraint_group_atom_mask": torch.ones(
-            (3, 2), dtype=torch.bool
-        ),
+        "motif_constraint_group_atom_indices": torch.tensor([[0, 1], [2, 3], [4, 5]]),
+        "motif_constraint_group_atom_mask": torch.ones((3, 2), dtype=torch.bool),
         "motif_constraint_group_orbit_index": torch.tensor([0, 0, 0]),
-        "motif_constraint_group_orbit_transform_id": torch.tensor(
-            [0, 1, 2]
-        ),
+        "motif_constraint_group_orbit_transform_id": torch.tensor([0, 1, 2]),
         "motif_constraint_orbit_master_group_index": torch.tensor([0]),
         "motif_constraint_orbit_mobility_mode": torch.tensor([1]),
         "motif_constraint_orbit_bounds": torch.tensor([[1.0, 5.0]]),
@@ -33,9 +27,7 @@ def _features():
         "motif_constraint_orbit_schedule": torch.tensor(
             [[0.05, 0.70, 0.20, 0.15, 0.75]]
         ),
-        "motif_constraint_orbit_objective_ids": (
-            ("junction", "assembly_clash"),
-        ),
+        "motif_constraint_orbit_objective_ids": (("junction", "assembly_clash"),),
         "motif_constraint_orbit_ids": ("mobile_orbit",),
         "motif_constraint_orbit_component_ids": ("mobile_component",),
         "motif_constraint_group_membership": membership,
@@ -52,7 +44,10 @@ class InterfaceConstraintOrbitLayoutTestCase(unittest.TestCase):
         for value in (float("inf"), float("nan")):
             features = _features()
             features["motif_constraint_orbit_schedule"][0, 3] = value
-            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "schedule must be finite"):
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(ValueError, "schedule must be finite"),
+            ):
                 InterfaceConstraintOrbitLayout.from_features(features, atom_count=6)
 
     def test_native_constraint_frames_reject_nonfinite_nonrigid_or_invalid_shape(self):
@@ -72,9 +67,7 @@ class InterfaceConstraintOrbitLayoutTestCase(unittest.TestCase):
         self.assertIs(ConstraintOrbitLayout, InterfaceConstraintOrbitLayout)
 
     def test_resolves_one_mobile_cross_protomer_orbit(self) -> None:
-        layout = InterfaceConstraintOrbitLayout.from_features(
-            _features(), atom_count=6
-        )
+        layout = InterfaceConstraintOrbitLayout.from_features(_features(), atom_count=6)
 
         self.assertIsNotNone(layout)
         self.assertEqual(len(layout.groups), 3)
@@ -130,9 +123,7 @@ class InterfaceConstraintOrbitLayoutTestCase(unittest.TestCase):
         del features["motif_constraint_orbit_bounds"]
 
         with self.assertRaisesRegex(ValueError, "incomplete"):
-            InterfaceConstraintOrbitLayout.from_features(
-                features, atom_count=6
-            )
+            InterfaceConstraintOrbitLayout.from_features(features, atom_count=6)
 
     def test_rejects_membership_slot_disagreement(self) -> None:
         features = _features()
@@ -140,9 +131,7 @@ class InterfaceConstraintOrbitLayoutTestCase(unittest.TestCase):
         features["motif_constraint_group_membership"][0, 2] = True
 
         with self.assertRaisesRegex(ValueError, "disagree"):
-            InterfaceConstraintOrbitLayout.from_features(
-                features, atom_count=6
-            )
+            InterfaceConstraintOrbitLayout.from_features(features, atom_count=6)
 
     def test_rejects_mobile_overlap_with_another_orbit(self) -> None:
         features = _features()
@@ -154,24 +143,14 @@ class InterfaceConstraintOrbitLayoutTestCase(unittest.TestCase):
         membership[1, [2, 3]] = True
         membership[2, [1, 4]] = True
         features["motif_constraint_group_membership"] = membership
-        features["motif_constraint_group_orbit_index"] = torch.tensor(
-            [0, 0, 1]
-        )
-        features["motif_constraint_orbit_master_group_index"] = (
-            torch.tensor([0, 2])
-        )
-        features["motif_constraint_orbit_mobility_mode"] = torch.tensor(
-            [1, 0]
-        )
+        features["motif_constraint_group_orbit_index"] = torch.tensor([0, 0, 1])
+        features["motif_constraint_orbit_master_group_index"] = torch.tensor([0, 2])
+        features["motif_constraint_orbit_mobility_mode"] = torch.tensor([1, 0])
         features["motif_constraint_orbit_bounds"] = torch.tensor(
             [[1.0, 5.0], [0.0, 0.0]]
         )
-        features["motif_constraint_orbit_subspace"] = torch.tensor(
-            [4, 0]
-        )
-        features["motif_constraint_orbit_proposal"] = torch.tensor(
-            [2, 0]
-        )
+        features["motif_constraint_orbit_subspace"] = torch.tensor([4, 0])
+        features["motif_constraint_orbit_proposal"] = torch.tensor([2, 0])
         features["motif_constraint_orbit_schedule"] = torch.tensor(
             [
                 [0.05, 0.70, 0.20, 0.15, 0.75],
@@ -192,9 +171,7 @@ class InterfaceConstraintOrbitLayoutTestCase(unittest.TestCase):
         )
 
         with self.assertRaisesRegex(ValueError, "cannot overlap"):
-            InterfaceConstraintOrbitLayout.from_features(
-                features, atom_count=6
-            )
+            InterfaceConstraintOrbitLayout.from_features(features, atom_count=6)
 
 
 if __name__ == "__main__":

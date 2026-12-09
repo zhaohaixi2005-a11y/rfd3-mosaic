@@ -67,7 +67,9 @@ class MosaicConstraintRuntime:
     proposal_interval: int = 1
     proposal_hook: ProposalHook | None = None
     synchronize_conditioning: ConditioningSynchronizer | None = None
-    proposal_projector_factory: Callable[[torch.Tensor], UnifiedJointProjector] | None = None
+    proposal_projector_factory: (
+        Callable[[torch.Tensor], UnifiedJointProjector] | None
+    ) = None
     conditioning_refresh_count: int = 0
     final_fixed_target_rmsd: float | None = field(
         default=None,
@@ -108,9 +110,7 @@ class MosaicConstraintRuntime:
             device=self.fixed_target.device,
         )
         if mask.ndim != 1 or mask.shape[0] != self.fixed_target.shape[1]:
-            raise ValueError(
-                "Constraint runtime fixed mask must have shape [L]"
-            )
+            raise ValueError("Constraint runtime fixed mask must have shape [L]")
         self.fixed_mask = mask
         if self.proposal_source not in {"denoiser", "scaffold_boundary"}:
             raise ValueError(
@@ -118,33 +118,21 @@ class MosaicConstraintRuntime:
                 "scaffold_boundary"
             )
         if int(self.proposal_interval) <= 0:
-            raise ValueError(
-                "Constraint runtime proposal interval must be positive"
-            )
+            raise ValueError("Constraint runtime proposal interval must be positive")
         self.proposal_interval = int(self.proposal_interval)
 
     def _validated_target(self, target: torch.Tensor) -> torch.Tensor:
         value = torch.as_tensor(target)
         if value.ndim != 3 or value.shape[-1] != 3:
-            raise ValueError(
-                "Constraint runtime target must have shape [D, L, 3]"
-            )
+            raise ValueError("Constraint runtime target must have shape [D, L, 3]")
         if not torch.isfinite(value).all():
-            raise ValueError(
-                "Constraint runtime target contains NaN or Inf"
-            )
+            raise ValueError("Constraint runtime target contains NaN or Inf")
         if hasattr(self, "fixed_target") and tuple(value.shape) != tuple(
             self.fixed_target.shape
         ):
-            raise ValueError(
-                "Constraint runtime target shape changed during sampling"
-            )
-        if hasattr(self, "fixed_target") and value.device != (
-            self.fixed_target.device
-        ):
-            raise ValueError(
-                "Constraint runtime target device changed during sampling"
-            )
+            raise ValueError("Constraint runtime target shape changed during sampling")
+        if hasattr(self, "fixed_target") and value.device != (self.fixed_target.device):
+            raise ValueError("Constraint runtime target device changed during sampling")
         return value
 
     def _project(
@@ -155,13 +143,9 @@ class MosaicConstraintRuntime:
         target: torch.Tensor | None = None,
     ) -> torch.Tensor:
         if tuple(coordinates.shape) != tuple(self.fixed_target.shape):
-            raise ValueError(
-                "Constraint runtime coordinates must match target shape"
-            )
+            raise ValueError("Constraint runtime coordinates must match target shape")
         if not torch.isfinite(coordinates).all():
-            raise ValueError(
-                f"{label} contains NaN or Inf coordinates"
-            )
+            raise ValueError(f"{label} contains NaN or Inf coordinates")
         projector = (
             self.proposal_projector_factory(target)
             if target is not None and self.proposal_projector_factory is not None
@@ -201,8 +185,7 @@ class MosaicConstraintRuntime:
     def _require_running(self, phase: str) -> None:
         if self._state != "running":
             raise RuntimeError(
-                f"Constraint runtime cannot execute {phase} while "
-                f"{self._state}"
+                f"Constraint runtime cannot execute {phase} while " f"{self._state}"
             )
 
     def initialize_state(self, coordinates: torch.Tensor) -> torch.Tensor:
@@ -239,12 +222,9 @@ class MosaicConstraintRuntime:
                 )
             self._phase_counts["model_prediction"] += 1
             proposal_hook = self.proposal_hook
-            should_propose = (
-                proposal_hook is not None
-                and (
-                    self.proposal_source == "denoiser"
-                    or step_num % self.proposal_interval == 0
-                )
+            should_propose = proposal_hook is not None and (
+                self.proposal_source == "denoiser"
+                or step_num % self.proposal_interval == 0
             )
             if should_propose:
                 assert proposal_hook is not None
@@ -254,8 +234,7 @@ class MosaicConstraintRuntime:
                     proposal_coordinates = self._project(
                         coordinates,
                         label=(
-                            "Scaffold-guidance model prediction at step "
-                            f"{step_num}"
+                            "Scaffold-guidance model prediction at step " f"{step_num}"
                         ),
                     )
                 with torch.autocast(
@@ -300,24 +279,41 @@ class MosaicConstraintRuntime:
                         )
                         next_applied_count = self._phase_counts["proposal_applied"] + 1
                         if proposal.coordinates_final:
-                            if proposal.coordinates is None or proposal.validate_final is None:
-                                raise ValueError("A final proposal requires coordinates and final validation")
+                            if (
+                                proposal.coordinates is None
+                                or proposal.validate_final is None
+                            ):
+                                raise ValueError(
+                                    "A final proposal requires coordinates and final validation"
+                                )
                             if proposal.coordinates.dtype != coordinates.dtype:
-                                raise ValueError("Final proposal dtype differs from the runtime state")
+                                raise ValueError(
+                                    "Final proposal dtype differs from the runtime state"
+                                )
                             projected = proposal_coordinates
                             self.projector.validate_closure(
-                                projected, f"Final proposed prediction at step {step_num}",
+                                projected,
+                                f"Final proposed prediction at step {step_num}",
                             )
                             if self.cylindrical_projector is not None and (
-                                self.cylindrical_projector.maximum_error(projected) > 1e-5
+                                self.cylindrical_projector.maximum_error(projected)
+                                > 1e-5
                             ):
-                                raise ValueError("Final proposal violates cylindrical constraints")
-                            if not torch.equal(projected[:, self.fixed_mask], target[:, self.fixed_mask]):
-                                raise ValueError("Final proposal differs from its fixed target")
+                                raise ValueError(
+                                    "Final proposal violates cylindrical constraints"
+                                )
+                            if not torch.equal(
+                                projected[:, self.fixed_mask],
+                                target[:, self.fixed_mask],
+                            ):
+                                raise ValueError(
+                                    "Final proposal differs from its fixed target"
+                                )
                             proposal.validate_final(projected, target)
                         else:
                             projected = self._project(
-                                proposal_coordinates, target=target,
+                                proposal_coordinates,
+                                target=target,
                                 label=f"Denoised model prediction at step {step_num}",
                             )
                         if self.synchronize_conditioning is not None:
@@ -392,9 +388,7 @@ class MosaicConstraintRuntime:
             self.final_fixed_target_rmsd = float(
                 torch.sqrt(torch.mean(torch.square(fixed_errors))).item()
             )
-            self.final_fixed_target_maximum_error = float(
-                fixed_errors.max().item()
-            )
+            self.final_fixed_target_maximum_error = float(fixed_errors.max().item())
         else:
             self.final_fixed_target_rmsd = 0.0
             self.final_fixed_target_maximum_error = 0.0
@@ -428,11 +422,19 @@ class MosaicConstraintRuntime:
         if value.dtype != self.fixed_target.dtype:
             raise ValueError("Verified final coordinates changed dtype")
         self.projector.validate_closure(value, "Verified final diffusion state")
-        if not torch.equal(value[:, self.fixed_mask], self.fixed_target[:, self.fixed_mask]):
+        if not torch.equal(
+            value[:, self.fixed_mask], self.fixed_target[:, self.fixed_mask]
+        ):
             raise ValueError("Verified final coordinates changed fixed XYZ")
-        cylindrical_error = self.cylindrical_projector.maximum_error(value) if self.cylindrical_projector is not None else 0.0
+        cylindrical_error = (
+            self.cylindrical_projector.maximum_error(value)
+            if self.cylindrical_projector is not None
+            else 0.0
+        )
         if cylindrical_error > 1e-5:
-            raise ValueError("Verified final coordinates changed cylindrical constraints")
+            raise ValueError(
+                "Verified final coordinates changed cylindrical constraints"
+            )
         self.final_fixed_target_rmsd = 0.0
         self.final_fixed_target_maximum_error = 0.0
         self.final_cylindrical_maximum_error = float(cylindrical_error)
@@ -446,20 +448,12 @@ class MosaicConstraintRuntime:
             "proposal_source": self.proposal_source,
             "proposal_interval": self.proposal_interval,
             "state": self._state,
-            "conditioning_refresh_count": (
-                self.conditioning_refresh_count
-            ),
+            "conditioning_refresh_count": (self.conditioning_refresh_count),
             "phase_counts": dict(self._phase_counts),
             "final_fixed_target_rmsd": self.final_fixed_target_rmsd,
-            "final_fixed_target_maximum_error": (
-                self.final_fixed_target_maximum_error
-            ),
-            "cylindrical_projector_active": (
-                self.cylindrical_projector is not None
-            ),
-            "final_cylindrical_maximum_error": (
-                self.final_cylindrical_maximum_error
-            ),
+            "final_fixed_target_maximum_error": (self.final_fixed_target_maximum_error),
+            "cylindrical_projector_active": (self.cylindrical_projector is not None),
+            "final_cylindrical_maximum_error": (self.final_cylindrical_maximum_error),
         }
 
 

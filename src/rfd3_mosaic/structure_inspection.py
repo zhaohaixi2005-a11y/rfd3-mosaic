@@ -19,8 +19,7 @@ _ASSEMBLY_SELECTOR = re.compile(
     re.IGNORECASE,
 )
 _COMPACT_SELECTOR = re.compile(
-    r"^(?P<chain>[^0-9,/\s]+)(?P<start>-?[0-9]+)"
-    r"(?:-(?P<end>-?[0-9]+))?$"
+    r"^(?P<chain>[^0-9,/\s]+)(?P<start>-?[0-9]+)" r"(?:-(?P<end>-?[0-9]+))?$"
 )
 _BACKBONE_ATOMS = frozenset({"N", "CA", "C", "O"})
 
@@ -142,8 +141,7 @@ def _ranges(values: Iterable[int]) -> tuple[tuple[int, int], ...]:
 
 def _selector(chain_id: str, residue_numbers: Iterable[int]) -> str:
     return ",".join(
-        f"{chain_id}/{start}-{end}/*"
-        for start, end in _ranges(residue_numbers)
+        f"{chain_id}/{start}-{end}/*" for start, end in _ranges(residue_numbers)
     )
 
 
@@ -206,9 +204,7 @@ def _resolve_selector_atoms(
             )
             selected[key] = atom
     if not selected:
-        raise ValueError(
-            f"Selector {expression!r} matched no atoms in the input"
-        )
+        raise ValueError(f"Selector {expression!r} matched no atoms in the input")
     return tuple(selected.values())
 
 
@@ -235,19 +231,14 @@ def _pair_contacts(
     for start in range(0, len(left), chunk_size):
         stop = min(start + chunk_size, len(left))
         differences = (
-            left_coordinates[start:stop, None, :]
-            - right_coordinates[None, :, :]
+            left_coordinates[start:stop, None, :] - right_coordinates[None, :, :]
         )
         squared = np.einsum("ijk,ijk->ij", differences, differences)
         minimum_squared = min(minimum_squared, float(np.min(squared)))
         rows, columns = np.nonzero(squared <= cutoff_squared)
         contact_count += int(len(rows))
-        left_residues.update(
-            left[start + int(row)].residue_number for row in rows
-        )
-        right_residues.update(
-            right[int(column)].residue_number for column in columns
-        )
+        left_residues.update(left[start + int(row)].residue_number for row in rows)
+        right_residues.update(right[int(column)].residue_number for column in columns)
     return (
         contact_count,
         left_residues,
@@ -284,8 +275,7 @@ def _pair_contact_patches(
     for start in range(0, len(left), chunk_size):
         stop = min(start + chunk_size, len(left))
         differences = (
-            left_coordinates[start:stop, None, :]
-            - right_coordinates[None, :, :]
+            left_coordinates[start:stop, None, :] - right_coordinates[None, :, :]
         )
         squared = np.einsum("ijk,ijk->ij", differences, differences)
         rows, columns = np.nonzero(squared <= cutoff_squared)
@@ -341,25 +331,19 @@ def inspect_structure_interfaces(
     if minimum_atom_contacts < 1:
         raise ValueError("minimum_atom_contacts must be positive")
     if minimum_contact_residues_per_side < 1:
-        raise ValueError(
-            "minimum_contact_residues_per_side must be positive"
-        )
+        raise ValueError("minimum_contact_residues_per_side must be positive")
     source = Path(path).expanduser().resolve()
     atoms = read_structure_atoms(source)
     by_chain: dict[str, list[AtomRecord]] = {}
     for atom in atoms:
         by_chain.setdefault(atom.chain_id, []).append(atom)
     if len(by_chain) < 2:
-        raise ValueError(
-            "Interface inspection requires at least two input chains"
-        )
+        raise ValueError("Interface inspection requires at least two input chains")
 
     chains: list[ChainInspection] = []
     heavy_by_chain: dict[str, tuple[AtomRecord, ...]] = {}
     for chain_id, chain_atoms in sorted(by_chain.items()):
-        residue_numbers = sorted(
-            {atom.residue_number for atom in chain_atoms}
-        )
+        residue_numbers = sorted({atom.residue_number for atom in chain_atoms})
         chains.append(
             ChainInspection(
                 chain_id=chain_id,
@@ -381,38 +365,28 @@ def inspect_structure_interfaces(
             right_atoms = heavy_by_chain[right_chain]
             if not left_atoms or not right_atoms:
                 continue
-            accepted_patches: list[
-                tuple[int, set[int], set[int], float]
-            ] = []
+            accepted_patches: list[tuple[int, set[int], set[int], float]] = []
             for left_patch, right_patch in _pair_contact_patches(
                 left_atoms,
                 right_atoms,
                 cutoff=contact_cutoff,
             ):
                 patch_left_atoms = tuple(
-                    atom
-                    for atom in left_atoms
-                    if atom.residue_number in left_patch
+                    atom for atom in left_atoms if atom.residue_number in left_patch
                 )
                 patch_right_atoms = tuple(
-                    atom
-                    for atom in right_atoms
-                    if atom.residue_number in right_patch
+                    atom for atom in right_atoms if atom.residue_number in right_patch
                 )
-                contacts, left_residues, right_residues, minimum = (
-                    _pair_contacts(
-                        patch_left_atoms,
-                        patch_right_atoms,
-                        cutoff=contact_cutoff,
-                    )
+                contacts, left_residues, right_residues, minimum = _pair_contacts(
+                    patch_left_atoms,
+                    patch_right_atoms,
+                    cutoff=contact_cutoff,
                 )
                 if contacts < minimum_atom_contacts:
                     continue
                 if (
-                    len(left_residues)
-                    < minimum_contact_residues_per_side
-                    or len(right_residues)
-                    < minimum_contact_residues_per_side
+                    len(left_residues) < minimum_contact_residues_per_side
+                    or len(right_residues) < minimum_contact_residues_per_side
                 ):
                     continue
                 accepted_patches.append(
@@ -467,9 +441,7 @@ def inspect_structure_interfaces(
             item.interface_id,
         )
     )
-    incidence: dict[str, list[str]] = {
-        chain_id: [] for chain_id in sorted(by_chain)
-    }
+    incidence: dict[str, list[str]] = {chain_id: [] for chain_id in sorted(by_chain)}
     for candidate in candidates:
         incidence[candidate.left_chain].append(candidate.interface_id)
         incidence[candidate.right_chain].append(candidate.interface_id)
@@ -486,9 +458,7 @@ def inspect_structure_interfaces(
         ),
         contact_cutoff=contact_cutoff,
         minimum_atom_contacts=minimum_atom_contacts,
-        minimum_contact_residues_per_side=(
-            minimum_contact_residues_per_side
-        ),
+        minimum_contact_residues_per_side=(minimum_contact_residues_per_side),
     )
 
 
@@ -528,9 +498,7 @@ def inspect_declared_interface_seed(
         if _is_heavy(atom)
     )
     if not left_atoms or not right_atoms:
-        raise ValueError(
-            f"Interface {interface_id!r} has no selected heavy atoms"
-        )
+        raise ValueError(f"Interface {interface_id!r} has no selected heavy atoms")
     contacts, left_residues, right_residues, minimum = _pair_contacts(
         left_atoms,
         right_atoms,
@@ -569,9 +537,7 @@ def inspect_declared_interface_relation(
     if len(participants) != len(set(participants)):
         raise ValueError("Declared interface participants must be unique")
     if set(selectors) != set(participants):
-        raise ValueError(
-            "Declared interface selectors must exactly match participants"
-        )
+        raise ValueError("Declared interface selectors must exactly match participants")
     pair_evidence: list[InterfaceCandidate] = []
     active_pairs: list[tuple[str, str]] = []
     adjacency = {participant: set() for participant in participants}
@@ -633,25 +599,17 @@ def simple_intent_payload(
     profile: str = "local",
 ) -> dict[str, Any]:
     if not inspection.interface_candidates:
-        raise ValueError(
-            "Cannot create a cage intent without an interface candidate"
-        )
+        raise ValueError("Cannot create a cage intent without an interface candidate")
     if generated_length_minimum < 1:
         raise ValueError("generated length minimum must be positive")
     if generated_length_minimum > generated_length_maximum:
-        raise ValueError(
-            "generated length minimum cannot exceed maximum"
-        )
+        raise ValueError("generated length minimum cannot exceed maximum")
     if (subunit_minimum is None) != (subunit_maximum is None):
         raise ValueError("subunit minimum and maximum must be set together")
     if (diameter_minimum is None) != (diameter_maximum is None):
         raise ValueError("diameter minimum and maximum must be set together")
-    if (cavity_diameter_minimum is None) != (
-        cavity_diameter_maximum is None
-    ):
-        raise ValueError(
-            "cavity diameter minimum and maximum must be set together"
-        )
+    if (cavity_diameter_minimum is None) != (cavity_diameter_maximum is None):
+        raise ValueError("cavity diameter minimum and maximum must be set together")
     goal: dict[str, Any] = {
         "architecture": architecture,
         "composition": composition,
@@ -667,10 +625,7 @@ def simple_intent_payload(
             "minimum": diameter_minimum,
             "maximum": diameter_maximum,
         }
-    if (
-        cavity_diameter_minimum is not None
-        and cavity_diameter_maximum is not None
-    ):
+    if cavity_diameter_minimum is not None and cavity_diameter_maximum is not None:
         goal["cavity_diameter_angstrom"] = {
             "minimum": cavity_diameter_minimum,
             "maximum": cavity_diameter_maximum,

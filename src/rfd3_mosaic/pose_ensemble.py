@@ -26,9 +26,7 @@ def _latin_hypercube(
     samples = np.empty((sample_count, dimension_count), dtype=np.float64)
     for dimension in range(dimension_count):
         strata = rng.permutation(sample_count)
-        samples[:, dimension] = (
-            strata + rng.random(sample_count)
-        ) / sample_count
+        samples[:, dimension] = (strata + rng.random(sample_count)) / sample_count
     return samples
 
 
@@ -119,9 +117,7 @@ def _candidate_summary(
         for link in link_reports
         if link.get("minimum_interior_chord_fixed_atom_clearance") is not None
     ]
-    cavity_orbits = validation.get("symmetry_cavities", {}).get(
-        "orbits", []
-    )
+    cavity_orbits = validation.get("symmetry_cavities", {}).get("orbits", [])
     axis_clearances = [
         float(orbit["minimum_axis_clearance"])
         for orbit in cavity_orbits
@@ -148,10 +144,7 @@ def _candidate_summary(
         if orbit.get("shape_sphericity") is not None
     ]
     accepted = (
-        hard_clashes == 0
-        and interface_ok
-        and linker_ok
-        and required_failures == 0
+        hard_clashes == 0 and interface_ok and linker_ok and required_failures == 0
     )
     samples = manifest.get("initialization_samples", {})
     sampled_radii = [
@@ -160,13 +153,10 @@ def _candidate_summary(
         if sample.get("sampled_radius") is not None
         and float(sample["sampled_radius"]) > 0.0
     ]
-    minimum_axis_clearance = (
-        min(axis_clearances) if axis_clearances else None
-    )
+    minimum_axis_clearance = min(axis_clearances) if axis_clearances else None
     normalized_axis_clearance = (
         minimum_axis_clearance / sampled_radii[0]
-        if minimum_axis_clearance is not None
-        and len(sampled_radii) == 1
+        if minimum_axis_clearance is not None and len(sampled_radii) == 1
         else None
     )
     principal_tilts = [
@@ -179,15 +169,11 @@ def _candidate_summary(
         "directory": str(directory.resolve()),
         "accepted": accepted,
         "hard_clashes": hard_clashes,
-        "minimum_inter_group_distance": float(
-            clashes["minimum_inter_group_distance"]
-        ),
+        "minimum_inter_group_distance": float(clashes["minimum_inter_group_distance"]),
         "interface_ok": interface_ok,
         "linker_ok": linker_ok,
         "required_objective_failures": required_failures,
-        "objective_penalty": float(
-            objectives["total_weighted_penalty"]
-        ),
+        "objective_penalty": float(objectives["total_weighted_penalty"]),
         "mean_linker_endpoint_distance": (
             fmean(endpoint_distances) if endpoint_distances else None
         ),
@@ -233,9 +219,7 @@ def _candidate_summary(
             max(aspect_ratios) if aspect_ratios else None
         ),
         "maximum_radial_thickness_fraction": (
-            max(radial_thickness_fractions)
-            if radial_thickness_fractions
-            else None
+            max(radial_thickness_fractions) if radial_thickness_fractions else None
         ),
         "minimum_shape_sphericity": (
             min(shape_sphericities) if shape_sphericities else None
@@ -307,17 +291,13 @@ def compile_pose_ensemble(
     elif sampling_strategy == "random":
         overrides = [None] * sample_count
     else:
-        raise ValueError(
-            "sampling_strategy must be 'random' or 'latin_hypercube'"
-        )
+        raise ValueError("sampling_strategy must be 'random' or 'latin_hypercube'")
     output = Path(output_directory)
     output.mkdir(parents=True, exist_ok=True)
     candidates: list[dict[str, Any]] = []
     for index, sample_override in enumerate(overrides):
         pose_seed = seed_start + index
-        candidate_directory = output / (
-            f"candidate_{index:04d}_seed_{pose_seed}"
-        )
+        candidate_directory = output / (f"candidate_{index:04d}_seed_{pose_seed}")
         artifacts = compile_standalone(
             config,
             candidate_directory,
@@ -326,9 +306,7 @@ def compile_pose_ensemble(
             random_seed=pose_seed,
             sample_overrides=sample_override,
         )
-        manifest = json.loads(
-            artifacts.manifest_path.read_text(encoding="utf-8")
-        )
+        manifest = json.loads(artifacts.manifest_path.read_text(encoding="utf-8"))
         candidates.append(
             _candidate_summary(
                 manifest,
@@ -355,9 +333,7 @@ def compile_pose_ensemble(
             "so3_u2",
             "so3_u3",
         ],
-        "accepted_count": sum(
-            bool(candidate["accepted"]) for candidate in ranked
-        ),
+        "accepted_count": sum(bool(candidate["accepted"]) for candidate in ranked),
         "ranking": ranked,
     }
     manifest_path = output / "pose_ensemble.json"
@@ -395,10 +371,7 @@ def main() -> None:
         seed_start=arguments.seed_start,
         sampling_strategy=arguments.sampling_strategy,
     )
-    print(
-        f"accepted poses: {report['accepted_count']}/"
-        f"{report['sample_count']}"
-    )
+    print(f"accepted poses: {report['accepted_count']}/" f"{report['sample_count']}")
     for candidate in report["ranking"][:10]:
         samples = candidate["initialization_samples"]
         primary_sample = samples.get("primary_seed", {})
@@ -406,33 +379,21 @@ def main() -> None:
         maximum_span = candidate["maximum_linker_endpoint_distance"]
         axis_clearance = candidate["minimum_axis_clearance"]
         principal_tilt = candidate["maximum_principal_axis_tilt_deg"]
-        tangent_angle = candidate[
-            "maximum_terminal_tangent_to_chord_angle_deg"
-        ]
-        corridor_clearance = candidate[
-            "minimum_scaffold_chord_fixed_atom_clearance"
-        ]
+        tangent_angle = candidate["maximum_terminal_tangent_to_chord_angle_deg"]
+        corridor_clearance = candidate["minimum_scaffold_chord_fixed_atom_clearance"]
         radius_text = f"{radius:.3f}" if radius is not None else "NA"
-        maximum_span_text = (
-            f"{maximum_span:.3f}" if maximum_span is not None else "NA"
-        )
+        maximum_span_text = f"{maximum_span:.3f}" if maximum_span is not None else "NA"
         axis_clearance_text = (
-            f"{axis_clearance:.3f}"
-            if axis_clearance is not None
-            else "NA"
+            f"{axis_clearance:.3f}" if axis_clearance is not None else "NA"
         )
         principal_tilt_text = (
-            f"{principal_tilt:.3f}"
-            if principal_tilt is not None
-            else "NA"
+            f"{principal_tilt:.3f}" if principal_tilt is not None else "NA"
         )
         tangent_angle_text = (
             f"{tangent_angle:.3f}" if tangent_angle is not None else "NA"
         )
         corridor_clearance_text = (
-            f"{corridor_clearance:.3f}"
-            if corridor_clearance is not None
-            else "NA"
+            f"{corridor_clearance:.3f}" if corridor_clearance is not None else "NA"
         )
         print(
             f"seed={candidate['pose_seed']} "

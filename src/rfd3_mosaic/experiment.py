@@ -276,10 +276,12 @@ def _runtime_dependency_files(payload: dict[str, Any]) -> list[tuple[str, Path]]
             structure_path = Path(artifact["structure_path"])
             if not structure_path.is_absolute():
                 structure_path = artifact_path.parent / structure_path
-            dependencies.extend([
-                ("complete scaffold artifact", artifact_path),
-                ("complete scaffold structure", structure_path.resolve()),
-            ])
+            dependencies.extend(
+                [
+                    ("complete scaffold artifact", artifact_path),
+                    ("complete scaffold structure", structure_path.resolve()),
+                ]
+            )
 
     provenance = payload["provenance"]
     dependencies.extend(
@@ -736,7 +738,11 @@ def resolve_experiment(
     if not 2 <= timesteps <= 200:
         raise ValueError("sampling.timesteps must be between 2 and 200")
     backend = str(sampling.get("execution_backend", "explicit_all_copy"))
-    if backend not in {"explicit_all_copy", "local_neighbourhood", "representative_monomer"}:
+    if backend not in {
+        "explicit_all_copy",
+        "local_neighbourhood",
+        "representative_monomer",
+    }:
         raise ValueError(
             "sampling.execution_backend must be explicit_all_copy or "
             "local_neighbourhood or representative_monomer"
@@ -749,7 +755,9 @@ def resolve_experiment(
     geometry_postprocess = str(sampling.get("geometry_postprocess", "check_only"))
     hidden_policy = str(sampling.get("representative_hidden_policy", "independent"))
     if hidden_policy not in {"independent", "decoder_dependencies"}:
-        raise ValueError("sampling.representative_hidden_policy must be independent or decoder_dependencies")
+        raise ValueError(
+            "sampling.representative_hidden_policy must be independent or decoder_dependencies"
+        )
     if geometry_postprocess not in {"check_only", "repair"}:
         raise ValueError("sampling.geometry_postprocess must be check_only or repair")
     resolved_sampling = {
@@ -1054,7 +1062,7 @@ def render_submission(
             'RUN_ID="${SLURM_JOB_ID:-${RFD3_MOSAIC_JOB_ID:-}}"',
             'if [[ -n "${SLURM_ARRAY_JOB_ID:-}" && -n "${SLURM_ARRAY_TASK_ID:-}" ]]; then',
             '    RUN_ID="${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}"',
-            'fi',
+            "fi",
             'if [[ -z "$RUN_ID" ]]; then',
             '    echo "ERROR: no scheduler or local run identity"',
             "    exit 2",

@@ -13,9 +13,7 @@ def _candidate(seed: int, penalty: float, quaternion: list[float]):
         "objective_penalty": penalty,
         "maximum_linker_endpoint_distance": 20.0 + seed,
         "minimum_axis_clearance": 8.0,
-        "initialization_samples": {
-            "primary_seed": {"quaternion_xyzw": quaternion}
-        },
+        "initialization_samples": {"primary_seed": {"quaternion_xyzw": quaternion}},
     }
 
 

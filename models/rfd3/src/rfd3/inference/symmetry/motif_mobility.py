@@ -475,12 +475,16 @@ class OrbitRigidMotifController:
         if normalized_symmetry_transforms is not None:
             # The supplied registry is the existing exact-projector result,
             # not an independently fitted or re-enumerated group action.
-            raw_ids = [int(key) for key in f["sym_transform"] if int(key) != FIXED_TRANSFORM_ID]
+            raw_ids = [
+                int(key) for key in f["sym_transform"] if int(key) != FIXED_TRANSFORM_ID
+            ]
             expected = set(raw_ids)
             if len(expected) != len(raw_ids):
                 raise ValueError("Duplicate runtime symmetry transform IDs")
             if set(sym_transforms) != expected:
-                raise ValueError("Normalized mobility frames do not match runtime transform IDs")
+                raise ValueError(
+                    "Normalized mobility frames do not match runtime transform IDs"
+                )
 
         motifs = []
         default_schedule = (
@@ -764,7 +768,9 @@ class OrbitRigidMotifController:
                         or math.degrees(float(_axis_angle(current_rotation)[1]))
                         > motif.maximum_rotation_degrees + 1e-5
                     ):
-                        raise ValueError("current pose is outside its declared cumulative bound")
+                        raise ValueError(
+                            "current pose is outside its declared cumulative bound"
+                        )
                     relative_rotation = (
                         desired_rotation[batch_index] @ current_rotation.T
                     )
@@ -1445,8 +1451,9 @@ class OrbitRigidMotifController:
                     )
                     energy = scaffold_orbit_energy(
                         candidate_target,
-                        scaffold[0] if candidate_state_resolver is None else
-                        candidate_state_resolver(candidate_target, scaffold[0]),
+                        scaffold[0]
+                        if candidate_state_resolver is None
+                        else candidate_state_resolver(candidate_target, scaffold[0]),
                         topology,
                         axis,
                         principal_axis=active_principal_axis,
@@ -1493,15 +1500,23 @@ class OrbitRigidMotifController:
 
                 def validate_pose(rotation, translation, *, active_motif=motif):
                     master = self._master_coordinates_for_pose(
-                        active_motif, rotation, translation,
+                        active_motif,
+                        rotation,
+                        translation,
                     )
                     target = insert_master_orbit(
-                        baseline_target, master, active_motif.group_atom_indices,
-                        active_motif.group_transform_ids, self.sym_transforms,
+                        baseline_target,
+                        master,
+                        active_motif.group_atom_indices,
+                        active_motif.group_transform_ids,
+                        self.sym_transforms,
                     )
-                    return candidate_validator(self._insert_mobile_target(
-                        scaffold, target[None, ...],
-                    ))
+                    return candidate_validator(
+                        self._insert_mobile_target(
+                            scaffold,
+                            target[None, ...],
+                        )
+                    )
 
                 proposal = propose_bounded_se3_step(
                     current_rotation,
@@ -1722,12 +1737,18 @@ class OrbitRigidMotifController:
                     else {"accepted": True}
                 )
                 if not geometry["accepted"]:
-                    joint_trials.append({
-                        "scale": scale, "accepted": False,
-                        "first_rejection_reason": "geometry_guard", "geometry_guard": geometry,
-                        "energy_evaluated": False, "total": None, "objective_terms": {},
-                        "additional_pose_energy": None,
-                    })
+                    joint_trials.append(
+                        {
+                            "scale": scale,
+                            "accepted": False,
+                            "first_rejection_reason": "geometry_guard",
+                            "geometry_guard": geometry,
+                            "energy_evaluated": False,
+                            "total": None,
+                            "objective_terms": {},
+                            "additional_pose_energy": None,
+                        }
+                    )
                     continue
                 with torch.no_grad():
                     proposed_total, proposed_terms = self._joint_scaffold_energy(
@@ -1947,15 +1968,20 @@ class OrbitRigidMotifController:
                 return coordinates.new_zeros(())
             value = additional_state_energy(resolve_state(coordinates)[0])
             if value.ndim != 0 or not torch.isfinite(value):
-                raise ValueError("Additional joint state energy must be one finite scalar")
+                raise ValueError(
+                    "Additional joint state energy must be one finite scalar"
+                )
             return value
 
         baseline_extra = extra_energy(baseline_coordinates)
 
         try:
             step_context = resolve_graph_interface_step_context(
-                baseline_coordinates, interface_topology, progress=progress,
-                config=interface_config, patch_state=patch_state,
+                baseline_coordinates,
+                interface_topology,
+                progress=progress,
+                config=interface_config,
+                patch_state=patch_state,
             )
             patch_state.assignments = dict(step_context.patch_assignments)
             packed_coordinates, packing_step = apply_graph_interface_guidance(
@@ -1980,7 +2006,9 @@ class OrbitRigidMotifController:
             # capture radius. Scoring rigid poses with the raw config made
             # them optimize a different objective from the generated patch.
             return graph_interface_energy(
-                resolve_state(coordinates), interface_topology, step_context.effective_config,
+                resolve_state(coordinates),
+                interface_topology,
+                step_context.effective_config,
                 target_ca_distance_override=step_context.target_ca_distance,
                 patch_assignments=step_context.patch_assignments,
             )
@@ -2036,7 +2064,8 @@ class OrbitRigidMotifController:
             )
             geometry = (
                 candidate_validator(candidate_coordinates)
-                if candidate_validator is not None else {"accepted": True}
+                if candidate_validator is not None
+                else {"accepted": True}
             )
             if geometry["accepted"]:
                 candidate_graph = packing_energy(candidate_coordinates)
@@ -2062,14 +2091,19 @@ class OrbitRigidMotifController:
                 candidate_extra = extra_energy(candidate_coordinates)
             else:
                 candidate_graph = baseline_graph
-                candidate_scaffold_total, candidate_scaffold_terms = baseline_scaffold_total, baseline_scaffold_terms
+                candidate_scaffold_total, candidate_scaffold_terms = (
+                    baseline_scaffold_total,
+                    baseline_scaffold_terms,
+                )
                 candidate_extra = baseline_extra
         except Exception:
             rollback_mutable_state()
             raise
 
         baseline_total = baseline_graph.total + baseline_scaffold_total + baseline_extra
-        candidate_total = candidate_graph.total + candidate_scaffold_total + candidate_extra
+        candidate_total = (
+            candidate_graph.total + candidate_scaffold_total + candidate_extra
+        )
         packing_improved = bool(
             torch.isfinite(candidate_graph.total)
             and float(candidate_graph.total.detach().cpu().item())
@@ -2155,7 +2189,8 @@ class OrbitRigidMotifController:
             "packing_decision": packing_decision,
             "geometry_guard": geometry,
             "failed_conditions": [
-                name for name, passed in (
+                name
+                for name, passed in (
                     ("transaction_has_change", transaction_has_change),
                     ("packing_improved", packing_improved),
                     ("combined_improved", combined_improved),
@@ -2164,7 +2199,8 @@ class OrbitRigidMotifController:
                     ("global_safe", global_safe),
                     ("junction_safe", junction_safe),
                     ("geometry_safe", bool(geometry["accepted"])),
-                ) if not passed
+                )
+                if not passed
             ],
             "minimum_combined_decrease": 1e-10,
             "junction_limit": junction_limit,
@@ -2203,8 +2239,10 @@ class OrbitRigidMotifController:
         packing_step["patch_locked"] = patch_state.locked
         packing_step["patch_lock_reason"] = patch_state.lock_reason
         packing_step["patch_assignments"] = {
-            edge_id: {"left_token_ids": list(assignment.left_token_ids),
-                      "right_token_ids": list(assignment.right_token_ids)}
+            edge_id: {
+                "left_token_ids": list(assignment.left_token_ids),
+                "right_token_ids": list(assignment.right_token_ids),
+            }
             for edge_id, assignment in sorted(patch_state.assignments.items())
         }
         packing_step["applied"] = bool(committed and packing_step.get("applied"))

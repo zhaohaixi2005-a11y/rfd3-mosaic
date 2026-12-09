@@ -54,9 +54,7 @@ def main() -> None:
     linkers = validation["scaffold_link_geometry"]
     cavities = validation["symmetry_cavities"]["orbits"]
     for orbit in cavities:
-        symmetry_prefix = (
-            "C" if orbit["symmetry_type"] == "cyclic" else "D"
-        )
+        symmetry_prefix = "C" if orbit["symmetry_type"] == "cyclic" else "D"
         print(
             f"symmetry: {symmetry_prefix}{orbit['symmetry_order']} "
             f"({orbit['copy_count']} copies)"
@@ -66,8 +64,7 @@ def main() -> None:
             f"axis clearance: {orbit['minimum_axis_clearance']:.3f} A"
         )
     feasible_count = sum(
-        bool(link["within_maximum_contour"])
-        for link in linkers["links"]
+        bool(link["within_maximum_contour"]) for link in linkers["links"]
     )
     print(
         f"hard clashes: {clashes['total_hard_clashes']}; "

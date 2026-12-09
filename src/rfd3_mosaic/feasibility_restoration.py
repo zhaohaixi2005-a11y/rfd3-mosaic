@@ -46,9 +46,7 @@ class LinkerLengthBinding:
                 self.configured_maximum,
             ],
             "midpoint": self.midpoint,
-            "required_minimum_over_physical_instances": (
-                self.required_minimum
-            ),
+            "required_minimum_over_physical_instances": (self.required_minimum),
             "selected_length": self.selected_length,
             "policy": self.policy,
             "physical_instance_ids": list(self.physical_instance_ids),
@@ -114,9 +112,7 @@ def _link_reports_by_source(
     standalone_manifest: dict[str, Any],
 ) -> dict[str, list[dict[str, Any]]]:
     try:
-        reports = standalone_manifest["validation"][
-            "scaffold_link_geometry"
-        ]["links"]
+        reports = standalone_manifest["validation"]["scaffold_link_geometry"]["links"]
     except (KeyError, TypeError) as error:
         raise ValueError(
             "Standalone manifest is missing scaffold-link geometry"
@@ -129,9 +125,7 @@ def _link_reports_by_source(
             raise TypeError("scaffold-link geometry entry must be a mapping")
         source_id = report.get("source_link_id")
         if source_id is None:
-            raise ValueError(
-                "Scaffold-link geometry entry is missing source_link_id"
-            )
+            raise ValueError("Scaffold-link geometry entry is missing source_link_id")
         grouped.setdefault(str(source_id), []).append(report)
     return grouped
 
@@ -199,9 +193,7 @@ def bind_feasible_linker_lengths(
                 continue
             try:
                 instance_id = str(report["link_instance_id"])
-                required = int(
-                    report["minimum_required_residues_at_3_8A"]
-                )
+                required = int(report["minimum_required_residues_at_3_8A"])
             except (KeyError, TypeError, ValueError) as error:
                 raise ValueError(
                     "Scaffold-link geometry is missing a valid physical "
@@ -215,9 +207,7 @@ def bind_feasible_linker_lengths(
             )
         minimum, maximum = _configured_length_bounds(connection.length)
         midpoint = (minimum + maximum) // 2
-        required_minimum = max(
-            required for _, required in required_by_instance
-        )
+        required_minimum = max(required for _, required in required_by_instance)
         if required_minimum > maximum:
             failing = [
                 instance_id
@@ -280,10 +270,7 @@ def bind_feasible_linker_lengths(
                 f"connections {connection_ids}; required={group_required}, "
                 f"failing_instances={failing_instances}"
             )
-        tied = (
-            group[0].connection.tie_group is not None
-            and len(group) > 1
-        )
+        tied = group[0].connection.tie_group is not None and len(group) > 1
         for item in group:
             policy = (
                 "user_exact"
@@ -306,8 +293,7 @@ def bind_feasible_linker_lengths(
                 selected_length=selected,
                 policy=policy,
                 physical_instance_ids=tuple(
-                    instance_id
-                    for instance_id, _ in item.required_by_instance
+                    instance_id for instance_id, _ in item.required_by_instance
                 ),
             )
             selected_by_connection[item.connection.id] = selected
@@ -329,9 +315,7 @@ def bind_feasible_linker_lengths(
             connection.model_copy(update={"length": restored_length})
         )
 
-    restored = design.model_copy(
-        update={"connections": tuple(updated_connections)}
-    )
+    restored = design.model_copy(update={"connections": tuple(updated_connections)})
     # Guard against accidental future broadening of this repair boundary.
     if restored.components != design.components:
         raise RuntimeError("Feasibility restoration changed components")
@@ -356,9 +340,7 @@ def bind_feasible_linker_lengths(
         )
         for item in design.connections
     ):
-        raise RuntimeError(
-            "Feasibility restoration changed polymer topology"
-        )
+        raise RuntimeError("Feasibility restoration changed polymer topology")
     return CandidateRestorationResult(
         design=restored,
         linker_bindings=tuple(bindings),

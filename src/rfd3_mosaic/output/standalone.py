@@ -1872,9 +1872,7 @@ def compile_standalone(
             "inter_group_clashes": compilation["clash_report"],
             "interfaces": compilation["interface_report"],
             "scaffold_link_geometry": compilation["linker_geometry_report"],
-            "assembly_pose_feasibility": compilation[
-                "assembly_pose_feasibility"
-            ],
+            "assembly_pose_feasibility": compilation["assembly_pose_feasibility"],
             "supplied_interface_pose_feasibility": compilation[
                 "supplied_interface_pose_feasibility"
             ],

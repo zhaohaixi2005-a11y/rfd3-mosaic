@@ -107,18 +107,12 @@ class InterfaceEdgeInstance(StrictModel):
                 "action_transform_id must be declared together"
             )
         if self.equivalent_action_transform_ids:
-            if (
-                self.action_transform_id
-                not in self.equivalent_action_transform_ids
-            ):
+            if self.action_transform_id not in self.equivalent_action_transform_ids:
                 raise ValueError(
                     "Canonical interface action must belong to its "
                     "equivalent action set"
                 )
-            if (
-                len(self.equivalent_action_transform_ids)
-                != self.edge_stabilizer_order
-            ):
+            if len(self.equivalent_action_transform_ids) != self.edge_stabilizer_order:
                 raise ValueError(
                     "Interface edge stabilizer order must equal the number "
                     "of equivalent group actions"
@@ -207,9 +201,7 @@ class TerminalExtensionInstance(StrictModel):
         if self.minimum_length > self.maximum_length:
             raise ValueError("minimum_length cannot exceed maximum_length")
         if self.orbit_id is None and self.copy_index != 0:
-            raise ValueError(
-                "Unsymmetrized extensions must use copy_index 0"
-            )
+            raise ValueError("Unsymmetrized extensions must use copy_index 0")
         return self
 
 
@@ -220,15 +212,11 @@ class CompiledInstanceSet(StrictModel):
     """Deterministic result of expanding all groups, fragments, and ports."""
 
     motion_groups: dict[str, MotionGroupInstance]
-    constraint_orbits: dict[str, ConstraintOrbitInstance] = Field(
-        default_factory=dict
-    )
+    constraint_orbits: dict[str, ConstraintOrbitInstance] = Field(default_factory=dict)
     fragments: dict[str, FragmentInstance]
     ports: dict[str, InterfacePortInstance]
     interfaces: dict[str, InterfaceEdgeInstance] = Field(default_factory=dict)
-    scaffold_links: dict[str, ScaffoldLinkInstance] = Field(
-        default_factory=dict
-    )
+    scaffold_links: dict[str, ScaffoldLinkInstance] = Field(default_factory=dict)
     generated_segments: dict[str, GeneratedSegmentInstance] = Field(
         default_factory=dict
     )
@@ -237,9 +225,7 @@ class CompiledInstanceSet(StrictModel):
     def validate_instance_references(self) -> "CompiledInstanceSet":
         for orbit_id, orbit in self.constraint_orbits.items():
             if orbit_id != orbit.id:
-                raise ValueError(
-                    "Constraint-orbit mapping key must match instance ID"
-                )
+                raise ValueError("Constraint-orbit mapping key must match instance ID")
             for group_instance_id in orbit.group_instance_ids:
                 group = self.motion_groups.get(group_instance_id)
                 if group is None:
@@ -295,9 +281,7 @@ class CompiledInstanceSet(StrictModel):
         occupied_endpoints: set[tuple[str, Terminus]] = set()
         for instance_id, edge in self.interfaces.items():
             if instance_id != edge.id:
-                raise ValueError(
-                    "Interface-edge mapping key must match instance ID"
-                )
+                raise ValueError("Interface-edge mapping key must match instance ID")
             if edge.left_port_instance_id not in self.ports:
                 raise ValueError(
                     f"Interface edge {instance_id!r} references unknown "
@@ -311,9 +295,7 @@ class CompiledInstanceSet(StrictModel):
 
         for instance_id, link in self.scaffold_links.items():
             if instance_id != link.id:
-                raise ValueError(
-                    "Scaffold-link mapping key must match instance ID"
-                )
+                raise ValueError("Scaffold-link mapping key must match instance ID")
             for fragment_id, terminus in (
                 (link.from_fragment_instance_id, link.from_terminus),
                 (link.to_fragment_instance_id, link.to_terminus),
@@ -333,9 +315,7 @@ class CompiledInstanceSet(StrictModel):
 
         for instance_id, segment in self.generated_segments.items():
             if instance_id != segment.id:
-                raise ValueError(
-                    "Generated-segment mapping key must match instance ID"
-                )
+                raise ValueError("Generated-segment mapping key must match instance ID")
             if isinstance(segment, TerminalExtensionInstance):
                 endpoint_records = (
                     (

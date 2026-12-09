@@ -27,12 +27,8 @@ def _cyclic_ca_coordinates(order: int) -> dict[str, np.ndarray]:
                 [0.0, 0.0, 1.0],
             ]
         )
-        center = np.asarray(
-            [10.0 * math.cos(angle), 10.0 * math.sin(angle), 0.0]
-        )
-        coordinates[chr(ord("A") + index)] = (
-            local @ rotation.T + center
-        )
+        center = np.asarray([10.0 * math.cos(angle), 10.0 * math.sin(angle), 0.0])
+        coordinates[chr(ord("A") + index)] = local @ rotation.T + center
     return coordinates
 
 

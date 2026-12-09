@@ -50,9 +50,7 @@ class SymmetryTransformRegistry:
 
     def __post_init__(self) -> None:
         if len(self.transform_ids) < 2:
-            raise ValueError(
-                "A symmetry registry requires at least two transforms"
-            )
+            raise ValueError("A symmetry registry requires at least two transforms")
         if len(self.transform_ids) != len(set(self.transform_ids)):
             raise ValueError("Symmetry transform IDs must be unique")
         if set(self.transform_ids) != set(self.transforms):
@@ -262,10 +260,7 @@ def build_dihedral_registry(
         unit_secondary = _deterministic_perpendicular_axis(axis_vector)
     else:
         secondary_vector = np.asarray(secondary_axis, dtype=np.float64)
-        if (
-            secondary_vector.shape != (3,)
-            or not np.isfinite(secondary_vector).all()
-        ):
+        if secondary_vector.shape != (3,) or not np.isfinite(secondary_vector).all():
             raise ValueError(
                 "Dihedral secondary axis must be a finite vector of shape (3,)"
             )
@@ -278,9 +273,7 @@ def build_dihedral_registry(
             0.0,
             atol=1e-6,
         ):
-            raise ValueError(
-                "Dihedral secondary axis must be perpendicular to axis"
-            )
+            raise ValueError("Dihedral secondary axis must be perpendicular to axis")
 
     center_vector = np.asarray(center, dtype=np.float64)
     if center_vector.shape != (3,):
@@ -298,9 +291,7 @@ def build_dihedral_registry(
         for copy_index in range(order)
     ]
     flip = axis_angle_rotation(unit_secondary, np.pi)
-    group_rotations = rotations + [
-        flip @ rotation for rotation in rotations
-    ]
+    group_rotations = rotations + [flip @ rotation for rotation in rotations]
 
     transform_ids: list[str] = []
     transforms: dict[str, FloatArray] = {}
@@ -334,9 +325,7 @@ def polyhedral_transform_id(
     normalized_group = group_name.strip().upper()
     orders = {name: order for name, order in _POLYHEDRAL_GROUP_ORDERS.values()}
     if normalized_group not in orders:
-        raise ValueError(
-            f"Polyhedral group must be one of T/O/I, got {group_name!r}"
-        )
+        raise ValueError(f"Polyhedral group must be one of T/O/I, got {group_name!r}")
     normalized_index = copy_index % orders[normalized_group]
     suffix = "e" if normalized_index == 0 else f"g{normalized_index:02d}"
     return f"{normalized_group}:{suffix}"
@@ -354,9 +343,7 @@ def _identity_first(rotations: list[FloatArray]) -> list[FloatArray]:
             unique.append(np.asarray(rotation, dtype=np.float64))
     identities = [item for item in unique if np.allclose(item, identity)]
     if len(identities) != 1:
-        raise ValueError(
-            "A finite rotation group must contain exactly one identity"
-        )
+        raise ValueError("A finite rotation group must contain exactly one identity")
     nonidentity = [item for item in unique if not np.allclose(item, identity)]
     return [identity, *sorted(nonidentity, key=_rotation_sort_key)]
 
@@ -417,9 +404,7 @@ def _canonical_tetrahedral_rotations() -> list[FloatArray]:
     # Canonical z is a three-fold vertex axis; canonical x points toward one
     # adjacent vertex.  User frames then conjugate this canonical action.
     frame = _frame_from_vertex_edge(vertices[0], vertices[1])
-    return _identity_first(
-        [frame.T @ rotation @ frame for rotation in rotations]
-    )
+    return _identity_first([frame.T @ rotation @ frame for rotation in rotations])
 
 
 def _canonical_octahedral_rotations() -> list[FloatArray]:
@@ -470,14 +455,10 @@ def _canonical_icosahedral_rotations() -> list[FloatArray]:
             )
             world_rotation = target_frame @ reference_frame.T
             if not _maps_vertex_set(world_rotation, vertices):
-                raise ValueError(
-                    "Failed to enumerate a proper icosahedral rotation"
-                )
+                raise ValueError("Failed to enumerate a proper icosahedral rotation")
             # Express the group in a canonical frame whose z axis is the
             # reference five-fold vertex axis.
-            rotations.append(
-                reference_frame.T @ world_rotation @ reference_frame
-            )
+            rotations.append(reference_frame.T @ world_rotation @ reference_frame)
     return _identity_first(rotations)
 
 
@@ -497,21 +478,14 @@ def _polyhedral_frame_rotation(
         x_axis = _deterministic_perpendicular_axis(z_axis)
     else:
         secondary_vector = np.asarray(secondary_axis, dtype=np.float64)
-        if (
-            secondary_vector.shape != (3,)
-            or not np.isfinite(secondary_vector).all()
-        ):
-            raise ValueError(
-                "Polyhedral secondary axis must be finite with shape (3,)"
-            )
+        if secondary_vector.shape != (3,) or not np.isfinite(secondary_vector).all():
+            raise ValueError("Polyhedral secondary axis must be finite with shape (3,)")
         secondary_norm = np.linalg.norm(secondary_vector)
         if secondary_norm <= 1e-12:
             raise ValueError("Polyhedral secondary axis cannot be zero")
         x_axis = secondary_vector / secondary_norm
         if not np.isclose(np.dot(z_axis, x_axis), 0.0, atol=1e-6):
-            raise ValueError(
-                "Polyhedral secondary axis must be perpendicular to axis"
-            )
+            raise ValueError("Polyhedral secondary axis must be perpendicular to axis")
     y_axis = np.cross(z_axis, x_axis)
     return np.column_stack((x_axis, y_axis, z_axis))
 
@@ -548,9 +522,7 @@ def build_polyhedral_registry(
     frame = _polyhedral_frame_rotation(axis, secondary_axis)
     center_vector = np.asarray(center, dtype=np.float64)
     if center_vector.shape != (3,) or not np.isfinite(center_vector).all():
-        raise ValueError(
-            "Polyhedral symmetry center must be finite with shape (3,)"
-        )
+        raise ValueError("Polyhedral symmetry center must be finite with shape (3,)")
 
     transform_ids: list[str] = []
     transforms: dict[str, FloatArray] = {}

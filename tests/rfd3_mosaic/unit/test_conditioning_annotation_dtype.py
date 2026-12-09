@@ -59,9 +59,7 @@ class ConditioningAnnotationDtypeTestCase(unittest.TestCase):
 
     def test_unindexed_masks_do_not_slice_the_token_level_bond_graph(self) -> None:
         class AnnotationOnlyArray:
-            is_motif_atom_unindexed = np.asarray(
-                [True, False, True], dtype=bool
-            )
+            is_motif_atom_unindexed = np.asarray([True, False, True], dtype=bool)
             is_motif_atom_unindexed_motif_breakpoint = np.asarray(
                 [False, False, True], dtype=bool
             )

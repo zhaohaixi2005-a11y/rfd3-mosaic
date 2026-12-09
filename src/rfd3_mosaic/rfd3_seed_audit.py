@@ -71,8 +71,7 @@ def _derive_config_path(
     )
     if not config:
         raise ValueError(
-            "Result metadata does not record interface_seed_config; "
-            "pass --config"
+            "Result metadata does not record interface_seed_config; " "pass --config"
         )
     path = Path(config).resolve()
     if not path.is_file():
@@ -128,9 +127,7 @@ def _load_references(
             base_directory=base_directory,
         )
         selection = parse_atom_selection(fragment["selection"])
-        references[fragment_id] = select_atoms(
-            read_pdb_atoms(source), selection
-        )
+        references[fragment_id] = select_atoms(read_pdb_atoms(source), selection)
     return references
 
 
@@ -161,9 +158,7 @@ def _derive_fragment_pairs(
             )
         pair = (str(left_fragments[0]), str(right_fragments[0]))
         if pair[0] == pair[1]:
-            raise ValueError(
-                f"Interface {interface_id!r} uses the same fragment twice"
-            )
+            raise ValueError(f"Interface {interface_id!r} uses the same fragment twice")
         pairs.append(pair)
     if not pairs:
         raise ValueError("Config does not define an interface to audit")
@@ -228,9 +223,7 @@ def main() -> None:
     output_path = (
         arguments.output.resolve()
         if arguments.output
-        else result_json.with_name(
-            f"{result_json.stem}_seed_integrity.json"
-        )
+        else result_json.with_name(f"{result_json.stem}_seed_integrity.json")
     )
 
     placements = infer_fragment_placements(
@@ -241,9 +234,7 @@ def main() -> None:
         config_path,
         set(placements),
         base_directory=(
-            arguments.base_directory.resolve()
-            if arguments.base_directory
-            else None
+            arguments.base_directory.resolve() if arguments.base_directory else None
         ),
     )
     if bool(arguments.left_fragment) != bool(arguments.right_fragment):
@@ -287,14 +278,8 @@ def main() -> None:
         )
     print(f"cross-chain seed pairs: {summary['seed_pairs']}")
     print(f"maximum CA RMSD:       {summary['maximum_ca_rmsd']:.4f} A")
-    print(
-        "maximum all-atom RMSD: "
-        f"{summary['maximum_all_atom_rmsd']:.4f} A"
-    )
-    print(
-        "minimum contact retention: "
-        f"{summary['minimum_contact_retention']:.3f}"
-    )
+    print("maximum all-atom RMSD: " f"{summary['maximum_all_atom_rmsd']:.4f} A")
+    print("minimum contact retention: " f"{summary['minimum_contact_retention']:.3f}")
     for pair in report["seed_pairs"]:
         print(
             f"  left {pair['left_chain']} + right {pair['right_chain']}: "

@@ -923,8 +923,7 @@ def _resolve_nearest_adjacent_copy_relations(
         matches = [
             fragment
             for fragment in instances.fragments.values()
-            if fragment.source_id == fragment_id
-            and fragment.copy_index == copy_index
+            if fragment.source_id == fragment_id and fragment.copy_index == copy_index
         ]
         if len(matches) != 1:
             raise ValueError(
@@ -1088,8 +1087,13 @@ def lower_user_design(
     sampling_plan = compile_sampling_plan(design)
     plan.require_backend_support({"fixed_xyz", "cylindrical"})
     for operator in plan.operators:
-        if operator.operator == "fixed_xyz" and operator.atoms not in {AtomScope.ALL, AtomScope.BACKBONE}:
-            raise ValueError("The fixed_xyz backend supports atoms=all or atoms=backbone")
+        if operator.operator == "fixed_xyz" and operator.atoms not in {
+            AtomScope.ALL,
+            AtomScope.BACKBONE,
+        }:
+            raise ValueError(
+                "The fixed_xyz backend supports atoms=all or atoms=backbone"
+            )
     bound = bind_constraint_plan(design, plan)
 
     symmetry_id = (
@@ -1452,9 +1456,7 @@ def lower_user_design(
                 f"{clause.coupling_group!r} does not match a fixed_xyz "
                 "coupling group"
             )
-        motion_group_members[clause.coupling_group].append(
-            ligand_fragment_ids[segment]
-        )
+        motion_group_members[clause.coupling_group].append(ligand_fragment_ids[segment])
     component_ids = tuple(component_members)
     motion_group_ids = {
         component_id: f"fixed_component_{index:03d}"
@@ -1986,8 +1988,11 @@ def lower_user_design(
         bound_constraints=bound,
         interface_usage=interface_usage,
         runtime_constraint_metadata={
-            **({"mosaic_scaffold_artifact": str(design.sampling.scaffold_artifact)}
-               if design.sampling.scaffold_artifact is not None else {}),
+            **(
+                {"mosaic_scaffold_artifact": str(design.sampling.scaffold_artifact)}
+                if design.sampling.scaffold_artifact is not None
+                else {}
+            ),
             "cylindrical_constraints": cylindrical_constraints,
             "automatic_copy_relations": automatic_relation_provenance,
             "sequence_conditioning": [

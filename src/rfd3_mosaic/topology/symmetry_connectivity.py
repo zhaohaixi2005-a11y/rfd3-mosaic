@@ -36,9 +36,7 @@ def finite_symmetry_spec(symmetry_id: str) -> SymmetryTransformSetSpec:
     try:
         group_type, order = _POLYHEDRAL[symmetry_id]
     except KeyError as error:
-        raise ValueError(
-            f"Unsupported finite symmetry {symmetry_id!r}"
-        ) from error
+        raise ValueError(f"Unsupported finite symmetry {symmetry_id!r}") from error
     return SymmetryTransformSetSpec(type=group_type, order=order)
 
 
@@ -51,9 +49,7 @@ def generated_transform_ids(
     registry = build_transform_registry(finite_symmetry_spec(symmetry_id))
     unknown = set(relation_ids) - set(registry.transform_ids)
     if unknown:
-        raise ValueError(
-            f"Unknown relations for {symmetry_id}: {sorted(unknown)}"
-        )
+        raise ValueError(f"Unknown relations for {symmetry_id}: {sorted(unknown)}")
     reached = {registry.identity_id}
     frontier = [registry.identity_id]
     while frontier:

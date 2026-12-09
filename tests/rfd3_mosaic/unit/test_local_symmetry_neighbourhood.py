@@ -75,8 +75,7 @@ class LocalSymmetryNeighbourhoodTestCase(unittest.TestCase):
                 atoms_per_copy,
             ),
             "is_sym_asu": torch.tensor(
-                [True] * atoms_per_copy
-                + [False] * ((order - 1) * atoms_per_copy)
+                [True] * atoms_per_copy + [False] * ((order - 1) * atoms_per_copy)
             ),
             "sym_orbit_slot": torch.arange(
                 atoms_per_copy,
@@ -122,15 +121,24 @@ class LocalSymmetryNeighbourhoodTestCase(unittest.TestCase):
         from rfd3.inference.symmetry.frames import get_dihedral_frames
 
         native = get_dihedral_frames(10)
-        for order in (tuple(range(20)), (0, 7, 12, 3, 10, 15, 6, 19, 2, 13, 4, 17, 8, 11, 14, 5, 16, 1, 18, 9)):
+        for order in (
+            tuple(range(20)),
+            (0, 7, 12, 3, 10, 15, 6, 19, 2, 13, 4, 17, 8, 11, 14, 5, 16, 1, 18, 9),
+        ):
             features = self._cyclic_features(20)
             features["sym_transform"] = {
-                str(index): (torch.tensor(native[source][0]), torch.tensor(native[source][1], dtype=torch.float64))
+                str(index): (
+                    torch.tensor(native[source][0]),
+                    torch.tensor(native[source][1], dtype=torch.float64),
+                )
                 for index, source in enumerate(order)
             }
             full = torch.zeros((1, 40, 3), dtype=torch.float64)
             view = build_local_symmetry_neighbourhood(
-                features, "D10", like=full, neighbour_radius=1,
+                features,
+                "D10",
+                like=full,
+                neighbour_radius=1,
                 include_dihedral_mate=False,
             )
             # Native frames interleave R_i and R_i F. The true ring neighbours
@@ -142,14 +150,21 @@ class LocalSymmetryNeighbourhoodTestCase(unittest.TestCase):
         original = features["sym_transform"]
         permutation = (5, 8, 2, 0, 9, 4, 10, 1, 11, 7, 3, 6)
         features["sym_transform"] = {
-            str(index): original[str(source)] for index, source in enumerate(permutation)
+            str(index): original[str(source)]
+            for index, source in enumerate(permutation)
         }
         features["is_sym_asu"] = features["sym_transform_id"] == 3
         view = build_local_symmetry_neighbourhood(
-            features, "C12", like=torch.zeros((1, 24, 3), dtype=torch.float64),
+            features,
+            "C12",
+            like=torch.zeros((1, 24, 3), dtype=torch.float64),
             neighbour_radius=1,
         )
-        assert {permutation[index] for index in view.selected_transform_ids} == {0, 1, 11}
+        assert {permutation[index] for index in view.selected_transform_ids} == {
+            0,
+            1,
+            11,
+        }
 
     def test_translated_high_order_float32_registry_preserves_neighbour_identity(self):
         from rfd3_mosaic.geometry import build_cyclic_registry
@@ -164,7 +179,10 @@ class LocalSymmetryNeighbourhoodTestCase(unittest.TestCase):
             for index, name in enumerate(registry.transform_ids)
         }
         view = build_local_symmetry_neighbourhood(
-            features, "C200", like=torch.zeros((1, 400, 3)), neighbour_radius=1,
+            features,
+            "C200",
+            like=torch.zeros((1, 400, 3)),
+            neighbour_radius=1,
         )
         assert view.selected_transform_ids == (0, 199, 1)
 
@@ -192,13 +210,10 @@ class LocalSymmetryNeighbourhoodTestCase(unittest.TestCase):
                 features["sym_transform_id"] == transform_id,
                 as_tuple=False,
             ).flatten()
-            local_indices = neighbourhood.global_to_local_atom[
-                global_indices
-            ]
+            local_indices = neighbourhood.global_to_local_atom[global_indices]
             rotation, translation = layout.sym_transforms[transform_id]
             local[:, local_indices, :] = (
-                torch.matmul(canonical, rotation.transpose(-1, -2))
-                + translation
+                torch.matmul(canonical, rotation.transpose(-1, -2)) + translation
             )
 
         # Deliberately poison every omitted copy.  These values must not

@@ -13,7 +13,9 @@ from rfd3.engine import RFD3InferenceConfig, RFD3InferenceEngine
 
 def test_standard_engine_clears_previous_low_memory_environment(monkeypatch):
     monkeypatch.setenv("RFD3_LOW_MEMORY_MODE", "1")
-    with patch("foundry.inference_engines.base.BaseInferenceEngine.__init__", return_value=None):
+    with patch(
+        "foundry.inference_engines.base.BaseInferenceEngine.__init__", return_value=None
+    ):
         RFD3InferenceEngine(**RFD3InferenceConfig(low_memory_mode=False))
         assert "RFD3_LOW_MEMORY_MODE" not in os.environ
         RFD3InferenceEngine(**RFD3InferenceConfig(low_memory_mode=True))

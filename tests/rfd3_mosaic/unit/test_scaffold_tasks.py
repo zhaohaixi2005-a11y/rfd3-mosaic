@@ -341,11 +341,16 @@ def test_mobile_complete_task_builds_native_input_with_frozen_transport_plan(tmp
     assert built["feats"]["mosaic_scaffold_backbone_atom_indices"].shape == (44, 4)
     from rfd3.inference.symmetry.motif_mobility import OrbitRigidMotifController
     from rfd3.transforms.symmetry import AddSymmetryFeats
+
     built = AddSymmetryFeats().forward(built)
     controller = OrbitRigidMotifController.from_features(
-        built["feats"], torch.tensor(atoms.coord)[None], start_fraction=.05,
-        end_fraction=.75, response=.2, per_step_translation=.25,
-        per_step_rotation_degrees=1.,
+        built["feats"],
+        torch.tensor(atoms.coord)[None],
+        start_fraction=0.05,
+        end_fraction=0.75,
+        response=0.2,
+        per_step_translation=0.25,
+        per_step_rotation_degrees=1.0,
     )
     assert controller is not None
     isolated = copy.deepcopy(controller)
@@ -380,36 +385,62 @@ def test_mobile_scaffold_passes_complete_native_feature_pipeline(tmp_path):
 
     config, blueprint = _fixture(tmp_path)
     design = yaml.safe_load(config.read_text())
-    design.pop('task')
-    design.pop('fixed_arrangement')
-    for constraint in design['constraints']:
-        constraint['pose'] = {'mode':'bounded_mobile','subspace':'bounded_se3',
-                              'proposal':'denoiser_fit','max_translation':2.0,
-                              'max_rotation_deg':10.0}
+    design.pop("task")
+    design.pop("fixed_arrangement")
+    for constraint in design["constraints"]:
+        constraint["pose"] = {
+            "mode": "bounded_mobile",
+            "subspace": "bounded_se3",
+            "proposal": "denoiser_fit",
+            "max_translation": 2.0,
+            "max_rotation_deg": 10.0,
+        }
     config.write_text(yaml.safe_dump(design))
-    prepared = tmp_path/'prepared'
+    prepared = tmp_path / "prepared"
     prepare_scaffold_task(config, blueprint, prepared)
-    outputs = _compile_prepared(prepared/'design.yaml',tmp_path/'compiled')
+    outputs = _compile_prepared(prepared / "design.yaml", tmp_path / "compiled")
     from rfd3.utils.inference import ensure_inference_sampler_matches_design_spec
 
     payload = json.loads(outputs.input_path.read_text())
-    sampler = {'kind':'symmetry','symmetry_state_mode':'orbit_average',
-               'symmetry_noise_mode':'coupled','preserve_fixed_motif_during_symmetry':True,
-               'enable_orbit_rigid_motif_mobility':True}
+    sampler = {
+        "kind": "symmetry",
+        "symmetry_state_mode": "orbit_average",
+        "symmetry_noise_mode": "coupled",
+        "preserve_fixed_motif_during_symmetry": True,
+        "enable_orbit_rigid_motif_mobility": True,
+    }
     ensure_inference_sampler_matches_design_spec(payload, sampler)
     invalid = copy.deepcopy(payload)
-    next(iter(invalid.values()))['extra']['mosaic_reference_transport']['base_contract_sha256'] = 'invalid'
-    with pytest.raises(ValueError, match='would ignore'):
+    next(iter(invalid.values()))["extra"]["mosaic_reference_transport"][
+        "base_contract_sha256"
+    ] = "invalid"
+    with pytest.raises(ValueError, match="would ignore"):
         ensure_inference_sampler_matches_design_spec(invalid, sampler)
     repo = ROOT
-    args = yaml.safe_load((repo/'models/rfd3/configs/datasets/design_base.yaml').read_text())['global_transform_args']
-    net = yaml.safe_load((repo/'models/rfd3/configs/model/components/rfd3_net.yaml').read_text())['token_initializer']
-    args.update(is_inference=True,sigma_data=16.0,diffusion_batch_size=1,
-                atom_1d_features=net['atom_1d_features'],token_1d_features=net['token_1d_features'])
-    data = ContigJsonDataset(data=str(outputs.input_path),cif_parser_args=None,
-                             transform=build_atom14_base_pipeline(**args),
-                             name='scaffold-regression',subset_to_keys=None,eval_every_n=1)[0]
-    feats = data['feats']
-    assert feats['sym_orbit_slot_verified']
-    assert len(feats['mosaic_transport_fixed_atom_indices']) == len(feats['mosaic_reference_transport']['fixed_atoms'])
-    assert tuple(feats['mosaic_scaffold_backbone_atom_indices'].shape)==(44,4)
+    args = yaml.safe_load(
+        (repo / "models/rfd3/configs/datasets/design_base.yaml").read_text()
+    )["global_transform_args"]
+    net = yaml.safe_load(
+        (repo / "models/rfd3/configs/model/components/rfd3_net.yaml").read_text()
+    )["token_initializer"]
+    args.update(
+        is_inference=True,
+        sigma_data=16.0,
+        diffusion_batch_size=1,
+        atom_1d_features=net["atom_1d_features"],
+        token_1d_features=net["token_1d_features"],
+    )
+    data = ContigJsonDataset(
+        data=str(outputs.input_path),
+        cif_parser_args=None,
+        transform=build_atom14_base_pipeline(**args),
+        name="scaffold-regression",
+        subset_to_keys=None,
+        eval_every_n=1,
+    )[0]
+    feats = data["feats"]
+    assert feats["sym_orbit_slot_verified"]
+    assert len(feats["mosaic_transport_fixed_atom_indices"]) == len(
+        feats["mosaic_reference_transport"]["fixed_atoms"]
+    )
+    assert tuple(feats["mosaic_scaffold_backbone_atom_indices"].shape) == (44, 4)

@@ -42,7 +42,8 @@ class PoseStratifyTestCase(unittest.TestCase):
             [1, 3, 4],
         )
         occupied = [
-            item for item in coverage
+            item
+            for item in coverage
             if "radius_bin" in item and item["candidate_count"] > 0
         ]
         self.assertEqual(len(occupied), 3)

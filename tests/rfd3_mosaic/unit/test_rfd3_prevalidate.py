@@ -23,10 +23,7 @@ from rfd3_mosaic.simple_resolver import (
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-LHD101_CONFIG = (
-    REPOSITORY_ROOT
-    / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
-)
+LHD101_CONFIG = REPOSITORY_ROOT / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
 
 
 class RFD3PrevalidationLogicTestCase(unittest.TestCase):
@@ -60,8 +57,7 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
         """
 
         structure = (
-            REPOSITORY_ROOT
-            / "examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb"
+            REPOSITORY_ROOT / "examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb"
         )
         intent = SimpleCageIntentSpec.model_validate(
             {
@@ -91,9 +87,7 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
                         "use": {"exact": 3},
                     },
                 },
-                "generation": {
-                    "length": {"minimum": 10, "maximum": 30}
-                },
+                "generation": {"length": {"minimum": 10, "maximum": 30}},
             }
         )
         candidates = enumerate_simple_design_candidates(
@@ -102,9 +96,7 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
             timesteps=50,
         )
         candidate = next(
-            item
-            for item in candidates
-            if item.candidate_id == "candidate_000007"
+            item for item in candidates if item.candidate_id == "candidate_000007"
         )
         self.assertEqual(candidate.connection_orbit_offset, -1)
         self.assertEqual(
@@ -118,11 +110,7 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
             lowered = lower_user_design(candidate.design)
             assembly_path.write_text(
                 yaml.safe_dump(
-                    {
-                        "assembly": lowered.specification.model_dump(
-                            mode="json"
-                        )
-                    },
+                    {"assembly": lowered.specification.model_dump(mode="json")},
                     sort_keys=False,
                 ),
                 encoding="utf-8",
@@ -133,9 +121,9 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
                 base_directory=structure.parent,
                 example_id="cross_copy_runtime_constraint_regression",
             )
-            emitted = json.loads(
-                outputs.input_path.read_text(encoding="utf-8")
-            )[outputs.example_id]
+            emitted = json.loads(outputs.input_path.read_text(encoding="utf-8"))[
+                outputs.example_id
+            ]
             report = prevalidate_rfd3_input(outputs.input_path)
 
         self.assertIn("/0", outputs.contig)
@@ -170,9 +158,9 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
             self.assertEqual(random.getstate(), python_state)
             np.testing.assert_equal(np.random.get_state(), numpy_state)
             self.assertTrue(torch.equal(torch.random.get_rng_state(), torch_state))
-            emitted = json.loads(
-                outputs.input_path.read_text(encoding="utf-8")
-            )[outputs.example_id]
+            emitted = json.loads(outputs.input_path.read_text(encoding="utf-8"))[
+                outputs.example_id
+            ]
 
         self.assertEqual(report["status"], "passed")
         self.assertTrue(report["atom_array_validated"])
@@ -189,9 +177,7 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
         )
         self.assertIn("ref_pos", report["runtime_feature_audit"]["tensor_shapes"])
         self.assertEqual(set(report["residues_per_chain"].values()), {146})
-        sampled_contig = report["rfd3_metadata"]["extra"][
-            "sampled_contig"
-        ]
+        sampled_contig = report["rfd3_metadata"]["extra"]["sampled_contig"]
         self.assertIn("85P", sampled_contig.split(","))
         self.assertEqual(
             emitted["extra"]["materialized_linker_length"],
@@ -248,32 +234,47 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
         )
         self.assertEqual(report["status"], "failed")
 
-    def test_shared_inference_transform_resolution_keeps_interpolations_and_overrides(self):
+    def test_shared_inference_transform_resolution_keeps_interpolations_and_overrides(
+        self,
+    ):
         from omegaconf import OmegaConf
 
         from foundry.inference_engines.base import resolve_inference_transform_config
 
-        config = OmegaConf.create({
-            "model": {"sigma": 16},
-            "datasets": {"val": {
-                "first": {"dataset": {"transform": {
-                    "sigma_data": "${model.sigma}",
-                    "diffusion_batch_size": 32,
-                    "nested": {"left": 1, "right": 2},
-                }}},
-                "unused": {"dataset": {"transform": {"sigma_data": 99}}},
-            }},
-        })
+        config = OmegaConf.create(
+            {
+                "model": {"sigma": 16},
+                "datasets": {
+                    "val": {
+                        "first": {
+                            "dataset": {
+                                "transform": {
+                                    "sigma_data": "${model.sigma}",
+                                    "diffusion_batch_size": 32,
+                                    "nested": {"left": 1, "right": 2},
+                                }
+                            }
+                        },
+                        "unused": {"dataset": {"transform": {"sigma_data": 99}}},
+                    }
+                },
+            }
+        )
         key, transform = resolve_inference_transform_config(
             config, {"diffusion_batch_size": 1, "nested": {"right": 3}}
         )
         self.assertEqual(key, "first")
-        self.assertEqual(OmegaConf.to_container(transform, resolve=True), {
-            "sigma_data": 16,
-            "diffusion_batch_size": 1,
-            "nested": {"left": 1, "right": 3},
-        })
-        self.assertEqual(config.datasets.val.first.dataset.transform.diffusion_batch_size, 32)
+        self.assertEqual(
+            OmegaConf.to_container(transform, resolve=True),
+            {
+                "sigma_data": 16,
+                "diffusion_batch_size": 1,
+                "nested": {"left": 1, "right": 3},
+            },
+        )
+        self.assertEqual(
+            config.datasets.val.first.dataset.transform.diffusion_batch_size, 32
+        )
         self.assertEqual(config.datasets.val.first.dataset.transform.nested.right, 2)
 
     def test_reads_cyclic_multiplicity(self) -> None:
@@ -437,8 +438,10 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
         }
         failures = _validate_report(report)
         self.assertTrue(
-            any("not every motif atom has fixed coordinates" in failure
-                for failure in failures)
+            any(
+                "not every motif atom has fixed coordinates" in failure
+                for failure in failures
+            )
         )
 
     def test_rejects_incomplete_constraint_group_coverage(self) -> None:
@@ -531,10 +534,7 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
 
         self.assertFalse(audit["passed"])
         self.assertTrue(
-            any(
-                "runtime transform 1" in failure
-                for failure in audit["failures"]
-            )
+            any("runtime transform 1" in failure for failure in audit["failures"])
         )
 
     def test_transform_audit_accepts_sparse_declared_registry_subset(
@@ -618,10 +618,7 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
 
         self.assertFalse(audit["passed"])
         self.assertTrue(
-            any(
-                "proper rotation" in failure
-                for failure in audit["failures"]
-            )
+            any("proper rotation" in failure for failure in audit["failures"])
         )
 
     def test_transform_audit_rejects_malformed_registry_frame(

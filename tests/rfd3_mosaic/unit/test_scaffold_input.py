@@ -289,7 +289,9 @@ class ScaffoldInputTests(unittest.TestCase):
         self.payload = copy.deepcopy(self.payload)
         matrices = self.payload["test"]["extra"]["registry_transform_matrices"]
         transform = next(iter(matrices))
-        matrices[transform][0][0] = float(np.nextafter(matrices[transform][0][0], np.inf))
+        matrices[transform][0][0] = float(
+            np.nextafter(matrices[transform][0][0], np.inf)
+        )
         self.apply()
         matrices[transform][0][0] += 1e-6
         with self.assertRaisesRegex(ValueError, "compiler contract SHA256"):
@@ -550,20 +552,33 @@ if __name__ == "__main__":
 
 
 def test_compiler_binding_is_portable_only_for_symmetry_roundoff():
-    matrices = {'C3:r1': [[-0.49999999999999983, -0.0], [0.0, 1.0]]}
-    payload = {'example': {'symmetry': {'declared_transform_matrices': matrices},
-                           'extra': {'registry_transform_matrices': matrices,
-                                     'materialized_linker_length': 90}}}
+    matrices = {"C3:r1": [[-0.49999999999999983, -0.0], [0.0, 1.0]]}
+    payload = {
+        "example": {
+            "symmetry": {"declared_transform_matrices": matrices},
+            "extra": {
+                "registry_transform_matrices": matrices,
+                "materialized_linker_length": 90,
+            },
+        }
+    }
     other = copy.deepcopy(payload)
-    for mapping in (other['example']['symmetry']['declared_transform_matrices'],
-                    other['example']['extra']['registry_transform_matrices']):
-        mapping['C3:r1'][0] = [-0.4999999999999998, 0.0]
+    for mapping in (
+        other["example"]["symmetry"]["declared_transform_matrices"],
+        other["example"]["extra"]["registry_transform_matrices"],
+    ):
+        mapping["C3:r1"][0] = [-0.4999999999999998, 0.0]
     expected = compiled_scaffold_contract_sha256(payload)
     assert compiled_scaffold_contract_sha256(other) == expected
-    assert payload['example']['symmetry']['declared_transform_matrices']['C3:r1'][0][0] == -0.49999999999999983
-    assert compiled_scaffold_contract_sha256(payload, legacy_exact_matrices=True) != compiled_scaffold_contract_sha256(other, legacy_exact_matrices=True)
-    other['example']['extra']['registry_transform_matrices']['C3:r1'][0][0] += 1e-6
+    assert (
+        payload["example"]["symmetry"]["declared_transform_matrices"]["C3:r1"][0][0]
+        == -0.49999999999999983
+    )
+    assert compiled_scaffold_contract_sha256(
+        payload, legacy_exact_matrices=True
+    ) != compiled_scaffold_contract_sha256(other, legacy_exact_matrices=True)
+    other["example"]["extra"]["registry_transform_matrices"]["C3:r1"][0][0] += 1e-6
     assert compiled_scaffold_contract_sha256(other) != expected
     changed = copy.deepcopy(payload)
-    changed['example']['extra']['materialized_linker_length'] = 91
+    changed["example"]["extra"]["materialized_linker_length"] = 91
     assert compiled_scaffold_contract_sha256(changed) != expected

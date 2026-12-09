@@ -325,14 +325,17 @@ def build_advisory_screening(
     chemical = {"status": "not_evaluated", "passed": None}
     if result_json is not None:
         from rfd3_mosaic.output_chemical_status import read_final_chemical_status
+
         chemical = read_final_chemical_status(result_json)
         if chemical["status"] != "passed":
-            advisory_flags.append(_flag(
-                code="advisory.output_chemistry." + chemical["status"],
-                report=Path(result_json),
-                message="Final chemical geometry failed or was not fully evaluated.",
-                observed=chemical,
-            ))
+            advisory_flags.append(
+                _flag(
+                    code="advisory.output_chemistry." + chemical["status"],
+                    report=Path(result_json),
+                    message="Final chemical geometry failed or was not fully evaluated.",
+                    observed=chemical,
+                )
+            )
 
     contract_status = (
         "flagged" if contract_flags else "met" if paths else "not_evaluated"

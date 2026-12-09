@@ -117,9 +117,7 @@ class DihedralGeometry(StrictModel):
         value: tuple[Identifier, Identifier, Identifier, Identifier],
     ) -> tuple[Identifier, Identifier, Identifier, Identifier]:
         if len(set(value)) != 4:
-            raise ValueError(
-                "dihedral geometry requires four different atoms"
-            )
+            raise ValueError("dihedral geometry requires four different atoms")
         return value
 
 
@@ -144,9 +142,7 @@ class ChiralityGeometry(StrictModel):
         value: tuple[Identifier, Identifier, Identifier, Identifier],
     ) -> tuple[Identifier, Identifier, Identifier, Identifier]:
         if len(set(value)) != 4:
-            raise ValueError(
-                "chirality geometry requires four different atoms"
-            )
+            raise ValueError("chirality geometry requires four different atoms")
         return value
 
 
@@ -288,9 +284,7 @@ class FunctionalGeometrySpec(StrictModel):
                 isinstance(relation, CoordinationGeometry)
                 and relation.require_cross_fragment
             ):
-                member_fragments = {
-                    atoms[atom_id].fragment for atom_id in references
-                }
+                member_fragments = {atoms[atom_id].fragment for atom_id in references}
                 if len(member_fragments) < 2:
                     raise ValueError(
                         f"Coordination relation {relation.id!r} must span "

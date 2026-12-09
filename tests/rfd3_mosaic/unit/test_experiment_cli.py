@@ -38,9 +38,11 @@ class ExperimentConfigTestCase(unittest.TestCase):
             path = Path(temporary) / "rfd3_input.json"
             path.write_text(
                 json.dumps(
-                    {"example": {"extra": {
-                        "generated_polymer_continuity_guidance": plan
-                    }}}
+                    {
+                        "example": {
+                            "extra": {"generated_polymer_continuity_guidance": plan}
+                        }
+                    }
                 ),
                 encoding="utf-8",
             )
@@ -81,12 +83,7 @@ class ExperimentConfigTestCase(unittest.TestCase):
         self.assertEqual(
             resolved,
             (
-                repository
-                / "configs"
-                / "rfd3_mosaic"
-                / "sites"
-                / "lrz"
-                / "v100.yaml"
+                repository / "configs" / "rfd3_mosaic" / "sites" / "lrz" / "v100.yaml"
             ).resolve(),
         )
 
@@ -318,7 +315,9 @@ class ExperimentConfigTestCase(unittest.TestCase):
         config.write_text(yaml.safe_dump(payload))
         standard = resolve_experiment(config, low_memory_override=False)
         self.assertFalse(build_execution_plan(standard)["sampling"]["low_memory_mode"])
-        self.assertTrue(yaml.safe_load(config.read_text())["sampling"]["low_memory_mode"])
+        self.assertTrue(
+            yaml.safe_load(config.read_text())["sampling"]["low_memory_mode"]
+        )
         sampler = resolved.payload["sampling"]["sampler"]
         self.assertFalse(sampler["allow_realignment"])
         self.assertTrue(sampler["preserve_fixed_motif_during_symmetry"])
@@ -354,9 +353,7 @@ class ExperimentConfigTestCase(unittest.TestCase):
         run_day = resolved.payload["output"]["run_date"]
         self.assertEqual(
             resolved.run_root,
-            Path(resolved.payload["output"]["root"])
-            / run_day
-            / "render-test",
+            Path(resolved.payload["output"]["root"]) / run_day / "render-test",
         )
 
         script = render_submission(resolved, output_directory=self.root / "rendered")

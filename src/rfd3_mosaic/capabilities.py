@@ -39,10 +39,14 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         title="Complete-scaffold pose preparation and partial-diffusion handoff",
         maturity=CapabilityMaturity.CPU_VALIDATED,
         public_interface=True,
-        summary=("Construct bounded generated runs from an explicit backbone prior, fit whole joint seeds, "
-                 "and bind a full Cn/Dn task to checked backbone, helix-support and separation limits, with transactional rigid seed/reference mobility. "
-                 "No generation yield or folding success claim."),
-        evidence=("CPU closure, full-group frame, artifact and runtime contract regression tests",),
+        summary=(
+            "Construct bounded generated runs from an explicit backbone prior, fit whole joint seeds, "
+            "and bind a full Cn/Dn task to checked backbone, helix-support and separation limits, with transactional rigid seed/reference mobility. "
+            "No generation yield or folding success claim."
+        ),
+        evidence=(
+            "CPU closure, full-group frame, artifact and runtime contract regression tests",
+        ),
         dependencies=("public_fixed_xyz",),
     ),
     CapabilityRecord(
@@ -62,8 +66,7 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         maturity=CapabilityMaturity.STABLE,
         public_interface=True,
         summary=(
-            "Preserve one atomic interface seed spanning symmetry-related "
-            "protomers."
+            "Preserve one atomic interface seed spanning symmetry-related " "protomers."
         ),
         evidence=(
             "C3 50/100/200-step motif, continuity and symmetry audit evidence",
@@ -82,9 +85,7 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
             "and pLDDT conditioning, plus optional denoising trajectories."
         ),
         dependencies=("public_fixed_xyz",),
-        evidence=(
-            "compiler, adapter and native RFD3 parser prevalidation tests",
-        ),
+        evidence=("compiler, adapter and native RFD3 parser prevalidation tests",),
     ),
     CapabilityRecord(
         id="supplied_interface_higher_oligomer",
@@ -208,9 +209,7 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
             "actions are bound."
         ),
         dependencies=("ordinary_input_inspection",),
-        evidence=(
-            "LRZ path-cover, incidence-graph and strict-replay regressions",
-        ),
+        evidence=("LRZ path-cover, incidence-graph and strict-replay regressions",),
     ),
     CapabilityRecord(
         id="ordinary_prepositioned_multi_seed_cn",
@@ -527,8 +526,7 @@ def required_capabilities_for_design(
             UserDesignTask.CREATE_SYMMETRIC_INTERFACE,
             UserDesignTask.PRESERVE_SUPPLIED_GEOMETRY,
         }
-        and design.fixed_arrangement
-        == FixedArrangementPolicy.OPTIMIZE_COMPONENTS
+        and design.fixed_arrangement == FixedArrangementPolicy.OPTIMIZE_COMPONENTS
     )
     has_mobile_constraint = task_optimizes_fixed_components
 
@@ -599,17 +597,12 @@ def required_capabilities_for_design(
         require("native_rfd3_conditioning")
     if design.assembly_shape is not None:
         require("assembly_shape_contract")
-    if (
-        design.sampling.initial_pose is not None
-        or design.sampling.initial_poses
-    ):
+    if design.sampling.initial_pose is not None or design.sampling.initial_poses:
         require("static_pose_sampling")
     if design.sampling.execution_backend == "local_neighbourhood":
         require("local_neighbourhood")
     symmetry_id = (
-        design.symmetry
-        if isinstance(design.symmetry, str)
-        else design.symmetry.id
+        design.symmetry if isinstance(design.symmetry, str) else design.symmetry.id
     )
     if symmetry_id.startswith("D"):
         require("dn_static")

@@ -310,7 +310,14 @@ class SampleDiffusionConfig:
     ] = "explicit_all_copy"
     symmetry_neighbour_radius: int = 1
     cache_static_atom_pair_bias: bool = False
-    representative_hidden_policy: Literal["independent", "copy", "residual", "decoder_dependencies", "decoder_cached", "token_ffn"] = "independent"
+    representative_hidden_policy: Literal[
+        "independent",
+        "copy",
+        "residual",
+        "decoder_dependencies",
+        "decoder_cached",
+        "token_ffn",
+    ] = "independent"
     symmetry_include_dihedral_mate: bool = True
     symmetry_orbit_max_error: float = 1e-3
     fixed_target_symmetry_rmsd_tolerance: float = 0.01
@@ -455,7 +462,10 @@ class SampleDiffusionWithMotif(SampleDiffusionConfig):
         f_ref: dict[str, Any] | None,
     ) -> dict[str, Any]:
         if self.enable_final_covalent_graph_refinement:
-            from rfd3.inference.symmetry.final_candidate_adapter import validate_refinement_scope
+            from rfd3.inference.symmetry.final_candidate_adapter import (
+                validate_refinement_scope,
+            )
+
             validate_refinement_scope(self, f, diffusion_batch_size)
         # Motif setup to recenter the motif at every step
         is_motif_atom_with_fixed_coord = f["is_motif_atom_with_fixed_coord"]
@@ -524,7 +534,13 @@ class SampleDiffusionWithMotif(SampleDiffusionConfig):
             epsilon_L = (
                 self.noise_scale
                 * torch.sqrt(torch.square(t_hat) - torch.square(c_t_minus_1))
-                * torch.normal(mean=0.0, std=1.0, size=X_L.shape, device=X_L.device, dtype=X_L.dtype)
+                * torch.normal(
+                    mean=0.0,
+                    std=1.0,
+                    size=X_L.shape,
+                    device=X_L.device,
+                    dtype=X_L.dtype,
+                )
             )
             epsilon_L[..., is_motif_atom_with_fixed_coord, :] = (
                 0  # No noise injection for fixed atoms
@@ -767,7 +783,11 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             )
         if float(self.generated_routing_ownership_weight) < 0.0:
             raise ValueError("generated_routing_ownership_weight cannot be negative")
-        for name in ("generated_routing_clearance", "generated_routing_anchor_taper_residues", "generated_routing_tolerance"):
+        for name in (
+            "generated_routing_clearance",
+            "generated_routing_anchor_taper_residues",
+            "generated_routing_tolerance",
+        ):
             if not float(getattr(self, name)) > 0:
                 raise ValueError(f"{name} must be positive")
         if float(self.generated_polymer_continuity_target_ca_distance) <= 0.0:
@@ -920,11 +940,27 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             raise ValueError("fixed_target_symmetry_rmsd_tolerance cannot be negative")
         if float(self.fixed_target_symmetry_max_tolerance) < 0.0:
             raise ValueError("fixed_target_symmetry_max_tolerance cannot be negative")
-        valid_backends = {"explicit_all_copy", "local_neighbourhood", "representative_monomer"}
-        if self.representative_hidden_policy not in {"independent", "copy", "residual", "decoder_dependencies", "decoder_cached", "token_ffn"}:
+        valid_backends = {
+            "explicit_all_copy",
+            "local_neighbourhood",
+            "representative_monomer",
+        }
+        if self.representative_hidden_policy not in {
+            "independent",
+            "copy",
+            "residual",
+            "decoder_dependencies",
+            "decoder_cached",
+            "token_ffn",
+        }:
             raise ValueError("Invalid representative_hidden_policy")
-        if self.representative_hidden_policy != "independent" and self.symmetry_execution_backend != "representative_monomer":
-            raise ValueError("Experimental hidden synchronization requires representative_monomer")
+        if (
+            self.representative_hidden_policy != "independent"
+            and self.symmetry_execution_backend != "representative_monomer"
+        ):
+            raise ValueError(
+                "Experimental hidden synchronization requires representative_monomer"
+            )
         if self.symmetry_execution_backend not in valid_backends:
             raise ValueError(
                 "symmetry_execution_backend must be one of " f"{sorted(valid_backends)}"
@@ -1083,7 +1119,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 self.graph_interface_guidance_unsatisfied_step_fraction
             ),
             final_polish_steps=int(self.graph_interface_guidance_final_polish_steps),
-            terminal_kinematic_proposals=bool(self.graph_interface_guidance_terminal_kinematic_proposals),
+            terminal_kinematic_proposals=bool(
+                self.graph_interface_guidance_terminal_kinematic_proposals
+            ),
             token_smoothing_weight=float(
                 self.graph_interface_guidance_token_smoothing_weight
             ),
@@ -1139,7 +1177,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 self.scaffold_core_inter_chain_excess_penalty
             ),
             routing_clearance=float(self.generated_routing_clearance),
-            routing_anchor_taper_residues=float(self.generated_routing_anchor_taper_residues),
+            routing_anchor_taper_residues=float(
+                self.generated_routing_anchor_taper_residues
+            ),
             routing_tolerance=float(self.generated_routing_tolerance),
             routing_ownership_weight=(
                 float(self.generated_routing_ownership_weight)
@@ -1286,7 +1326,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
     def _proposal_joint_projector(self, features, target, fixed_mask):
         """Restore candidate targets from private conditioning, without publication."""
         proposal_features = dict(features)
-        self._synchronize_mobile_motif_conditioning(proposal_features, target, fixed_mask)
+        self._synchronize_mobile_motif_conditioning(
+            proposal_features, target, fixed_mask
+        )
         return self._joint_projector(proposal_features)
 
     @staticmethod
@@ -1401,8 +1443,12 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         center = torch.stack(translations, dim=0).mean(dim=0)
         preserved = f.get("cylindrical_reference")
         if preserved is None:
-            raise ValueError("Cylindrical hard projection requires preserved source reference coordinates")
-        preserved = torch.as_tensor(preserved, dtype=reference.dtype, device=reference.device)
+            raise ValueError(
+                "Cylindrical hard projection requires preserved source reference coordinates"
+            )
+        preserved = torch.as_tensor(
+            preserved, dtype=reference.dtype, device=reference.device
+        )
         if preserved.shape != reference.shape[1:]:
             raise ValueError("Cylindrical source reference must have shape [L, 3]")
         if not torch.isfinite(preserved).all():
@@ -1837,109 +1883,247 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             X_exists_L=is_motif_atom_with_fixed_coord,
         )
 
-    def _finalize_physical_output(self, X_L, f, outs, constraint_runtime,
-            scaffold_core_topology, scaffold_core_guidance_config,
-            graph_interface_topology, graph_interface_guidance_config,
-            graph_interface_patch_state, record_feasibility, step_num,
-            is_motif_atom_with_fixed_coord, coord_atom_lvl_to_be_noised):
+    def _finalize_physical_output(
+        self,
+        X_L,
+        f,
+        outs,
+        constraint_runtime,
+        scaffold_core_topology,
+        scaffold_core_guidance_config,
+        graph_interface_topology,
+        graph_interface_guidance_config,
+        graph_interface_patch_state,
+        record_feasibility,
+        step_num,
+        is_motif_atom_with_fixed_coord,
+        coord_atom_lvl_to_be_noised,
+    ):
         """Actual terminal sampler caller, separately testable without NN replay."""
         if self.enable_final_covalent_graph_refinement:
             from rfd3.inference.symmetry.final_candidate_adapter import snapshot
+
             original_observer = record_feasibility
+
             def record_feasibility(stage, coordinates, step, **extra):
                 # Logging must never obtain a live accepted coordinate tensor
                 # or mutable decision dictionary from the terminal caller.
-                original_observer(stage, coordinates.detach().clone(), step, **snapshot(extra))
-        from rfd3.inference.symmetry.predicted_output_binding import bind_predicted_output
+                original_observer(
+                    stage, coordinates.detach().clone(), step, **snapshot(extra)
+                )
+
         from rfd3.inference.symmetry.output_geometry_guard import audit_bound_geometry
-        final_sequence_indices = outs.get("sequence_indices_I") if f.get("final_output_uses_sequence_head", True) and outs.get("sequence_logits_I") is not None else None
-        final_output_bindings = [bind_predicted_output(f, final_sequence_indices, batch=b,
-            association_scheme=f.get("final_output_association_scheme", "dense")) for b in range(len(X_L))]
+        from rfd3.inference.symmetry.predicted_output_binding import (
+            bind_predicted_output,
+        )
+
+        final_sequence_indices = (
+            outs.get("sequence_indices_I")
+            if f.get("final_output_uses_sequence_head", True)
+            and outs.get("sequence_logits_I") is not None
+            else None
+        )
+        final_output_bindings = [
+            bind_predicted_output(
+                f,
+                final_sequence_indices,
+                batch=b,
+                association_scheme=f.get("final_output_association_scheme", "dense"),
+            )
+            for b in range(len(X_L))
+        ]
         pre_geometry_repair = X_L.clone()
         adapter = None
         if self.enable_final_covalent_graph_refinement:
-            from rfd3.inference.symmetry.final_candidate_adapter import FinalCandidateAdapter, validate_refinement_scope
+            from rfd3.inference.symmetry.final_candidate_adapter import (
+                FinalCandidateAdapter,
+                validate_refinement_scope,
+            )
+
             validate_refinement_scope(self, f, len(X_L))
             if constraint_runtime is None:
                 raise ValueError("Final refinement requires the constraint runtime")
-            adapter = FinalCandidateAdapter(self, f, X_L, constraint_runtime,
-                graph_interface_topology, graph_interface_guidance_config,
-                graph_interface_patch_state, scaffold_core_topology,
-                scaffold_core_guidance_config or self._scaffold_core_guidance_config())
+            adapter = FinalCandidateAdapter(
+                self,
+                f,
+                X_L,
+                constraint_runtime,
+                graph_interface_topology,
+                graph_interface_guidance_config,
+                graph_interface_patch_state,
+                scaffold_core_topology,
+                scaffold_core_guidance_config or self._scaffold_core_guidance_config(),
+            )
         final_output_geometry_diagnostics = None
         peptide_geometry_repair_diagnostics = None
         covalent_geometry_repair_diagnostics = None
-        if self.enable_generated_peptide_geometry_repair and constraint_runtime is not None:
-            from rfd3.inference.symmetry.peptide_geometry_repair import repair_native_generated_peptides
-            from rfd3.inference.symmetry.graph_interface_guidance import graph_interface_proposal_acceptable
+        if (
+            self.enable_generated_peptide_geometry_repair
+            and constraint_runtime is not None
+        ):
+            from rfd3.inference.symmetry.graph_interface_guidance import (
+                graph_interface_proposal_acceptable,
+            )
+            from rfd3.inference.symmetry.peptide_geometry_repair import (
+                repair_native_generated_peptides,
+            )
+
             physical_baseline = X_L
             ca_guard = (
-                scaffold_geometry_guard(X_L, scaffold_core_topology,
-                    scaffold_core_guidance_config or self._scaffold_core_guidance_config())
-                if scaffold_core_topology is not None else None
+                scaffold_geometry_guard(
+                    X_L,
+                    scaffold_core_topology,
+                    scaffold_core_guidance_config
+                    or self._scaffold_core_guidance_config(),
+                )
+                if scaffold_core_topology is not None
+                else None
             )
+
             def physical_task_guard(candidate):
-                record_feasibility("physical_geometry_repair_candidate", candidate.detach().clone() if adapter is not None else candidate, step_num)
+                record_feasibility(
+                    "physical_geometry_repair_candidate",
+                    candidate.detach().clone() if adapter is not None else candidate,
+                    step_num,
+                )
                 ca = ca_guard(candidate) if ca_guard is not None else {"accepted": True}
                 if graph_interface_topology is not None:
-                    config = replace(graph_interface_guidance_config, contact_prior_weight=0.0)
-                    assignments = graph_interface_patch_state.assignments if graph_interface_patch_state is not None else None
-                    before = graph_interface_energy(physical_baseline, graph_interface_topology, config, patch_assignments=assignments)
-                    after = graph_interface_energy(candidate, graph_interface_topology, config, patch_assignments=assignments)
+                    config = replace(
+                        graph_interface_guidance_config, contact_prior_weight=0.0
+                    )
+                    assignments = (
+                        graph_interface_patch_state.assignments
+                        if graph_interface_patch_state is not None
+                        else None
+                    )
+                    before = graph_interface_energy(
+                        physical_baseline,
+                        graph_interface_topology,
+                        config,
+                        patch_assignments=assignments,
+                    )
+                    after = graph_interface_energy(
+                        candidate,
+                        graph_interface_topology,
+                        config,
+                        patch_assignments=assignments,
+                    )
                     decision = {}
-                    accepted = graph_interface_proposal_acceptable(before, after, config, decision=decision, evaluate_all=True)
-                    return {"accepted": bool(ca["accepted"] and accepted), "ca_guard": ca, "original_graph_acceptance": decision}
+                    accepted = graph_interface_proposal_acceptable(
+                        before, after, config, decision=decision, evaluate_all=True
+                    )
+                    return {
+                        "accepted": bool(ca["accepted"] and accepted),
+                        "ca_guard": ca,
+                        "original_graph_acceptance": decision,
+                    }
                 return {"accepted": bool(ca["accepted"]), "ca_guard": ca}
+
             record_feasibility("pre_peptide_geometry_repair", X_L, step_num)
             X_L, peptide_geometry_repair_diagnostics = repair_native_generated_peptides(
-                X_L, f,
-                projector=lambda candidate: constraint_runtime._project(candidate, label="Final generated peptide geometry repair"),
+                X_L,
+                f,
+                projector=lambda candidate: constraint_runtime._project(
+                    candidate, label="Final generated peptide geometry repair"
+                ),
                 candidate_validator=physical_task_guard,
             )
             peptide_sidechain_checks = []
-            for b,(bound,binding) in enumerate(final_output_bindings):
-                check = audit_bound_geometry(X_L[b:b+1], bound, pre_geometry_repair[b:b+1]) if bound is not None else {"accepted":False,"reason":binding["reason"]}
+            for b, (bound, binding) in enumerate(final_output_bindings):
+                check = (
+                    audit_bound_geometry(
+                        X_L[b : b + 1], bound, pre_geometry_repair[b : b + 1]
+                    )
+                    if bound is not None
+                    else {"accepted": False, "reason": binding["reason"]}
+                )
                 peptide_sidechain_checks.append(check)
                 if not check["accepted"]:
-                    X_L[b:b+1] = pre_geometry_repair[b:b+1]
-            peptide_geometry_repair_diagnostics["final_identity_sidechain_checks"] = peptide_sidechain_checks
+                    X_L[b : b + 1] = pre_geometry_repair[b : b + 1]
+            peptide_geometry_repair_diagnostics["final_identity_sidechain_checks"] = (
+                peptide_sidechain_checks
+            )
             if not all(c["accepted"] for c in peptide_sidechain_checks):
-                peptide_geometry_repair_diagnostics.update(applied=False, absolute_backbone_passed=False, reason="final_identity_sidechain_guard_rejected")
-            record_feasibility("post_peptide_geometry_repair", X_L, step_num, diagnostic=peptide_geometry_repair_diagnostics)
-            if self.enable_generated_covalent_geometry_repair and (
-                not peptide_geometry_repair_diagnostics.get("absolute_backbone_passed", False)
-                or (self.enable_final_covalent_graph_refinement and any(
-                    not check.get("absolute_sidechain_geometry_passed", False)
-                    or check.get("nonadjacent_allheavy_clash_pair_count", 0) != 0
-                    for check in peptide_sidechain_checks
-                ))
-            ):
-                from rfd3.inference.symmetry.covalent_geometry_repair import repair_native_covalent_geometry
-                record_feasibility("pre_covalent_geometry_repair", X_L, step_num)
-                X_L, covalent_geometry_repair_diagnostics = repair_native_covalent_geometry(
-                    X_L, f,
-                    projector=lambda candidate: constraint_runtime._project(candidate, label="Final generated covalent geometry repair"),
-                    candidate_validator=physical_task_guard,
-                    candidate_transformer=adapter.transform if adapter is not None else None,
-                    per_sample_candidate_validator=adapter.validate_original_policy if adapter is not None else None,
-                    sequence_indices=final_sequence_indices,
-                    association_scheme=f.get("final_output_association_scheme", "dense"),
-                    require_absolute_clearance=self.enable_final_covalent_graph_refinement,
+                peptide_geometry_repair_diagnostics.update(
+                    applied=False,
+                    absolute_backbone_passed=False,
+                    reason="final_identity_sidechain_guard_rejected",
                 )
-                record_feasibility("post_covalent_geometry_repair", X_L, step_num, diagnostic=covalent_geometry_repair_diagnostics)
+            record_feasibility(
+                "post_peptide_geometry_repair",
+                X_L,
+                step_num,
+                diagnostic=peptide_geometry_repair_diagnostics,
+            )
+            if self.enable_generated_covalent_geometry_repair and (
+                not peptide_geometry_repair_diagnostics.get(
+                    "absolute_backbone_passed", False
+                )
+                or (
+                    self.enable_final_covalent_graph_refinement
+                    and any(
+                        not check.get("absolute_sidechain_geometry_passed", False)
+                        or check.get("nonadjacent_allheavy_clash_pair_count", 0) != 0
+                        for check in peptide_sidechain_checks
+                    )
+                )
+            ):
+                from rfd3.inference.symmetry.covalent_geometry_repair import (
+                    repair_native_covalent_geometry,
+                )
+
+                record_feasibility("pre_covalent_geometry_repair", X_L, step_num)
+                X_L, covalent_geometry_repair_diagnostics = (
+                    repair_native_covalent_geometry(
+                        X_L,
+                        f,
+                        projector=lambda candidate: constraint_runtime._project(
+                            candidate, label="Final generated covalent geometry repair"
+                        ),
+                        candidate_validator=physical_task_guard,
+                        candidate_transformer=adapter.transform
+                        if adapter is not None
+                        else None,
+                        per_sample_candidate_validator=adapter.validate_original_policy
+                        if adapter is not None
+                        else None,
+                        sequence_indices=final_sequence_indices,
+                        association_scheme=f.get(
+                            "final_output_association_scheme", "dense"
+                        ),
+                        require_absolute_clearance=self.enable_final_covalent_graph_refinement,
+                    )
+                )
+                record_feasibility(
+                    "post_covalent_geometry_repair",
+                    X_L,
+                    step_num,
+                    diagnostic=covalent_geometry_repair_diagnostics,
+                )
 
         record_feasibility("pre_finalize", X_L, step_num)
-        from rfd3.inference.symmetry.final_output_geometry import finalize_generated_output
+        from rfd3.inference.symmetry.final_output_geometry import (
+            finalize_generated_output,
+        )
+
         def final_output_projector(candidate):
             if constraint_runtime is not None:
                 if adapter is not None:
                     return adapter.prepare_final(candidate)
                 return constraint_runtime.finalize(candidate)
             if torch.any(is_motif_atom_with_fixed_coord) and self.allow_realignment:
-                return self._finalize_with_fixed_motif(candidate, coord_atom_lvl_to_be_noised, is_motif_atom_with_fixed_coord, f)
+                return self._finalize_with_fixed_motif(
+                    candidate,
+                    coord_atom_lvl_to_be_noised,
+                    is_motif_atom_with_fixed_coord,
+                    f,
+                )
             return candidate
+
         X_L, final_output_geometry_diagnostics = finalize_generated_output(
-            X_L, pre_geometry_repair, final_output_bindings,
+            X_L,
+            pre_geometry_repair,
+            final_output_bindings,
             finalizer=final_output_projector,
             isolate_batches=adapter is not None,
             peptide_diagnostics=peptide_geometry_repair_diagnostics,
@@ -1948,9 +2132,17 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
 
         if adapter is not None:
             X_L = constraint_runtime.finalize_verified(X_L)
-            adapter.bind_final_diagnostics(X_L, final_output_geometry_diagnostics,
-                covalent_geometry_repair_diagnostics)
-        return X_L, final_output_geometry_diagnostics, peptide_geometry_repair_diagnostics, covalent_geometry_repair_diagnostics
+            adapter.bind_final_diagnostics(
+                X_L,
+                final_output_geometry_diagnostics,
+                covalent_geometry_repair_diagnostics,
+            )
+        return (
+            X_L,
+            final_output_geometry_diagnostics,
+            peptide_geometry_repair_diagnostics,
+            covalent_geometry_repair_diagnostics,
+        )
 
     def sample_diffusion_like_af3(
         self,
@@ -1968,7 +2160,10 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         **_,
     ) -> dict[str, Any]:
         if self.enable_final_covalent_graph_refinement:
-            from rfd3.inference.symmetry.final_candidate_adapter import validate_refinement_scope
+            from rfd3.inference.symmetry.final_candidate_adapter import (
+                validate_refinement_scope,
+            )
+
             validate_refinement_scope(self, f, diffusion_batch_size)
         # Motif setup to recenter the motif at every step
         is_motif_atom_with_fixed_coord = torch.as_tensor(
@@ -1992,14 +2187,23 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             representative_context = build_representative_monomer(
                 f, coord_atom_lvl_to_be_noised
             )
-            representative_context = replace(representative_context, hidden_policy=self.representative_hidden_policy)
+            representative_context = replace(
+                representative_context, hidden_policy=self.representative_hidden_policy
+            )
             representative_kwargs["representative_context"] = representative_context
 
         atom_pair_bias_cache = None
-        legacy_pair_cache = (representative_context is not None
-                             and representative_context.hidden_policy == "decoder_cached")
-        if (self.cache_static_atom_pair_bias or legacy_pair_cache) and "chunked_pairwise_embedder" not in initializer_outputs:
-            from rfd3.model.layers.representative_attention import StaticAtomPairBiasCache
+        legacy_pair_cache = (
+            representative_context is not None
+            and representative_context.hidden_policy == "decoder_cached"
+        )
+        if (
+            self.cache_static_atom_pair_bias or legacy_pair_cache
+        ) and "chunked_pairwise_embedder" not in initializer_outputs:
+            from rfd3.model.layers.representative_attention import (
+                StaticAtomPairBiasCache,
+            )
+
             # Sampling-run lifetime: never reuse initializer features across poses.
             atom_pair_bias_cache = (
                 representative_context.atom_pair_bias_cache
@@ -2037,9 +2241,13 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         partial_cylindrical_conditioning_diagnostics = []
         if self.enable_partial_cylindrical_network_conditioning:
             if local_symmetry_context is not None or f_ref is not None:
-                raise ValueError("Experimental partial cylindrical conditioning currently requires explicit_all_copy without classifier-free guidance")
+                raise ValueError(
+                    "Experimental partial cylindrical conditioning currently requires explicit_all_copy without classifier-free guidance"
+                )
             if feature_initializer is None:
-                raise ValueError("Experimental partial cylindrical conditioning requires the model initializer callback")
+                raise ValueError(
+                    "Experimental partial cylindrical conditioning requires the model initializer callback"
+                )
 
         fixed_target = coord_atom_lvl_to_be_noised.clone()
         motif_mobility_controller = None
@@ -2070,14 +2278,21 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     "explicit_all_copy, exact orbit-average state and coupled noise"
                 )
             if "partial_t" not in f:
-                raise ValueError("Explicit scaffold contracts require complete-template partial diffusion")
-            if (mobile_orbit_count or self.enable_orbit_rigid_motif_mobility) and f.get("mosaic_reference_transport") is None:
-                raise ValueError("Mobile complete seeds require a validated coupled reference transport plan")
+                raise ValueError(
+                    "Explicit scaffold contracts require complete-template partial diffusion"
+                )
+            if (mobile_orbit_count or self.enable_orbit_rigid_motif_mobility) and f.get(
+                "mosaic_reference_transport"
+            ) is None:
+                raise ValueError(
+                    "Mobile complete seeds require a validated coupled reference transport plan"
+                )
             if float(self.interface_seed_compactness_weight) > 0.0:
-                raise ValueError("Legacy seed compactness cannot be combined with an explicit scaffold contract")
-        route_guidance_active = (
-            reference_scaffold_active
-            or bool(self.enable_generated_cross_chain_topology_guidance)
+                raise ValueError(
+                    "Legacy seed compactness cannot be combined with an explicit scaffold contract"
+                )
+        route_guidance_active = reference_scaffold_active or bool(
+            self.enable_generated_cross_chain_topology_guidance
         )
         scaffold_core_active = (
             float(self.scaffold_core_intra_chain_weight) > 0.0
@@ -2140,13 +2355,22 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             if reference_scaffold_active:
                 reference = scaffold_core_topology.scaffold_contract
                 if reference is None:
-                    raise ValueError("Explicit scaffold contract was not bound to runtime coordinates")
+                    raise ValueError(
+                        "Explicit scaffold contract was not bound to runtime coordinates"
+                    )
                 initial_ca = fixed_target[0, reference.ca_atom_indices]
                 tolerance = reference.contract["limits"]["geometry_tolerance"]
-                if not torch.isfinite(initial_ca).all() or bool(torch.any(
-                    torch.linalg.vector_norm(initial_ca - reference.reference_ca, dim=-1) > tolerance
-                )):
-                    raise ValueError("Partial-diffusion input does not preserve the complete scaffold reference")
+                if not torch.isfinite(initial_ca).all() or bool(
+                    torch.any(
+                        torch.linalg.vector_norm(
+                            initial_ca - reference.reference_ca, dim=-1
+                        )
+                        > tolerance
+                    )
+                ):
+                    raise ValueError(
+                        "Partial-diffusion input does not preserve the complete scaffold reference"
+                    )
                 # An explicit validated contract is mandatory even when the
                 # historical straight-route switch/compiled links are absent.
                 scaffold_core_guidance_config = replace(
@@ -2158,7 +2382,10 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 from rfd3.inference.symmetry.scaffold_transport import (
                     ScaffoldReferenceTransport,
                 )
-                reference_transport = ScaffoldReferenceTransport(f, scaffold_core_topology)
+
+                reference_transport = ScaffoldReferenceTransport(
+                    f, scaffold_core_topology
+                )
             ranked_logger.info(
                 "Scaffold intra/inter guidance initialized: "
                 f"chains={len(scaffold_core_topology.chains)}, "
@@ -2434,12 +2661,15 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                                 additional_state_energy=core_state_energy,
                                 proposal_selection_seed=int(torch.initial_seed()),
                                 candidate_validator=(
-                                    transported_candidate_validator or scaffold_geometry_guard(
+                                    transported_candidate_validator
+                                    or scaffold_geometry_guard(
                                         proposal_coordinates,
                                         scaffold_core_topology,
                                         scaffold_core_guidance_config
                                         or self._scaffold_core_guidance_config(),
-                                    ) if scaffold_core_topology is not None else None
+                                    )
+                                    if scaffold_core_topology is not None
+                                    else None
                                 ),
                                 candidate_state_resolver=transported_state_resolver,
                             )
@@ -2477,7 +2707,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                                     )
                                 else:
                                     candidate_state = torch.where(
-                                        scaffold_core_topology.generated_atom_mask[:, None],
+                                        scaffold_core_topology.generated_atom_mask[
+                                            :, None
+                                        ],
                                         proposal_coordinates[0],
                                         candidate_target,
                                     )
@@ -2503,10 +2735,13 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                         if core_pose_energy is not None:
                             scaffold_update_arguments["pose_energy"] = core_pose_energy
                         if transported_state_resolver is not None:
-                            scaffold_update_arguments["candidate_state_resolver"] = transported_state_resolver
+                            scaffold_update_arguments["candidate_state_resolver"] = (
+                                transported_state_resolver
+                            )
                         if scaffold_core_topology is not None:
                             scaffold_update_arguments["candidate_validator"] = (
-                                transported_candidate_validator or scaffold_geometry_guard(
+                                transported_candidate_validator
+                                or scaffold_geometry_guard(
                                     proposal_coordinates,
                                     scaffold_core_topology,
                                     scaffold_core_guidance_config
@@ -2529,23 +2764,35 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
 
                 proposal_hook = legacy_proposal_hook
                 if reference_transport is not None:
+
                     def proposal_hook(proposal_coordinates, progress):
                         nonlocal motif_mobility_controller, graph_interface_patch_state
-                        nonlocal graph_interface_diagnostics, scaffold_core_topology, scaffold_core_guidance_config
+                        nonlocal \
+                            graph_interface_diagnostics, \
+                            scaffold_core_topology, \
+                            scaffold_core_guidance_config
                         # Controllers score the same transported coordinates
                         # as the final transaction, retaining their objectives
                         # and bounds. Their mutable state is isolated until the
                         # coupled seed/reference/generated transaction is accepted.
                         before_reference = (
-                            reference_transport.reference, reference_transport.transforms,
-                            reference_transport.motions, len(reference_transport.accepted),
-                            len(reference_transport.proposal_attempts), len(reference_transport.rejected),
+                            reference_transport.reference,
+                            reference_transport.transforms,
+                            reference_transport.motions,
+                            len(reference_transport.accepted),
+                            len(reference_transport.proposal_attempts),
+                            len(reference_transport.rejected),
                         )
 
                         def restore_reference():
-                            (reference_transport.reference, reference_transport.transforms,
-                             reference_transport.motions, accepted_count, attempt_count,
-                             rejected_count) = before_reference
+                            (
+                                reference_transport.reference,
+                                reference_transport.transforms,
+                                reference_transport.motions,
+                                accepted_count,
+                                attempt_count,
+                                rejected_count,
+                            ) = before_reference
                             del reference_transport.accepted[accepted_count:]
                             del reference_transport.proposal_attempts[attempt_count:]
                             del reference_transport.rejected[rejected_count:]
@@ -2556,30 +2803,50 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                             old_diagnostics = graph_interface_diagnostics
                             old_topology = scaffold_core_topology
                             old_config = scaffold_core_guidance_config
+
                             def transport_projector(candidate, target):
                                 proposal_features = dict(f)
                                 self._synchronize_mobile_motif_conditioning(
-                                    proposal_features, target, is_motif_atom_with_fixed_coord)
+                                    proposal_features,
+                                    target,
+                                    is_motif_atom_with_fixed_coord,
+                                )
                                 projector = self._joint_projector(proposal_features)
-                                result = projector.project(candidate, constraint_target=target,
-                                    constraint_mask=is_motif_atom_with_fixed_coord, restore=True,
-                                    label="Coupled scaffold reference transport")
+                                result = projector.project(
+                                    candidate,
+                                    constraint_target=target,
+                                    constraint_mask=is_motif_atom_with_fixed_coord,
+                                    restore=True,
+                                    label="Coupled scaffold reference transport",
+                                )
                                 if constraint_runtime.cylindrical_projector is not None:
-                                    result = constraint_runtime.cylindrical_projector.project(result)
-                                    projector.validate_closure(result, "Transport after cylindrical projection")
+                                    result = constraint_runtime.cylindrical_projector.project(
+                                        result
+                                    )
+                                    projector.validate_closure(
+                                        result, "Transport after cylindrical projection"
+                                    )
                                 return result
 
-                            transported_validator = reference_transport.candidate_validator(
-                                proposal_coordinates,
-                                projector=transport_projector,
-                                geometry_guard=scaffold_geometry_guard(
-                                    proposal_coordinates, old_topology,
-                                    replace(old_config, routing_ownership_weight=0.0),
-                                ),
+                            transported_validator = (
+                                reference_transport.candidate_validator(
+                                    proposal_coordinates,
+                                    projector=transport_projector,
+                                    geometry_guard=scaffold_geometry_guard(
+                                        proposal_coordinates,
+                                        old_topology,
+                                        replace(
+                                            old_config, routing_ownership_weight=0.0
+                                        ),
+                                    ),
+                                )
                             )
+
                             def transported_state_resolver(target, scaffold):
                                 return reference_transport.candidate_coordinates(
-                                    target, scaffold, projector=transport_projector,
+                                    target,
+                                    scaffold,
+                                    projector=transport_projector,
                                     before=proposal_coordinates[0],
                                 )
 
@@ -2588,12 +2855,20 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                             # registry identical to the exact projector's registry.
                             candidate_controller = copy.deepcopy(
                                 old_controller,
-                                {id(old_controller.sym_transforms): old_controller.sym_transforms},
+                                {
+                                    id(
+                                        old_controller.sym_transforms
+                                    ): old_controller.sym_transforms
+                                },
                             )
                             candidate_patch = copy.deepcopy(old_patch)
                             candidate_diagnostics = list(old_diagnostics)
-                            candidate_topology = replace(old_topology, scaffold_contract=None)
-                            candidate_config = replace(old_config, routing_ownership_weight=0.0)
+                            candidate_topology = replace(
+                                old_topology, scaffold_contract=None
+                            )
+                            candidate_config = replace(
+                                old_config, routing_ownership_weight=0.0
+                            )
                             try:
                                 motif_mobility_controller = candidate_controller
                                 graph_interface_patch_state = candidate_patch
@@ -2601,7 +2876,8 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                                 scaffold_core_topology = candidate_topology
                                 scaffold_core_guidance_config = candidate_config
                                 proposal = legacy_proposal_hook(
-                                    proposal_coordinates, progress,
+                                    proposal_coordinates,
+                                    progress,
                                     transported_candidate_validator=transported_validator,
                                     transported_state_resolver=transported_state_resolver,
                                 )
@@ -2616,25 +2892,39 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                                 scaffold_core_guidance_config = old_config
                             if not proposal.applied:
                                 reference_transport.record_proposal_attempt(
-                                    progress=progress, before=old_controller,
-                                    after=candidate_controller, proposed=False,
-                                    committed=False, reason="proposal_generator_did_not_apply",
+                                    progress=progress,
+                                    before=old_controller,
+                                    after=candidate_controller,
+                                    proposed=False,
+                                    committed=False,
+                                    reason="proposal_generator_did_not_apply",
                                 )
                                 return ConstraintProposalResult(
-                                    target=constraint_runtime.fixed_target, applied=False,
+                                    target=constraint_runtime.fixed_target,
+                                    applied=False,
                                     rollback=restore_reference,
                                 )
                             try:
-                                prepared = reference_transport.prepare(proposal_coordinates, proposal, projector=transport_projector)
+                                prepared = reference_transport.prepare(
+                                    proposal_coordinates,
+                                    proposal,
+                                    projector=transport_projector,
+                                )
                             except ValueError as error:
-                                reference_transport.rejected.append({"progress": float(progress), "reason": str(error)})
+                                reference_transport.rejected.append(
+                                    {"progress": float(progress), "reason": str(error)}
+                                )
                                 reference_transport.record_proposal_attempt(
-                                    progress=progress, before=old_controller,
-                                    after=candidate_controller, proposed=True,
-                                    committed=False, reason=str(error),
+                                    progress=progress,
+                                    before=old_controller,
+                                    after=candidate_controller,
+                                    proposed=True,
+                                    committed=False,
+                                    reason=str(error),
                                 )
                                 return ConstraintProposalResult(
-                                    target=constraint_runtime.fixed_target, applied=False,
+                                    target=constraint_runtime.fixed_target,
+                                    applied=False,
                                     rollback=restore_reference,
                                 )
                             old_features = dict(f)
@@ -2642,39 +2932,71 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
 
                             def validate_final(candidate, target):
                                 if not torch.equal(candidate, prepared[0]):
-                                    raise ValueError("Runtime changed the scored transport candidate")
+                                    raise ValueError(
+                                        "Runtime changed the scored transport candidate"
+                                    )
                                 _, _, _, guard = reference_transport._restore_geometry(
-                                    proposal_coordinates[0], candidate[0], prepared[1], target[0], None,
+                                    proposal_coordinates[0],
+                                    candidate[0],
+                                    prepared[1],
+                                    target[0],
+                                    None,
                                 )
                                 physical = scaffold_geometry_guard(
-                                    proposal_coordinates, old_topology,
+                                    proposal_coordinates,
+                                    old_topology,
                                     replace(old_config, routing_ownership_weight=0.0),
                                 )(candidate)
                                 if not guard["passed"] or not physical["accepted"]:
-                                    raise ValueError("Final transport candidate fails geometry guards")
+                                    raise ValueError(
+                                        "Final transport candidate fails geometry guards"
+                                    )
 
                             def commit():
-                                nonlocal motif_mobility_controller, graph_interface_patch_state
-                                nonlocal graph_interface_diagnostics, scaffold_core_topology
+                                nonlocal \
+                                    motif_mobility_controller, \
+                                    graph_interface_patch_state
+                                nonlocal \
+                                    graph_interface_diagnostics, \
+                                    scaffold_core_topology
                                 reference_transport.commit(prepared, progress=progress)
                                 reference_transport.record_proposal_attempt(
-                                    progress=progress, before=old_controller,
-                                    after=candidate_controller, proposed=True, committed=True,
+                                    progress=progress,
+                                    before=old_controller,
+                                    after=candidate_controller,
+                                    proposed=True,
+                                    committed=True,
                                 )
                                 motif_mobility_controller = candidate_controller
                                 graph_interface_patch_state = candidate_patch
                                 graph_interface_diagnostics = candidate_diagnostics
-                                scaffold_core_topology = replace(old_topology, scaffold_contract=reference_transport.reference)
-                                f["mosaic_scaffold_contract"] = reference_transport.reference.contract
+                                scaffold_core_topology = replace(
+                                    old_topology,
+                                    scaffold_contract=reference_transport.reference,
+                                )
+                                f["mosaic_scaffold_contract"] = (
+                                    reference_transport.reference.contract
+                                )
 
                             def rollback():
-                                nonlocal motif_mobility_controller, graph_interface_patch_state
-                                nonlocal graph_interface_diagnostics, scaffold_core_topology
-                                (reference_transport.reference, reference_transport.transforms,
-                                 reference_transport.motions, accepted_count, attempt_count,
-                                 rejected_count) = old_reference_state
+                                nonlocal \
+                                    motif_mobility_controller, \
+                                    graph_interface_patch_state
+                                nonlocal \
+                                    graph_interface_diagnostics, \
+                                    scaffold_core_topology
+                                (
+                                    reference_transport.reference,
+                                    reference_transport.transforms,
+                                    reference_transport.motions,
+                                    accepted_count,
+                                    attempt_count,
+                                    rejected_count,
+                                ) = old_reference_state
                                 del reference_transport.accepted[accepted_count:]
-                                del reference_transport.proposal_attempts[attempt_count:]
+                                del reference_transport.proposal_attempts[
+                                    attempt_count:
+                                ]
                                 del reference_transport.rejected[rejected_count:]
                                 motif_mobility_controller = old_controller
                                 graph_interface_patch_state = old_patch
@@ -2684,15 +3006,20 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                                 f.update(old_features)
 
                             return ConstraintProposalResult(
-                                target=proposal.target, coordinates=prepared[0], applied=True,
-                                coordinates_final=True, validate_final=validate_final,
-                                commit=commit, rollback=rollback,
+                                target=proposal.target,
+                                coordinates=prepared[0],
+                                applied=True,
+                                coordinates_final=True,
+                                validate_final=validate_final,
+                                commit=commit,
+                                rollback=rollback,
                             )
                         except BaseException:
                             restore_reference()
                             raise
 
                 else:
+
                     def proposal_hook(proposal_coordinates, progress):
                         # The full-noise controller retains its established
                         # in-place success/diagnostic behavior. On any failure
@@ -2706,7 +3033,8 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                         patch_state = graph_interface_patch_state
                         patch_snapshot = (
                             copy.deepcopy(patch_state.__dict__)
-                            if patch_state is not None else None
+                            if patch_state is not None
+                            else None
                         )
                         diagnostics_count = len(graph_interface_diagnostics)
                         old_features = dict(f)
@@ -2720,7 +3048,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                             f.update(old_features)
 
                         try:
-                            proposal = legacy_proposal_hook(proposal_coordinates, progress)
+                            proposal = legacy_proposal_hook(
+                                proposal_coordinates, progress
+                            )
                             return replace(proposal, rollback=rollback)
                         except BaseException:
                             rollback()
@@ -2750,7 +3080,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 synchronize_conditioning=conditioning_synchronizer,
                 proposal_projector_factory=(
                     lambda target: self._proposal_joint_projector(
-                        f, target, is_motif_atom_with_fixed_coord,
+                        f,
+                        target,
+                        is_motif_atom_with_fixed_coord,
                     )
                 ),
             )
@@ -2775,10 +3107,20 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 is_motif_atom_with_fixed_coord=(is_motif_atom_with_fixed_coord),
             )  # (D, L, 3)
 
-        from rfd3.inference.symmetry.phase_feasibility_trace import PhaseFeasibilityTrace
-        feasibility_trace = PhaseFeasibilityTrace.from_environment(seed=torch.initial_seed())
-        from rfd3.inference.symmetry.interface_observation_trace import InterfaceObservationTrace
-        interface_observation = InterfaceObservationTrace.from_environment(seed=torch.initial_seed(), features=f)
+        from rfd3.inference.symmetry.phase_feasibility_trace import (
+            PhaseFeasibilityTrace,
+        )
+
+        feasibility_trace = PhaseFeasibilityTrace.from_environment(
+            seed=torch.initial_seed()
+        )
+        from rfd3.inference.symmetry.interface_observation_trace import (
+            InterfaceObservationTrace,
+        )
+
+        interface_observation = InterfaceObservationTrace.from_environment(
+            seed=torch.initial_seed(), features=f
+        )
         scaffold_feasibility_diagnostics = []
 
         def enforce_scaffold_feasibility(stage, coordinates, step):
@@ -2786,20 +3128,42 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 return coordinates
             # Legacy CA-only references retain their existing sampler behavior.
             # Complete-backbone feasibility requires the explicit v2 binding.
-            if (scaffold_core_topology is not None
-                    and scaffold_core_topology.scaffold_contract is not None
-                    and scaffold_core_topology.scaffold_contract.backbone_atom_indices is None):
+            if (
+                scaffold_core_topology is not None
+                and scaffold_core_topology.scaffold_contract is not None
+                and scaffold_core_topology.scaffold_contract.backbone_atom_indices
+                is None
+            ):
                 return coordinates
-            from rfd3.inference.symmetry.contract_feasibility import project_explicit_scaffold_feasibility
-            if constraint_runtime is None or scaffold_core_topology is None:
-                raise RuntimeError("Explicit scaffold feasibility requires the hard runtime and topology")
-            candidate, diagnostic = project_explicit_scaffold_feasibility(
-                coordinates, scaffold_core_topology,
-                projector=lambda value: constraint_runtime._project(value, label=f"Scaffold feasibility {stage} step {step}"),
+            from rfd3.inference.symmetry.contract_feasibility import (
+                project_explicit_scaffold_feasibility,
             )
-            diagnostic.update(stage=stage, step_num=step, coordinate_space="clean_prediction" if stage == "model_prediction" else "final_noise_zero_state")
+
+            if constraint_runtime is None or scaffold_core_topology is None:
+                raise RuntimeError(
+                    "Explicit scaffold feasibility requires the hard runtime and topology"
+                )
+            candidate, diagnostic = project_explicit_scaffold_feasibility(
+                coordinates,
+                scaffold_core_topology,
+                projector=lambda value: constraint_runtime._project(
+                    value, label=f"Scaffold feasibility {stage} step {step}"
+                ),
+            )
+            diagnostic.update(
+                stage=stage,
+                step_num=step,
+                coordinate_space="clean_prediction"
+                if stage == "model_prediction"
+                else "final_noise_zero_state",
+            )
             scaffold_feasibility_diagnostics.append(diagnostic)
-            record_feasibility("post_scaffold_feasibility_" + stage, candidate, step, diagnostic=diagnostic)
+            record_feasibility(
+                "post_scaffold_feasibility_" + stage,
+                candidate,
+                step,
+                diagnostic=diagnostic,
+            )
             return candidate
 
         def record_feasibility(stage, coordinates, step=-1, **extra):
@@ -2807,8 +3171,12 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 interface_observation.record(stage, coordinates, step=step, **extra)
             if feasibility_trace is not None and scaffold_core_topology is not None:
                 feasibility_trace.record(
-                    stage, coordinates, reference=scaffold_core_topology.scaffold_contract,
-                    fixed_mask=is_motif_atom_with_fixed_coord, step=step, **extra,
+                    stage,
+                    coordinates,
+                    reference=scaffold_core_topology.scaffold_contract,
+                    fixed_mask=is_motif_atom_with_fixed_coord,
+                    step=step,
+                    **extra,
                 )
 
         record_feasibility("initial_noisy_state", X_L)
@@ -2851,7 +3219,13 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             epsilon_L = (
                 self.noise_scale
                 * torch.sqrt(torch.square(t_hat) - torch.square(c_t_minus_1))
-                * torch.normal(mean=0.0, std=1.0, size=X_L.shape, device=X_L.device, dtype=X_L.dtype)
+                * torch.normal(
+                    mean=0.0,
+                    std=1.0,
+                    size=X_L.shape,
+                    device=X_L.device,
+                    dtype=X_L.dtype,
+                )
             )
             if self.symmetry_noise_mode == "coupled":
                 epsilon_L = expand_symmetry_coupled_displacements(
@@ -2871,16 +3245,26 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             )
 
             if self.enable_partial_cylindrical_network_conditioning:
-                from rfd3.inference.symmetry.partial_cylindrical_conditioning import condition_partial_cylindrical_cas
+                from rfd3.inference.symmetry.partial_cylindrical_conditioning import (
+                    condition_partial_cylindrical_cas,
+                )
+
                 X_noisy_L, denoiser_f, observation = condition_partial_cylindrical_cas(
-                    X_noisy_L, f,
-                    target_ca_distance=float(self.generated_polymer_continuity_target_ca_distance),
+                    X_noisy_L,
+                    f,
+                    target_ca_distance=float(
+                        self.generated_polymer_continuity_target_ca_distance
+                    ),
                     ca_tolerance=float(self.generated_polymer_continuity_tolerance),
                 )
                 observation["step_num"] = step_num
                 partial_cylindrical_conditioning_diagnostics.append(observation)
                 if observation["applicable"]:
-                    self._assert_symmetry_orbit_closed(X_noisy_L, f, label=f"Partial cylindrical conditional observations at step {step_num}")
+                    self._assert_symmetry_orbit_closed(
+                        X_noisy_L,
+                        f,
+                        label=f"Partial cylindrical conditional observations at step {step_num}",
+                    )
                     initializer_outputs = feature_initializer(denoiser_f)
 
             # Denoise either the complete assembly or the bounded local view.
@@ -2953,7 +3337,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     )
             if "X_L" in outs:
                 record_feasibility("raw_denoiser_prediction", outs["X_L"], step_num)
-                outs["X_L"] = enforce_scaffold_feasibility("model_prediction", outs["X_L"], step_num)
+                outs["X_L"] = enforce_scaffold_feasibility(
+                    "model_prediction", outs["X_L"], step_num
+                )
             if "X_L" in outs and constraint_runtime is not None:
                 outs["X_L"] = constraint_runtime.process_model_prediction(
                     outs["X_L"],
@@ -3040,7 +3426,15 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     config=graph_interface_guidance_config,
                     projector=graph_projector,
                     patch_state=graph_interface_patch_state,
-                    observer=(lambda stage, coordinates, **extra: interface_observation.record(stage, coordinates, step=step_num, **extra)) if interface_observation is not None else None,
+                    observer=(
+                        lambda stage,
+                        coordinates,
+                        **extra: interface_observation.record(
+                            stage, coordinates, step=step_num, **extra
+                        )
+                    )
+                    if interface_observation is not None
+                    else None,
                     candidate_validator=(
                         scaffold_geometry_guard(
                             X_denoised_L,
@@ -3056,7 +3450,14 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     step_num=step_num, coordinate_space="denoised_prediction"
                 )
                 graph_interface_diagnostics.append(interface_step)
-                record_feasibility("post_graph_guidance", X_denoised_L if interface_step.get("coordinate_space") == "denoised_prediction" else X_L, step_num, diagnostic=interface_step)
+                record_feasibility(
+                    "post_graph_guidance",
+                    X_denoised_L
+                    if interface_step.get("coordinate_space") == "denoised_prediction"
+                    else X_L,
+                    step_num,
+                    diagnostic=interface_step,
+                )
 
             if scaffold_core_active:
                 if scaffold_core_topology is None:
@@ -3109,12 +3510,17 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             # Only the denoised estimate is corrected; the diffusion noise law
             # and the noisy state are left to the existing sampler.
             if route_guidance_active:
-                if scaffold_core_topology is None or scaffold_core_guidance_config is None:
+                if (
+                    scaffold_core_topology is None
+                    or scaffold_core_guidance_config is None
+                ):
                     raise RuntimeError("Generated route topology was not initialized")
                 X_denoised_L, route_step = apply_generated_route_guidance(
-                    X_denoised_L, scaffold_core_topology,
+                    X_denoised_L,
+                    scaffold_core_topology,
                     progress=step_num / max(len(noise_schedule) - 2, 1),
-                    config=scaffold_core_guidance_config, projector=core_projector,
+                    config=scaffold_core_guidance_config,
+                    projector=core_projector,
                 )
                 route_step["step_num"] = step_num
                 generated_route_diagnostics.append(route_step)
@@ -3172,6 +3578,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         # Repair the actual final state before packing polish. Diffusion can
         # reintroduce violations after a locally guarded guidance step.
         if polymer_continuity_active and scaffold_core_topology is not None:
+
             def geometry_projector(candidate):
                 if constraint_runtime is not None:
                     return constraint_runtime.project_post_guidance(
@@ -3182,15 +3589,27 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 )
 
             X_L, final_geometry_restoration = restore_generated_geometry(
-                X_L, scaffold_core_topology,
+                X_L,
+                scaffold_core_topology,
                 replace(
-                    scaffold_core_guidance_config or self._scaffold_core_guidance_config(),
-                    backbone_distance=float(self.generated_polymer_continuity_target_ca_distance),
-                    backbone_tolerance=float(self.generated_polymer_continuity_tolerance),
+                    scaffold_core_guidance_config
+                    or self._scaffold_core_guidance_config(),
+                    backbone_distance=float(
+                        self.generated_polymer_continuity_target_ca_distance
+                    ),
+                    backbone_tolerance=float(
+                        self.generated_polymer_continuity_tolerance
+                    ),
                 ),
                 projector=geometry_projector,
                 iterations=int(self.generated_polymer_continuity_iterations),
-                observer=(lambda stage, coordinates, iteration, **extra: record_feasibility(stage, coordinates, iteration, **extra)) if feasibility_trace is not None else None,
+                observer=(
+                    lambda stage, coordinates, iteration, **extra: record_feasibility(
+                        stage, coordinates, iteration, **extra
+                    )
+                )
+                if feasibility_trace is not None
+                else None,
             )
             record_feasibility("post_final_geometry_restoration", X_L, step_num)
 
@@ -3280,7 +3699,15 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     config=graph_interface_guidance_config,
                     projector=graph_projector,
                     patch_state=graph_interface_patch_state,
-                    observer=(lambda stage, coordinates, **extra: interface_observation.record(stage, coordinates, step=step_num, **extra)) if interface_observation is not None else None,
+                    observer=(
+                        lambda stage,
+                        coordinates,
+                        **extra: interface_observation.record(
+                            stage, coordinates, step=step_num, **extra
+                        )
+                    )
+                    if interface_observation is not None
+                    else None,
                     candidate_validator=(
                         scaffold_geometry_guard(
                             X_L,
@@ -3301,7 +3728,14 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     }
                 )
                 graph_interface_diagnostics.append(interface_step)
-                record_feasibility("post_graph_guidance", X_denoised_L if interface_step.get("coordinate_space") == "denoised_prediction" else X_L, step_num, diagnostic=interface_step)
+                record_feasibility(
+                    "post_graph_guidance",
+                    X_denoised_L
+                    if interface_step.get("coordinate_space") == "denoised_prediction"
+                    else X_L,
+                    step_num,
+                    diagnostic=interface_step,
+                )
 
         if polymer_continuity_active:
             if scaffold_core_topology is None:
@@ -3351,12 +3785,26 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             polymer_continuity_diagnostics.append(final_continuity_step)
             record_feasibility("post_final_continuity", X_L, step_num)
 
-        X_L, final_output_geometry_diagnostics, peptide_geometry_repair_diagnostics, covalent_geometry_repair_diagnostics = self._finalize_physical_output(
-            X_L, f, outs, constraint_runtime, scaffold_core_topology,
-            scaffold_core_guidance_config, graph_interface_topology,
-            graph_interface_guidance_config, graph_interface_patch_state,
-            record_feasibility, step_num, is_motif_atom_with_fixed_coord,
-            coord_atom_lvl_to_be_noised)
+        (
+            X_L,
+            final_output_geometry_diagnostics,
+            peptide_geometry_repair_diagnostics,
+            covalent_geometry_repair_diagnostics,
+        ) = self._finalize_physical_output(
+            X_L,
+            f,
+            outs,
+            constraint_runtime,
+            scaffold_core_topology,
+            scaffold_core_guidance_config,
+            graph_interface_topology,
+            graph_interface_guidance_config,
+            graph_interface_patch_state,
+            record_feasibility,
+            step_num,
+            is_motif_atom_with_fixed_coord,
+            coord_atom_lvl_to_be_noised,
+        )
 
         record_feasibility("post_finalize", X_L, step_num)
         if graph_interface_topology is not None:
@@ -3412,23 +3860,44 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             "requested": bool(self.cache_static_atom_pair_bias),
             "legacy_policy_requested": legacy_pair_cache,
             "enabled": atom_pair_bias_cache is not None,
-            "reason": ("sampling_run_static_initializer" if atom_pair_bias_cache is not None
-                       else "low_memory_mode" if self.cache_static_atom_pair_bias else "disabled"),
-            **(atom_pair_bias_cache.diagnostics() if atom_pair_bias_cache is not None else {}),
+            "reason": (
+                "sampling_run_static_initializer"
+                if atom_pair_bias_cache is not None
+                else "low_memory_mode"
+                if self.cache_static_atom_pair_bias
+                else "disabled"
+            ),
+            **(
+                atom_pair_bias_cache.diagnostics()
+                if atom_pair_bias_cache is not None
+                else {}
+            ),
         }
         result["geometry_postprocess_diagnostics"] = {
-            "ca_repair_enabled": bool(self.enable_generated_polymer_continuity_guidance),
-            "peptide_repair_enabled": bool(self.enable_generated_peptide_geometry_repair),
-            "covalent_repair_enabled": bool(self.enable_generated_covalent_geometry_repair),
+            "ca_repair_enabled": bool(
+                self.enable_generated_polymer_continuity_guidance
+            ),
+            "peptide_repair_enabled": bool(
+                self.enable_generated_peptide_geometry_repair
+            ),
+            "covalent_repair_enabled": bool(
+                self.enable_generated_covalent_geometry_repair
+            ),
             "final_geometry_audit_retained": True,
         }
         result["final_output_geometry_diagnostics"] = final_output_geometry_diagnostics
         if partial_cylindrical_conditioning_diagnostics:
-            result["partial_cylindrical_conditioning_diagnostics"] = partial_cylindrical_conditioning_diagnostics
+            result["partial_cylindrical_conditioning_diagnostics"] = (
+                partial_cylindrical_conditioning_diagnostics
+            )
         if peptide_geometry_repair_diagnostics is not None:
-            result["peptide_geometry_repair_diagnostics"] = peptide_geometry_repair_diagnostics
+            result["peptide_geometry_repair_diagnostics"] = (
+                peptide_geometry_repair_diagnostics
+            )
         if covalent_geometry_repair_diagnostics is not None:
-            result["covalent_geometry_repair_diagnostics"] = covalent_geometry_repair_diagnostics
+            result["covalent_geometry_repair_diagnostics"] = (
+                covalent_geometry_repair_diagnostics
+            )
         if constraint_runtime is not None:
             result["constraint_runtime_diagnostics"] = constraint_runtime.diagnostics()
         if motif_mobility_controller is not None:
@@ -3455,7 +3924,8 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 self.motif_mobility_apply_updates
             )
             mobility_diagnostics["runtime_config"] = {
-                key: value for key, value in vars(self).items()
+                key: value
+                for key, value in vars(self).items()
                 if key.startswith("motif_mobility_")
                 and (value is None or isinstance(value, (bool, int, float, str)))
             }
@@ -3471,7 +3941,8 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     [
                         {
                             "generated_chain_asym_ids": [
-                                chain.asym_id for chain in scaffold_core_topology.chains
+                                chain.asym_id
+                                for chain in scaffold_core_topology.chains
                                 if bool(chain.generated_ca_mask.any())
                             ],
                             "core_indices_by_seed_copy": compiled_capture_chain_indices(
@@ -3480,7 +3951,8 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                         }
                         for motif in motif_mobility_controller.motifs
                     ]
-                    if scaffold_core_topology is not None else []
+                    if scaffold_core_topology is not None
+                    else []
                 ),
                 "weight": float(robust_capture_weight),
                 "capture_fraction": float(self.motif_mobility_capture_fraction),
@@ -3488,7 +3960,8 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 "window_end": float(self.motif_mobility_end_fraction),
                 "core_config": (
                     vars(scaffold_core_guidance_config)
-                    if scaffold_core_guidance_config is not None else None
+                    if scaffold_core_guidance_config is not None
+                    else None
                 ),
             }
             mobility_diagnostics["update_interval"] = (
@@ -3616,11 +4089,15 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     "anchor_taper_residues": scaffold_core_guidance_config.routing_anchor_taper_residues,
                     "tolerance_angstrom": scaffold_core_guidance_config.routing_tolerance,
                     "continuous_topology_certificate": False,
-                } if not reference_scaffold_active else {
+                }
+                if not reference_scaffold_active
+                else {
                     "scope": "complete_reference_protein_ca_layout",
                     "reference": "declared_full_scaffold_in_common_fixed_frame",
                     "samples": "all_protein_ca_and_complete_interchain_ca_segments",
-                    "limits": scaffold_core_topology.scaffold_contract.contract["limits"],
+                    "limits": scaffold_core_topology.scaffold_contract.contract[
+                        "limits"
+                    ],
                     "reference_deformation_certificate": "delta_ij-eps_i-eps_j >= minimum_interchain_segment_distance within declared tolerance",
                     "continuous_topology_certificate": False,
                     "replaces_straight_chord_ownership": True,
@@ -3651,24 +4128,47 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         if interface_observation is not None:
             result["interface_observation_trace"] = interface_observation.diagnostics()
         if reference_scaffold_active:
-            result["scaffold_feasibility_diagnostics"] = {"schema_version": 1, "scope": "actual clean predictions and noise-zero Euler state only; noisy diffusion states unchanged", "steps": scaffold_feasibility_diagnostics}
+            result["scaffold_feasibility_diagnostics"] = {
+                "schema_version": 1,
+                "scope": "actual clean predictions and noise-zero Euler state only; noisy diffusion states unchanged",
+                "steps": scaffold_feasibility_diagnostics,
+            }
         if reference_scaffold_active:
             from rfd3_mosaic.validation.scaffold_contract import audit_scaffold_contract
+
             reference = scaffold_core_topology.scaffold_contract
             contract = reference.contract
             arguments = {}
             if contract["schema_version"] == 2:
-                arguments = {"backbone_coordinates": X_L[0, reference.backbone_atom_indices].detach().cpu().double().numpy(),
-                             "residue_names": [r["residue_name"] for r in contract["residues"]]}
-            audit = audit_scaffold_contract(contract=contract,
-                coordinates=X_L[0, reference.ca_atom_indices].detach().cpu().double().numpy(),
+                arguments = {
+                    "backbone_coordinates": X_L[0, reference.backbone_atom_indices]
+                    .detach()
+                    .cpu()
+                    .double()
+                    .numpy(),
+                    "residue_names": [r["residue_name"] for r in contract["residues"]],
+                }
+            audit = audit_scaffold_contract(
+                contract=contract,
+                coordinates=X_L[0, reference.ca_atom_indices]
+                .detach()
+                .cpu()
+                .double()
+                .numpy(),
                 chain_ids=[r["chain_id"] for r in contract["residues"]],
                 residue_numbers=[r["residue_number"] for r in contract["residues"]],
-                fixed_mask=[r["fixed"] for r in contract["residues"]], **arguments)
-            result["scaffold_contract_diagnostics"] = {"schema_version": 1,
-                "contract_met": audit["passed"], "audit": audit,
+                fixed_mask=[r["fixed"] for r in contract["residues"]],
+                **arguments,
+            )
+            result["scaffold_contract_diagnostics"] = {
+                "schema_version": 1,
+                "contract_met": audit["passed"],
+                "audit": audit,
                 "scope": "final sampler backbone; exported structure independently re-audited by Mosaic worker",
-                "reference_transport": reference_transport.diagnostics() if reference_transport is not None else None}
+                "reference_transport": reference_transport.diagnostics()
+                if reference_transport is not None
+                else None,
+            }
         return result
 
 
@@ -3691,7 +4191,10 @@ class ConditionalDiffusionSampler:
         )
         if kind == "default":
             unsupported = []
-            if kwargs.get("representative_hidden_policy", "independent") != "independent":
+            if (
+                kwargs.get("representative_hidden_policy", "independent")
+                != "independent"
+            ):
                 unsupported.append("representative_hidden_policy")
             if kwargs.get("symmetry_state_mode", "legacy_asu") != "legacy_asu":
                 unsupported.append("symmetry_state_mode")

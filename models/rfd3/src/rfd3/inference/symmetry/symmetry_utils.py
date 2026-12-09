@@ -157,9 +157,7 @@ def _expand_declared_compact_chain_layout(
     compiler-declared transform indices.
     """
 
-    chain_ids = list(
-        dict.fromkeys(np.asarray(asu_atom_array.chain_id).tolist())
-    )
+    chain_ids = list(dict.fromkeys(np.asarray(asu_atom_array.chain_id).tolist()))
     if len(compact_layout) != len(chain_ids):
         raise ValueError(
             "Compact chain layout length does not match parsed input "
@@ -181,9 +179,7 @@ def _expand_declared_compact_chain_layout(
                 f"entity_id per input chain, got {entity_id}"
             )
         observed_entities.add(entity_id)
-        transform_indices = tuple(
-            int(value) for value in record["transform_indices"]
-        )
+        transform_indices = tuple(int(value) for value in record["transform_indices"])
         if not transform_indices or len(set(transform_indices)) != len(
             transform_indices
         ):
@@ -195,8 +191,7 @@ def _expand_declared_compact_chain_layout(
             for transform_index in transform_indices
         ):
             raise ValueError(
-                "Compact chain transform index is outside the declared "
-                "frame set"
+                "Compact chain transform index is outside the declared " "frame set"
             )
         asu_transform_index = int(record["asu_transform_index"])
         if asu_transform_index not in transform_indices:
@@ -205,16 +200,12 @@ def _expand_declared_compact_chain_layout(
                 "transform_indices"
             )
 
-        source = asu_atom_array[
-            asu_atom_array.chain_id == source_chain_id
-        ].copy()
+        source = asu_atom_array[asu_atom_array.chain_id == source_chain_id].copy()
         residue_ids = np.asarray(source.res_id)
         atom_names = np.asarray(source.atom_name)
         local_residue_order = {
             residue_id: index
-            for index, residue_id in enumerate(
-                dict.fromkeys(residue_ids.tolist())
-            )
+            for index, residue_id in enumerate(dict.fromkeys(residue_ids.tolist()))
         }
         keys = tuple(
             (local_residue_order[residue_id], str(atom_name))
@@ -229,9 +220,7 @@ def _expand_declared_compact_chain_layout(
                 "Compact source chain contains duplicate local atom keys: "
                 f"chain={source_chain_id!r}"
             )
-        slot_by_key = {
-            key: slot for slot, key in enumerate(sorted(keys))
-        }
+        slot_by_key = {key: slot for slot, key in enumerate(sorted(keys))}
         orbit_slots = np.asarray(
             [slot_by_key[key] for key in keys],
             dtype=np.int64,
@@ -239,9 +228,7 @@ def _expand_declared_compact_chain_layout(
 
         for transform_index in transform_indices:
             physical = source.copy()
-            runtime_chain_id = _runtime_chain_identifier(
-                runtime_chain_index
-            )
+            runtime_chain_id = _runtime_chain_identifier(runtime_chain_index)
             runtime_chain_index += 1
             physical.chain_id[:] = runtime_chain_id
             if "pn_unit_iid" in physical.get_annotation_categories():
@@ -292,10 +279,7 @@ def _resolve_symmetry_frames(
                 "declared matrix set"
             )
         expected_count = get_symmetry_multiplicity_from_id(sym_conf)
-        if (
-            not sym_conf.declared_action_is_quotient
-            and len(order) != expected_count
-        ):
+        if not sym_conf.declared_action_is_quotient and len(order) != expected_count:
             raise ValueError(
                 "Declared symmetry transform count does not match symmetry "
                 f"ID {sym_conf.id}: {len(order)} != {expected_count}"
@@ -324,8 +308,7 @@ def _resolve_symmetry_frames(
             rotation = matrix[:3, :3]
             if not np.allclose(rotation @ rotation.T, np.eye(3), atol=1e-6):
                 raise ValueError(
-                    f"Declared symmetry transform {transform_id!r} is not "
-                    "orthogonal"
+                    f"Declared symmetry transform {transform_id!r} is not " "orthogonal"
                 )
             if not np.isclose(np.linalg.det(rotation), 1.0, atol=1e-6):
                 raise ValueError(
@@ -407,8 +390,7 @@ def make_symmetric_atom_array(
     if compact_layout is not None:
         if not sym_conf.use_declared_frames:
             raise ValueError(
-                "declared_compact_chain_layout requires "
-                "use_declared_frames=true"
+                "declared_compact_chain_layout requires " "use_declared_frames=true"
             )
         if has_dist_cond:
             raise NotImplementedError(
@@ -427,14 +409,11 @@ def make_symmetric_atom_array(
     if preexpanded_layout is not None:
         if not sym_conf.use_declared_frames:
             raise ValueError(
-                "declared_preexpanded_chain_layout requires "
-                "use_declared_frames=true"
+                "declared_preexpanded_chain_layout requires " "use_declared_frames=true"
             )
         # Preserve compiler/contig chain order.  Lexicographic sorting would
         # place AA before B and silently corrupt layouts above 26 chains.
-        chain_ids = list(
-            dict.fromkeys(np.asarray(asu_atom_array.chain_id).tolist())
-        )
+        chain_ids = list(dict.fromkeys(np.asarray(asu_atom_array.chain_id).tolist()))
         if len(preexpanded_layout) != len(chain_ids):
             raise ValueError(
                 "Preexpanded chain layout length does not match parsed "
@@ -451,8 +430,8 @@ def make_symmetric_atom_array(
         # here looks natural but is incompatible with the native fixed-motif
         # annotation path, which later replaces selected values with that
         # packed dtype.
-        reference_origin, reference_x_axis, reference_y_axis = (
-            decompose_symmetry_frame(frames[0])
+        reference_origin, reference_x_axis, reference_y_axis = decompose_symmetry_frame(
+            frames[0]
         )
         origins = np.full(asu_atom_array.shape[0], reference_origin)
         x_axes = np.full(asu_atom_array.shape[0], reference_x_axis)
@@ -476,9 +455,7 @@ def make_symmetric_atom_array(
                     "Preexpanded chain layout entity_id must be nonnegative"
                 )
             mask = asu_atom_array.chain_id == chain_id
-            origin, x_axis, y_axis = decompose_symmetry_frame(
-                frames[transform_index]
-            )
+            origin, x_axis, y_axis = decompose_symmetry_frame(frames[transform_index])
             transform_ids[mask] = transform_index
             entity_ids[mask] = entity_id
             is_asu[mask] = chain_is_asu
@@ -486,9 +463,7 @@ def make_symmetric_atom_array(
             x_axes[mask] = x_axis
             y_axes[mask] = y_axis
             if chain_is_asu:
-                entity_asu_counts[entity_id] = (
-                    entity_asu_counts.get(entity_id, 0) + 1
-                )
+                entity_asu_counts[entity_id] = entity_asu_counts.get(entity_id, 0) + 1
         observed_entities = set(int(value) for value in np.unique(entity_ids))
         invalid_asu = {
             entity_id: entity_asu_counts.get(entity_id, 0)
@@ -550,17 +525,14 @@ def make_symmetric_atom_array(
                         f"local residue/atom keys: entity={entity_id}, "
                         f"transform={transform_index}"
                     )
-                slot_by_key = {
-                    key: slot for slot, key in enumerate(ordered_keys)
-                }
+                slot_by_key = {key: slot for slot, key in enumerate(ordered_keys)}
                 orbit_slots[indices] = np.asarray(
                     [slot_by_key[key] for key in keys],
                     dtype=np.int64,
                 )
         if np.any(orbit_slots < 0):
             raise ValueError(
-                "Preexpanded symmetry orbit-slot construction left "
-                "unassigned atoms"
+                "Preexpanded symmetry orbit-slot construction left " "unassigned atoms"
             )
         asu_atom_array.set_annotation(
             "mosaic_preexpanded_orbit_slot",
@@ -644,10 +616,11 @@ def make_symmetric_atom_array_for_partial_diffusion(atom_array, sym_conf):
             "Partial diffusion with compact mixed-entity expansion is not "
             "implemented; use ordinary full-trajectory generation"
         )
-    if (
-        sym_conf.use_declared_frames
-        and (sym_conf.id or "").strip().upper() in {"T", "O", "I"}
-    ):
+    if sym_conf.use_declared_frames and (sym_conf.id or "").strip().upper() in {
+        "T",
+        "O",
+        "I",
+    }:
         raise NotImplementedError(
             "Partial diffusion for declared-frame T/O/I symmetry is not "
             "implemented; use ordinary generation or a Cn/Dn partial "
@@ -878,9 +851,7 @@ def _runtime_symmetry_features(X_L, sym_feats):
         if transform_id in sym_transforms:
             raise ValueError(f"Duplicate symmetry transform ID {transform_id}")
         if len(raw_transform) != 2:
-            raise ValueError(
-                f"Symmetry transform {transform_id} must contain (R, T)"
-            )
+            raise ValueError(f"Symmetry transform {transform_id} must contain (R, T)")
         rotation = torch.as_tensor(
             raw_transform[0],
             dtype=dtype,
@@ -893,8 +864,7 @@ def _runtime_symmetry_features(X_L, sym_feats):
         )
         if rotation.shape != (3, 3) or translation.shape != (3,):
             raise ValueError(
-                f"Symmetry transform {transform_id} must have shapes "
-                "(3, 3) and (3,)"
+                f"Symmetry transform {transform_id} must have shapes " "(3, 3) and (3,)"
             )
         sym_transforms[transform_id] = (rotation, translation)
 
@@ -917,16 +887,11 @@ def _symmetry_entity_orbits(
     """Yield validated, position-corresponding indices for every orbit."""
 
     unique_entity_ids = torch.unique(sym_entity_id)
-    unique_entity_ids = unique_entity_ids[
-        unique_entity_ids != FIXED_ENTITY_ID
-    ]
+    unique_entity_ids = unique_entity_ids[unique_entity_ids != FIXED_ENTITY_ID]
     for entity_id in unique_entity_ids.tolist():
         entity_mask = sym_entity_id == entity_id
         transform_ids = sorted(
-            int(value)
-            for value in torch.unique(
-                sym_transform_id[entity_mask]
-            ).tolist()
+            int(value) for value in torch.unique(sym_transform_id[entity_mask]).tolist()
         )
         if not transform_ids:
             continue
@@ -938,9 +903,7 @@ def _symmetry_entity_orbits(
                     f"Missing symmetry transform {transform_id} for "
                     f"entity {entity_id}"
                 )
-            transform_mask = entity_mask & (
-                sym_transform_id == transform_id
-            )
+            transform_mask = entity_mask & (sym_transform_id == transform_id)
             indices = torch.nonzero(
                 transform_mask,
                 as_tuple=False,
@@ -1018,11 +981,7 @@ def _invert_frame(points, rotation, translation):
 def _symmetry_work_dtype(coordinates):
     """Keep float64 diagnostics exact and promote lower precision to float32."""
 
-    return (
-        torch.float64
-        if coordinates.dtype == torch.float64
-        else torch.float32
-    )
+    return torch.float64 if coordinates.dtype == torch.float64 else torch.float32
 
 
 def symmetry_orbit_tolerance(
@@ -1046,14 +1005,10 @@ def symmetry_orbit_tolerance(
         raise ValueError("Cannot derive symmetry tolerance from NaN or Inf")
     work_dtype = _symmetry_work_dtype(coordinates)
     coordinate_scale = torch.sqrt(
-        torch.mean(
-            torch.square(coordinates.detach().to(dtype=work_dtype))
-        )
+        torch.mean(torch.square(coordinates.detach().to(dtype=work_dtype)))
     )
     numerical_floor = (
-        32.0
-        * torch.finfo(work_dtype).eps
-        * max(float(coordinate_scale.item()), 1.0)
+        32.0 * torch.finfo(work_dtype).eps * max(float(coordinate_scale.item()), 1.0)
     )
     return max(configured, numerical_floor), numerical_floor
 
@@ -1130,8 +1085,12 @@ def normalize_symmetry_transforms(
                     f"Symmetry transform {transform_id} must have shapes "
                     "(3, 3) and (3,)"
                 )
-            if not (torch.isfinite(rotation).all() and torch.isfinite(translation).all()):
-                raise ValueError(f"Symmetry transform {transform_id} contains NaN or Inf")
+            if not (
+                torch.isfinite(rotation).all() and torch.isfinite(translation).all()
+            ):
+                raise ValueError(
+                    f"Symmetry transform {transform_id} contains NaN or Inf"
+                )
             # Do not perturb a matrix that is already proper to working
             # roundoff. Re-SVD of exact input frames otherwise changes even
             # no-op controller targets and defeats atomic rollback equality.
@@ -1198,8 +1157,7 @@ def build_symmetry_orbit_layout(
             asu_transform_id,
             tuple(copies),
         )
-        for entity_id, asu_transform_id, copies
-        in _symmetry_entity_orbits(
+        for entity_id, asu_transform_id, copies in _symmetry_entity_orbits(
             sym_entity_id,
             sym_transform_id,
             is_sym_asu,
@@ -1221,13 +1179,9 @@ def _resolve_symmetry_orbit_layout(sym_feats, like, layout):
     if layout is None:
         return build_symmetry_orbit_layout(sym_feats, like=like)
     if layout.sym_entity_id.shape[0] != like.shape[-2]:
-        raise ValueError(
-            "Cached symmetry orbit layout does not match atom dimension"
-        )
+        raise ValueError("Cached symmetry orbit layout does not match atom dimension")
     if layout.sym_entity_id.device != like.device:
-        raise ValueError(
-            "Cached symmetry orbit layout is on a different device"
-        )
+        raise ValueError("Cached symmetry orbit layout is on a different device")
     if any(
         rotation.dtype != like.dtype or translation.dtype != like.dtype
         for rotation, translation in layout.sym_transforms.values()
@@ -1236,10 +1190,13 @@ def _resolve_symmetry_orbit_layout(sym_feats, like, layout):
         # built in float64. Reuse atom identities, but match frame arithmetic
         # to the active geometry precision instead of promoting only one side
         # of an indexed assignment or mixing matmul dtypes.
-        return replace(layout, sym_transforms={
-            key: (rotation.to(dtype=like.dtype), translation.to(dtype=like.dtype))
-            for key, (rotation, translation) in layout.sym_transforms.items()
-        })
+        return replace(
+            layout,
+            sym_transforms={
+                key: (rotation.to(dtype=like.dtype), translation.to(dtype=like.dtype))
+                for key, (rotation, translation) in layout.sym_transforms.items()
+            },
+        )
     return layout
 
 
@@ -1268,25 +1225,19 @@ def expand_symmetry_coupled_displacements(
             layout,
         )
         coupled = work.clone()
-        for _, asu_transform_id, copies in (
-            resolved_layout.entity_orbits
-        ):
+        for _, asu_transform_id, copies in resolved_layout.entity_orbits:
             asu_indices = next(
                 indices
                 for transform_id, indices in copies
                 if transform_id == asu_transform_id
             )
-            asu_rotation = resolved_layout.sym_transforms[
-                asu_transform_id
-            ][0]
+            asu_rotation = resolved_layout.sym_transforms[asu_transform_id][0]
             canonical = torch.matmul(
                 work[:, asu_indices, :],
                 asu_rotation,
             )
             for transform_id, target_indices in copies:
-                target_rotation = resolved_layout.sym_transforms[
-                    transform_id
-                ][0]
+                target_rotation = resolved_layout.sym_transforms[transform_id][0]
                 coupled[:, target_indices, :] = torch.matmul(
                     canonical,
                     target_rotation.transpose(-1, -2),
@@ -1327,9 +1278,7 @@ def project_symmetry_orbit_average(
         for _, _, copies in resolved_layout.entity_orbits:
             canonical_copies = []
             for transform_id, indices in copies:
-                rotation, translation = resolved_layout.sym_transforms[
-                    transform_id
-                ]
+                rotation, translation = resolved_layout.sym_transforms[transform_id]
                 canonical_copies.append(
                     _invert_frame(
                         working_X_L[:, indices, :],
@@ -1342,9 +1291,7 @@ def project_symmetry_orbit_average(
                 dim=0,
             ).mean(dim=0)
             for transform_id, indices in copies:
-                rotation, translation = resolved_layout.sym_transforms[
-                    transform_id
-                ]
+                rotation, translation = resolved_layout.sym_transforms[transform_id]
                 projected[:, indices, :] = _apply_frame(
                     canonical_mean,
                     rotation,
@@ -1369,22 +1316,15 @@ def symmetry_orbit_residual(
         X_L.to(dtype=_symmetry_work_dtype(X_L)),
         layout,
     )
-    projectable = (
-        resolved_layout.sym_entity_id != FIXED_ENTITY_ID
-    )
+    projectable = resolved_layout.sym_entity_id != FIXED_ENTITY_ID
     if atom_mask is not None:
         normalized_mask = torch.as_tensor(
             atom_mask,
             dtype=torch.bool,
             device=X_L.device,
         )
-        if (
-            normalized_mask.ndim != 1
-            or normalized_mask.shape[0] != X_L.shape[-2]
-        ):
-            raise ValueError(
-                "symmetry residual atom_mask must have shape [L]"
-            )
+        if normalized_mask.ndim != 1 or normalized_mask.shape[0] != X_L.shape[-2]:
+            raise ValueError("symmetry residual atom_mask must have shape [L]")
         projectable &= normalized_mask
     if not torch.any(projectable):
         zeros = torch.zeros(
@@ -1406,8 +1346,7 @@ def symmetry_orbit_residual(
         enabled=False,
     ):
         error = torch.linalg.vector_norm(
-            projected[:, projectable, :]
-            - work[:, projectable, :],
+            projected[:, projectable, :] - work[:, projectable, :],
             dim=-1,
         )
         rms = torch.sqrt(torch.mean(torch.square(error), dim=-1))
@@ -1442,9 +1381,7 @@ def symmetry_orbit_mask_mismatch_count(
             if transform_id == asu_transform_id
         )
         for _, indices in copies:
-            mismatches += int(
-                torch.count_nonzero(mask[indices] != reference).item()
-            )
+            mismatches += int(torch.count_nonzero(mask[indices] != reference).item())
     return mismatches
 
 
@@ -1461,9 +1398,7 @@ def apply_symmetry_to_xyz_atomwise(X_L, sym_feats, partial_diffusion=False):
     # so COM correction must not mutate it as a hidden side effect.
     output_dtype = X_L.dtype
     # ``Tensor.to()`` aliases its input when dtype/device already match.
-    working_X_L = X_L.to(
-        dtype=_symmetry_work_dtype(X_L)
-    ).clone()
+    working_X_L = X_L.to(dtype=_symmetry_work_dtype(X_L)).clone()
     with torch.autocast(
         device_type=X_L.device.type,
         enabled=False,
@@ -1498,9 +1433,7 @@ def apply_symmetry_to_xyz_atomwise(X_L, sym_feats, partial_diffusion=False):
                 if transform_id == asu_transform_id
             )
             asu_xyz = working_X_L[:, entity_asu_indices, :]
-            asu_rotation, asu_translation = sym_transforms[
-                asu_transform_id
-            ]
+            asu_rotation, asu_translation = sym_transforms[asu_transform_id]
             canonical_asu = _invert_frame(
                 asu_xyz,
                 asu_rotation,

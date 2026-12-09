@@ -81,9 +81,7 @@ def verify_repository_identity(
         "installed_source_sha256",
     )
     mismatches = [
-        field
-        for field in fields
-        if observed.get(field) != expected.get(field)
+        field for field in fields if observed.get(field) != expected.get(field)
     ]
     if mismatches:
         raise RuntimeError(
@@ -155,7 +153,9 @@ def collect_repository_provenance(repository: Path) -> dict[str, Any]:
     # Git quotes non-ASCII names and names containing control characters in
     # line-oriented output.  NUL records preserve the actual filesystem name,
     # otherwise those files are silently skipped when their content is hashed.
-    untracked = _git(root, "ls-files", "-z", "--others", "--exclude-standard", binary=True)
+    untracked = _git(
+        root, "ls-files", "-z", "--others", "--exclude-standard", binary=True
+    )
     untracked_files = (
         [os.fsdecode(name) for name in untracked.split(b"\0") if name]
         if isinstance(untracked, bytes)
@@ -172,9 +172,7 @@ def collect_repository_provenance(repository: Path) -> dict[str, Any]:
         untracked_digest.update(bytes.fromhex(sha256_file(candidate)))
     diff = _git(root, "diff", "--binary", "HEAD", "--", binary=True)
     diff_sha256 = (
-        hashlib.sha256(diff).hexdigest()
-        if isinstance(diff, bytes) and diff
-        else None
+        hashlib.sha256(diff).hexdigest() if isinstance(diff, bytes) and diff else None
     )
     installed_source_sha256 = None
     if commit is None:

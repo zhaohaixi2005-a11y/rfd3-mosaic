@@ -34,12 +34,16 @@ class SamplingPlanTestCase(unittest.TestCase):
         self.assertEqual(assembly_initialization_payload(plan), (None, {}))
 
     def test_cache_and_decoder_policy_are_independent_public_choices(self) -> None:
-        plan = compile_sampling_plan(design(
-            execution_backend="representative_monomer",
-            representative_hidden_policy="decoder_dependencies",
-            cache_static_atom_pair_bias=False,
-        ))
-        self.assertEqual(plan.diffusion.representative_hidden_policy, "decoder_dependencies")
+        plan = compile_sampling_plan(
+            design(
+                execution_backend="representative_monomer",
+                representative_hidden_policy="decoder_dependencies",
+                cache_static_atom_pair_bias=False,
+            )
+        )
+        self.assertEqual(
+            plan.diffusion.representative_hidden_policy, "decoder_dependencies"
+        )
         self.assertFalse(plan.diffusion.cache_static_atom_pair_bias)
         with self.assertRaises(ValidationError):
             design(representative_hidden_policy="copy")
@@ -184,9 +188,7 @@ class SamplingPlanTestCase(unittest.TestCase):
                     {"kind": "fixed_xyz", "selector": "A1"},
                     {"kind": "fixed_xyz", "selector": "B2"},
                 ],
-                "sampling": {
-                    "scaffold_packing": "symmetric_generated"
-                },
+                "sampling": {"scaffold_packing": "symmetric_generated"},
             }
         )
         plan = compile_sampling_plan(packed_design)
@@ -249,9 +251,7 @@ class SamplingPlanTestCase(unittest.TestCase):
                 "input": "motif.pdb",
                 "symmetry": "C3",
                 "conditioning": {
-                    "sequence": [
-                        {"selector": "A1-10", "mode": "masked"}
-                    ],
+                    "sequence": [{"selector": "A1-10", "mode": "masked"}],
                     "redesign_motif_sidechains": True,
                 },
             }
@@ -268,9 +268,7 @@ class SamplingPlanTestCase(unittest.TestCase):
                     "input": "motif.pdb",
                     "symmetry": "C3",
                     "conditioning": {
-                        "sequence": [
-                            {"selector": "A1-10", "mode": "glycine"}
-                        ],
+                        "sequence": [{"selector": "A1-10", "mode": "glycine"}],
                         "redesign_motif_sidechains": True,
                     },
                 }

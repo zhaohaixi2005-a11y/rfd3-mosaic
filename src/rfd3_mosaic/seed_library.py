@@ -48,9 +48,7 @@ def _selected_atoms(
         for atom in atoms
         if any(
             atom.chain_id == segment.chain_id
-            and segment.residue_start
-            <= atom.residue_number
-            <= segment.residue_end
+            and segment.residue_start <= atom.residue_number <= segment.residue_end
             for segment in segments
         )
     )
@@ -101,8 +99,7 @@ def _canonical_frame(
     """Return center and a right-handed world-from-local rotation matrix."""
 
     heavy_groups = [
-        tuple(atom for atom in group if _is_heavy(atom))
-        for group in participant_atoms
+        tuple(atom for atom in group if _is_heavy(atom)) for group in participant_atoms
     ]
     if any(not group for group in heavy_groups):
         raise ValueError("Every interface participant must contain heavy atoms")
@@ -113,8 +110,9 @@ def _canonical_frame(
     center = coordinates.mean(axis=0)
     participant_centers = np.asarray(
         [
-            np.asarray([atom.coordinate for atom in group], dtype=np.float64)
-            .mean(axis=0)
+            np.asarray([atom.coordinate for atom in group], dtype=np.float64).mean(
+                axis=0
+            )
             for group in heavy_groups
         ]
     )
@@ -265,15 +263,9 @@ def materialize_seed_library(
             "when separate files are arbitrary local coordinate frames"
         )
     solve_layout = (
-        (
-            intent.seed_layout == "solve"
-            and len(intent.interface_seeds) > 1
-        )
-        or (
-            intent.seed_layout == "auto"
-            and explicit_sources
-            and distinct_source_count > 1
-        )
+        intent.seed_layout == "solve" and len(intent.interface_seeds) > 1
+    ) or (
+        intent.seed_layout == "auto" and explicit_sources and distinct_source_count > 1
     )
     if not solve_layout:
         return SeedLibraryMaterialization(
@@ -285,18 +277,14 @@ def materialize_seed_library(
                 "requested_seed_layout": intent.seed_layout,
                 "relative_seed_pose": "preserved",
                 "canonical_structure": str(intent.input),
-                "sources": {
-                    seed_id: str(path) for seed_id, path in sources.items()
-                },
+                "sources": {seed_id: str(path) for seed_id, path in sources.items()},
             },
         )
 
     output = Path(output_directory).expanduser().resolve()
     output.mkdir(parents=True, exist_ok=True)
     structure_path = output / "canonical_interface_seed_library.cif"
-    canonical_atoms: list[
-        tuple[AtomRecord, str, tuple[float, float, float], int]
-    ] = []
+    canonical_atoms: list[tuple[AtomRecord, str, tuple[float, float, float], int]] = []
     normalized_seeds = {}
     normalized_participants: dict[tuple[str, str], str] = {}
     seed_manifest: dict[str, Any] = {}
@@ -322,12 +310,9 @@ def materialize_seed_library(
             chain_id = f"S{seed_index:03d}P{participant_index:03d}"
             participants.append(chain_id)
             normalized_participants[(seed_id, participant)] = chain_id
-            ranges = _ordered_participant_segments(
-                seed.selectors[participant]
-            )
+            ranges = _ordered_participant_segments(seed.selectors[participant])
             selectors[chain_id] = ",".join(
-                f"{chain_id}/{segment.residue_start}-"
-                f"{segment.residue_end}/*"
+                f"{chain_id}/{segment.residue_start}-" f"{segment.residue_end}/*"
                 for segment in ranges
             )
             for atom in selected:

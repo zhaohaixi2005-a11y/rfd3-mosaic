@@ -162,10 +162,14 @@ class PadTokensWithVirtualAtoms(Transform):
 
     def forward(self, data: dict) -> dict:
         atom_array = data["atom_array"]
-        declared_slots = "mosaic_preexpanded_orbit_slot" in atom_array.get_annotation_categories()
+        declared_slots = (
+            "mosaic_preexpanded_orbit_slot" in atom_array.get_annotation_categories()
+        )
         if declared_slots:
             atom_array = atom_array.copy()
-            atom_array.set_annotation("mosaic_padding_index", np.zeros(len(atom_array), dtype=np.int64))
+            atom_array.set_annotation(
+                "mosaic_padding_index", np.zeros(len(atom_array), dtype=np.int64)
+            )
         starts = get_token_starts(atom_array, add_exclusive_stop=True)
         token_starts = starts[:-1]
         token_level_array = atom_array[token_starts]
@@ -240,7 +244,9 @@ class PadTokensWithVirtualAtoms(Transform):
                     # ... Even if the input pad_atoms are all motif, we don't ever want padded atoms to be motif
                     pad_array.is_motif_atom = np.zeros(n_pad, dtype=bool)
                     if declared_slots:
-                        pad_array.set_annotation("mosaic_padding_index", np.arange(1, n_pad + 1))
+                        pad_array.set_annotation(
+                            "mosaic_padding_index", np.arange(1, n_pad + 1)
+                        )
 
                     # Handle multidimensional annotations
                     def _fix_multidimensional_annotations_in_pad_array(
@@ -334,11 +340,17 @@ class PadTokensWithVirtualAtoms(Transform):
             for entity in np.unique(entities):
                 reference = None
                 for transform in np.unique(transforms[entities == entity]):
-                    indices = np.flatnonzero((entities == entity) & (transforms == transform))
+                    indices = np.flatnonzero(
+                        (entities == entity) & (transforms == transform)
+                    )
                     keys = [(int(old[i]), int(padding[i])) for i in indices]
                     ordered = sorted(keys)
-                    if len(set(keys)) != len(keys) or (reference is not None and ordered != reference):
-                        raise ValueError("Virtual padding changes preexpanded orbit correspondence")
+                    if len(set(keys)) != len(keys) or (
+                        reference is not None and ordered != reference
+                    ):
+                        raise ValueError(
+                            "Virtual padding changes preexpanded orbit correspondence"
+                        )
                     reference = ordered
                     by_key = {key: slot for slot, key in enumerate(ordered)}
                     slots[indices] = [by_key[key] for key in keys]

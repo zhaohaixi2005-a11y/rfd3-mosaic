@@ -52,21 +52,30 @@ def _audit_dependencies(audits: tuple[CompiledAudit, ...]) -> list[dict[str, Any
             fragments = payload["interface_seed"].get("fragments", {})
             base = arguments.get("--base-directory")
             records["fragment_sources"] = {
-                name: sha256_file(_resolve_source(
-                    fragment["source"], config_path=config,
-                    base_directory=Path(base) if base else None,
-                ))
+                name: sha256_file(
+                    _resolve_source(
+                        fragment["source"],
+                        config_path=config,
+                        base_directory=Path(base) if base else None,
+                    )
+                )
                 for name, fragment in sorted(fragments.items())
             }
-        plans.append({
-            "module": audit.module, "report_name": audit.report_name,
-            "arguments": records,
-        })
+        plans.append(
+            {
+                "module": audit.module,
+                "report_name": audit.report_name,
+                "arguments": records,
+            }
+        )
     return plans
 
 
 def audit_evidence(
-    *, compiled_input: Path, result_json: Path, reports: tuple[Path, ...],
+    *,
+    compiled_input: Path,
+    result_json: Path,
+    reports: tuple[Path, ...],
     semantic_audits: tuple[CompiledAudit, ...] = (),
 ) -> dict[str, Any]:
     """Fingerprint the immutable contract, output and exact report set.
@@ -102,7 +111,10 @@ def audit_evidence(
 
 
 def verify_audit_evidence(
-    *, directory: Path, compiled_input: Path, result_json: Path,
+    *,
+    directory: Path,
+    compiled_input: Path,
+    result_json: Path,
     reports: tuple[Path, ...],
     semantic_audits: tuple[CompiledAudit, ...] = (),
 ) -> None:
@@ -115,7 +127,9 @@ def verify_audit_evidence(
         )
     recorded = json.loads(binding.read_text(encoding="utf-8"))
     observed = audit_evidence(
-        compiled_input=compiled_input, result_json=result_json, reports=reports,
+        compiled_input=compiled_input,
+        result_json=result_json,
+        reports=reports,
         semantic_audits=semantic_audits,
     )
     if recorded != observed:

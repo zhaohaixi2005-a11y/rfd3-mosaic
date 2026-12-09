@@ -4,22 +4,37 @@ The reference is available only for complete-template partial diffusion. This
 is a hard feasibility filter, not an energy improvement or folding claim.
 """
 
-import torch
 import math
 
+import torch
 
-def project_explicit_scaffold_feasibility(coordinates, topology, *, projector,
-                                         iterations=16, minimum_fraction=1e-3):
+
+def project_explicit_scaffold_feasibility(
+    coordinates, topology, *, projector, iterations=16, minimum_fraction=1e-3
+):
     from rfd3_mosaic.validation.scaffold_contract import audit_scaffold_contract
 
-    if type(iterations) is not int or not 0 <= iterations <= 64 or not math.isfinite(minimum_fraction) or not 0 < minimum_fraction < 1:
+    if (
+        type(iterations) is not int
+        or not 0 <= iterations <= 64
+        or not math.isfinite(minimum_fraction)
+        or not 0 < minimum_fraction < 1
+    ):
         raise ValueError("Invalid feasibility search limits")
 
     reference = topology.scaffold_contract
     if reference is None or reference.backbone_atom_indices is None:
-        raise ValueError("Feasibility filtering requires an explicit v2 backbone reference")
-    if coordinates.ndim != 3 or coordinates.shape[0] != 1 or not torch.isfinite(coordinates).all():
-        raise ValueError("Feasibility filtering requires finite [1, atoms, 3] coordinates")
+        raise ValueError(
+            "Feasibility filtering requires an explicit v2 backbone reference"
+        )
+    if (
+        coordinates.ndim != 3
+        or coordinates.shape[0] != 1
+        or not torch.isfinite(coordinates).all()
+    ):
+        raise ValueError(
+            "Feasibility filtering requires finite [1, atoms, 3] coordinates"
+        )
     contract = reference.contract
     ids = reference.backbone_atom_indices
     residues = contract["residues"]
@@ -27,7 +42,8 @@ def project_explicit_scaffold_feasibility(coordinates, topology, *, projector,
     def evaluate(value):
         bb = value[0, ids].detach().double().cpu().numpy()
         audit = audit_scaffold_contract(
-            contract=contract, coordinates=bb[:, 1],
+            contract=contract,
+            coordinates=bb[:, 1],
             chain_ids=[r["chain_id"] for r in residues],
             residue_numbers=[r["residue_number"] for r in residues],
             fixed_mask=[r["fixed"] for r in residues],
@@ -36,7 +52,11 @@ def project_explicit_scaffold_feasibility(coordinates, topology, *, projector,
         )
         # Keep the declared 1A envelope itself, rather than spending its
         # independent-audit roundoff allowance during each clean update.
-        passed = audit["passed"] and audit["maximum_ca_deviation_angstrom"] <= contract["limits"]["maximum_ca_deviation"]
+        passed = (
+            audit["passed"]
+            and audit["maximum_ca_deviation_angstrom"]
+            <= contract["limits"]["maximum_ca_deviation"]
+        )
         return passed, audit
 
     source = projector(coordinates)
@@ -61,8 +81,13 @@ def project_explicit_scaffold_feasibility(coordinates, topology, *, projector,
     local_passed, local_audit = evaluate(local)
     if local_passed:
         return local.detach(), {
-            "applied": True, "fraction_retained": None, "method": "local_CA_envelope_translation",
-            "passed": True, "maximum_atom_displacement": float(torch.linalg.vector_norm(local-source,dim=-1).max()),
+            "applied": True,
+            "fraction_retained": None,
+            "method": "local_CA_envelope_translation",
+            "passed": True,
+            "maximum_atom_displacement": float(
+                torch.linalg.vector_norm(local - source, dim=-1).max()
+            ),
             "initial_max_ca_deviation": initial["maximum_ca_deviation_angstrom"],
             "final_max_ca_deviation": local_audit["maximum_ca_deviation_angstrom"],
             "initial_backbone_passed": initial["generated_backbone"]["passed"],
@@ -82,7 +107,9 @@ def project_explicit_scaffold_feasibility(coordinates, topology, *, projector,
     anchor = projector(anchor)
     anchor_passed, _ = evaluate(anchor)
     if not anchor_passed:
-        raise ValueError("Declared backbone prior is infeasible after the actual hard projector")
+        raise ValueError(
+            "Declared backbone prior is infeasible after the actual hard projector"
+        )
 
     # Feasibility is nonconvex (angles and actual-alpha support). Start at
     # the prediction and scan downwards before refining a feasible interval;
@@ -105,7 +132,9 @@ def project_explicit_scaffold_feasibility(coordinates, topology, *, projector,
         else:
             high = fraction
     if low < minimum_fraction:
-        raise ValueError("No nontrivial clean prediction satisfies the declared full backbone contract")
+        raise ValueError(
+            "No nontrivial clean prediction satisfies the declared full backbone contract"
+        )
     safe_fraction = low * 0.999
     safe_candidate = projector(anchor + safe_fraction * (source - anchor))
     safe_passed, _ = evaluate(safe_candidate)
@@ -117,9 +146,13 @@ def project_explicit_scaffold_feasibility(coordinates, topology, *, projector,
     if not passed:
         raise RuntimeError("Feasibility filter returned an invalid stored candidate")
     return best.detach(), {
-        "applied": True, "fraction_retained": low, "passed": True,
+        "applied": True,
+        "fraction_retained": low,
+        "passed": True,
         "method": "reference_backbone_feasible_branch",
-        "maximum_atom_displacement": float(torch.linalg.vector_norm(best-source, dim=-1).max()),
+        "maximum_atom_displacement": float(
+            torch.linalg.vector_norm(best - source, dim=-1).max()
+        ),
         "initial_max_ca_deviation": initial["maximum_ca_deviation_angstrom"],
         "final_max_ca_deviation": final["maximum_ca_deviation_angstrom"],
         "initial_backbone_passed": initial["generated_backbone"]["passed"],
@@ -143,7 +176,8 @@ def backbone_physical_nonregression_guard(coordinates, topology):
     def measure(value):
         bb = value[0, reference.backbone_atom_indices].detach().double().cpu().numpy()
         return audit_generated_backbone(
-            contract=reference.contract, backbone_coordinates=bb,
+            contract=reference.contract,
+            backbone_coordinates=bb,
             residue_names=[r["residue_name"] for r in reference.contract["residues"]],
         )
 
@@ -153,9 +187,17 @@ def backbone_physical_nonregression_guard(coordinates, topology):
             key = (item["kind"], item["residue_index"])
             tolerance = audit["geometry_checks"][item["kind"]]["tolerance"]
             result[key] = abs(item["observed"] - item["target"]) - tolerance
-        cutoff = reference.contract["backbone_policy"]["minimum_nonlocal_backbone_distance_angstrom"]
+        cutoff = reference.contract["backbone_policy"][
+            "minimum_nonlocal_backbone_distance_angstrom"
+        ]
         for item in audit["nonlocal_backbone_clashes"]:
-            key = ("nonlocal_backbone", item["left_residue_index"], item["right_residue_index"], item["left_atom"], item["right_atom"])
+            key = (
+                "nonlocal_backbone",
+                item["left_residue_index"],
+                item["right_residue_index"],
+                item["left_atom"],
+                item["right_atom"],
+            )
             result[key] = cutoff - item["distance_angstrom"]
         return result
 
@@ -171,12 +213,20 @@ def backbone_physical_nonregression_guard(coordinates, topology):
             passed = (
                 not before["nonlocal_backbone_clashes_truncated"]
                 and not after["nonlocal_backbone_clashes_truncated"]
-                and all(key in old and value <= old[key] + 1e-6 for key, value in new.items())
-                and (after["helix_support_passed"] or before["helix_failures"] == after["helix_failures"])
+                and all(
+                    key in old and value <= old[key] + 1e-6
+                    for key, value in new.items()
+                )
+                and (
+                    after["helix_support_passed"]
+                    or before["helix_failures"] == after["helix_failures"]
+                )
             )
         return {
-            "rule": "full_backbone_physical_nonregression", "passed": bool(passed),
-            "baseline_passed": before["passed"], "candidate_passed": after["passed"],
+            "rule": "full_backbone_physical_nonregression",
+            "passed": bool(passed),
+            "baseline_passed": before["passed"],
+            "candidate_passed": after["passed"],
             "baseline_geometry_failures": before["geometry_failure_count"],
             "candidate_geometry_failures": after["geometry_failure_count"],
             "baseline_backbone_clashes": before["nonlocal_backbone_clash_count"],

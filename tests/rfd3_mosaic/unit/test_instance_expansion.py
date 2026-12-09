@@ -16,27 +16,20 @@ from rfd3_mosaic.topology.stabilizer_cosets import (
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-LHD101_CONFIG = (
-    REPOSITORY_ROOT
-    / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
-)
+LHD101_CONFIG = REPOSITORY_ROOT / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
 
 
 class InstanceExpansionTestCase(unittest.TestCase):
     def test_tetrahedral_stabilizer_coset_action_expands_three_copies(
         self,
     ) -> None:
-        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(
-            mode="python"
-        )
+        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(mode="python")
         payload["symmetry"]["transform_sets"]["ring_c3"] = {
             "type": "tetrahedral",
             "order": 12,
         }
         action = stabilizer_coset_hypotheses("T", 3)[0]
-        payload["symmetry"]["orbits"]["primary_orbit"][
-            "finite_action"
-        ] = {
+        payload["symmetry"]["orbits"]["primary_orbit"]["finite_action"] = {
             "coset_representative_ids": action.coset_representative_ids,
             "stabilizer_transform_ids": action.stabilizer_transform_ids,
             "transform_to_coset_representative": dict(
@@ -68,9 +61,7 @@ class InstanceExpansionTestCase(unittest.TestCase):
         self.assertEqual(len(instances.interfaces), 3)
 
     def test_instance_ids_and_transform_ids_are_stable(self) -> None:
-        instances = expand_symmetry_instances(
-            load_interface_seed_config(LHD101_CONFIG)
-        )
+        instances = expand_symmetry_instances(load_interface_seed_config(LHD101_CONFIG))
 
         expected_group_ids = {
             "primary_seed@primary_orbit[0]",
@@ -79,9 +70,7 @@ class InstanceExpansionTestCase(unittest.TestCase):
         }
         self.assertEqual(set(instances.motion_groups), expected_group_ids)
         self.assertEqual(
-            instances.motion_groups[
-                "primary_seed@primary_orbit[2]"
-            ].transform_id,
+            instances.motion_groups["primary_seed@primary_orbit[2]"].transform_id,
             "C3:r2",
         )
         orbit = instances.constraint_orbits["primary_orbit"]
@@ -96,9 +85,7 @@ class InstanceExpansionTestCase(unittest.TestCase):
         self.assertEqual(orbit.transform_ids, ("C3:e", "C3:r1", "C3:r2"))
 
     def test_legacy_interface_mobility_is_migrated_to_orbit_ir(self) -> None:
-        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(
-            mode="python"
-        )
+        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(mode="python")
         payload["interfaces"]["ring_interface"]["mobility"] = {
             "mode": "orbit_rigid",
             "bounds": {
@@ -121,13 +108,9 @@ class InstanceExpansionTestCase(unittest.TestCase):
         )
 
     def test_fragment_ownership_is_preserved_per_copy(self) -> None:
-        instances = expand_symmetry_instances(
-            load_interface_seed_config(LHD101_CONFIG)
-        )
+        instances = expand_symmetry_instances(load_interface_seed_config(LHD101_CONFIG))
 
-        group = instances.motion_groups[
-            "primary_seed@primary_orbit[1]"
-        ]
+        group = instances.motion_groups["primary_seed@primary_orbit[1]"]
         self.assertEqual(
             group.fragment_instance_ids,
             (
@@ -142,9 +125,7 @@ class InstanceExpansionTestCase(unittest.TestCase):
             )
 
     def test_port_references_fragments_from_same_copy(self) -> None:
-        instances = expand_symmetry_instances(
-            load_interface_seed_config(LHD101_CONFIG)
-        )
+        instances = expand_symmetry_instances(load_interface_seed_config(LHD101_CONFIG))
 
         port = instances.ports["left_port@primary_orbit[2]"]
         self.assertEqual(
@@ -157,13 +138,9 @@ class InstanceExpansionTestCase(unittest.TestCase):
         )
 
     def test_copy_transform_matches_fragment_group_and_port(self) -> None:
-        instances = expand_symmetry_instances(
-            load_interface_seed_config(LHD101_CONFIG)
-        )
+        instances = expand_symmetry_instances(load_interface_seed_config(LHD101_CONFIG))
 
-        group = instances.motion_groups[
-            "primary_seed@primary_orbit[1]"
-        ]
+        group = instances.motion_groups["primary_seed@primary_orbit[1]"]
         fragment = instances.fragments["left@primary_orbit[1]"]
         port = instances.ports["left_port@primary_orbit[1]"]
 
@@ -171,9 +148,7 @@ class InstanceExpansionTestCase(unittest.TestCase):
         np.testing.assert_allclose(port.transform, group.transform)
 
     def test_unsymmetrized_group_gets_one_identity_copy(self) -> None:
-        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(
-            mode="python"
-        )
+        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(mode="python")
         payload["fragments"]["cargo"] = {
             "source": "inputs/cargo.pdb",
             "selection": "C/1-5/*",
@@ -209,9 +184,7 @@ class InstanceExpansionTestCase(unittest.TestCase):
         self.assertEqual(first, second)
 
     def test_interface_offset_zero_preserves_reference_pairing(self) -> None:
-        instances = expand_symmetry_instances(
-            load_interface_seed_config(LHD101_CONFIG)
-        )
+        instances = expand_symmetry_instances(load_interface_seed_config(LHD101_CONFIG))
         edge = instances.interfaces["ring_interface@primary_orbit[2]"]
 
         self.assertEqual(
@@ -224,9 +197,7 @@ class InstanceExpansionTestCase(unittest.TestCase):
         )
 
     def test_d3_expands_both_cyclic_cosets_without_offset_leakage(self) -> None:
-        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(
-            mode="python"
-        )
+        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(mode="python")
         payload["symmetry"]["transform_sets"]["ring_c3"] = {
             "type": "dihedral",
             "order": 3,
@@ -240,14 +211,10 @@ class InstanceExpansionTestCase(unittest.TestCase):
 
         self.assertEqual(len(instances.motion_groups), 6)
         self.assertEqual(
-            instances.motion_groups[
-                "primary_seed@primary_orbit[5]"
-            ].transform_id,
+            instances.motion_groups["primary_seed@primary_orbit[5]"].transform_id,
             "D3:s2",
         )
-        reflected_link = instances.scaffold_links[
-            "protomer@primary_orbit[5]"
-        ]
+        reflected_link = instances.scaffold_links["protomer@primary_orbit[5]"]
         self.assertEqual(reflected_link.target_copy_index, 3)
         self.assertEqual(
             reflected_link.to_fragment_instance_id,
@@ -255,9 +222,7 @@ class InstanceExpansionTestCase(unittest.TestCase):
         )
 
     def test_d3_named_relation_connects_twofold_partner_copies(self) -> None:
-        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(
-            mode="python"
-        )
+        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(mode="python")
         payload["symmetry"]["transform_sets"]["ring_c3"] = {
             "type": "dihedral",
             "order": 3,
@@ -284,9 +249,7 @@ class InstanceExpansionTestCase(unittest.TestCase):
     def test_t_c2_c3_component_orbits_expand_one_free_interface_orbit(
         self,
     ) -> None:
-        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(
-            mode="python"
-        )
+        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(mode="python")
         payload["symmetry"]["transform_sets"]["ring_c3"] = {
             "type": "tetrahedral",
             "order": 12,
@@ -298,23 +261,19 @@ class InstanceExpansionTestCase(unittest.TestCase):
             right_participant="right",
         )
         plan = next(
-            item
-            for item in plans
-            if (item.left.valency, item.right.valency) == (2, 3)
+            item for item in plans if (item.left.valency, item.right.valency) == (2, 3)
         )
+
         def action_payload(participant_plan):
             action = participant_plan.action
             return {
-                "coset_representative_ids": (
-                    action.coset_representative_ids
-                ),
-                "stabilizer_transform_ids": (
-                    action.stabilizer_transform_ids
-                ),
+                "coset_representative_ids": (action.coset_representative_ids),
+                "stabilizer_transform_ids": (action.stabilizer_transform_ids),
                 "transform_to_coset_representative": dict(
                     action.transform_to_coset_representative
                 ),
             }
+
         payload["motion_groups"] = {
             "left_group": {"members": ["left"], "mode": "fixed"},
             "right_group": {"members": ["right"], "mode": "fixed"},
@@ -365,17 +324,11 @@ class InstanceExpansionTestCase(unittest.TestCase):
         self.assertEqual(len(pairs), 12)
         self.assertEqual(
             {edge.action_transform_id for edge in instances.interfaces.values()},
-            set(
-                dict(
-                    plan.left.action.transform_to_coset_representative
-                )
-            ),
+            set(dict(plan.left.action.transform_to_coset_representative)),
         )
 
     def test_t_c2_c2_interface_expands_quotient_edge_orbit(self) -> None:
-        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(
-            mode="python"
-        )
+        payload = load_interface_seed_config(LHD101_CONFIG).model_dump(mode="python")
         payload["symmetry"]["transform_sets"]["ring_c3"] = {
             "type": "tetrahedral",
             "order": 12,
@@ -423,9 +376,7 @@ class InstanceExpansionTestCase(unittest.TestCase):
         payload["generated_segments"] = {}
         payload["initialization"] = {}
 
-        instances = expand_symmetry_instances(
-            InterfaceSeedSpec.model_validate(payload)
-        )
+        instances = expand_symmetry_instances(InterfaceSeedSpec.model_validate(payload))
 
         self.assertEqual(len(instances.interfaces), 6)
         self.assertEqual(
@@ -441,10 +392,12 @@ class InstanceExpansionTestCase(unittest.TestCase):
             set(dict(action.transform_to_coset_representative)),
         )
         self.assertEqual(
-            len({
-                (edge.left_port_instance_id, edge.right_port_instance_id)
-                for edge in instances.interfaces.values()
-            }),
+            len(
+                {
+                    (edge.left_port_instance_id, edge.right_port_instance_id)
+                    for edge in instances.interfaces.values()
+                }
+            ),
             6,
         )
 

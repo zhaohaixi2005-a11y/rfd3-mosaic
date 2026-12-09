@@ -1,4 +1,5 @@
 """Resolve coordinate/sequence intent without weakening physical tolerances."""
+
 import re
 
 _BACKBONE = frozenset(("N", "CA", "C", "O"))

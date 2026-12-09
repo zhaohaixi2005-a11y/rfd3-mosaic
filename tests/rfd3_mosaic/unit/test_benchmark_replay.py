@@ -15,12 +15,17 @@ class BenchmarkReplayTests(unittest.TestCase):
                 with self.subTest(count=count, size=size):
                     shards = replay.partition_designs(count, size)
                     self.assertEqual(shards[0], (0, 1))
-                    indices = [start + local for start, stop in shards
-                               for local in range(stop - start)]
+                    indices = [
+                        start + local
+                        for start, stop in shards
+                        for local in range(stop - start)
+                    ]
                     self.assertEqual(indices, list(range(count)))
                     self.assertTrue(all(stop - start <= size for start, stop in shards))
-                    self.assertEqual([9170000 + i for i in indices],
-                                     list(range(9170000, 9170000 + count)))
+                    self.assertEqual(
+                        [9170000 + i for i in indices],
+                        list(range(9170000, 9170000 + count)),
+                    )
 
     def test_invalid_budgets_fail_before_submission(self):
         for count, size in ((0, 5), (50, 0), (-1, 5), (50, -1)):
@@ -28,11 +33,15 @@ class BenchmarkReplayTests(unittest.TestCase):
                 replay.partition_designs(count, size)
 
     def test_runtime_grouping_preserves_shards_and_respects_time_budget(self):
-        rows = [{"task": "slow" if i < 4 else "fast", "designs": 2,
-                 "script": str(i)} for i in range(12)]
+        rows = [
+            {"task": "slow" if i < 4 else "fast", "designs": 2, "script": str(i)}
+            for i in range(12)
+        ]
         groups = replay.group_by_runtime(rows, {"slow": 3600, "fast": 300}, 12000)
-        self.assertEqual(sorted(r["script"] for g in groups for r in g["rows"]),
-                         sorted(r["script"] for r in rows))
+        self.assertEqual(
+            sorted(r["script"] for g in groups for r in g["rows"]),
+            sorted(r["script"] for r in rows),
+        )
         self.assertTrue(all(g["estimated_seconds"] <= 12000 for g in groups))
         self.assertLess(len(groups), len(rows))
 

@@ -28,9 +28,14 @@ def design(**updates: object) -> UserDesignSpec:
 
 
 class UserDesignConstraintTestCase(unittest.TestCase):
-    def test_new_mobile_default_uses_effective_native_proposal_without_mutating_input(self):
-        payload = {"mode": "bounded_mobile", "max_translation": 2.0,
-                   "max_rotation_deg": 10.0}
+    def test_new_mobile_default_uses_effective_native_proposal_without_mutating_input(
+        self,
+    ):
+        payload = {
+            "mode": "bounded_mobile",
+            "max_translation": 2.0,
+            "max_rotation_deg": 10.0,
+        }
         pose = FixedComponentPoseSpec.model_validate(payload)
         self.assertEqual(pose.proposal, "scaffold_objectives")
         self.assertNotIn("proposal", payload)
@@ -38,7 +43,9 @@ class UserDesignConstraintTestCase(unittest.TestCase):
         self.assertEqual(FixedComponentPoseSpec().proposal, "denoiser_fit")
         # A legacy request remains explicit; native sampler preflight rejects
         # it rather than silently substituting a different optimization.
-        explicit = FixedComponentPoseSpec.model_validate({**payload, "proposal": "denoiser_fit"})
+        explicit = FixedComponentPoseSpec.model_validate(
+            {**payload, "proposal": "denoiser_fit"}
+        )
         self.assertEqual(explicit.proposal, "denoiser_fit")
 
     def test_nonfinite_symmetry_and_pose_parameters_are_rejected(self) -> None:
@@ -46,10 +53,17 @@ class UserDesignConstraintTestCase(unittest.TestCase):
             for updates in (
                 {"symmetry": {"id": "C3", "axis": [value, 0, 1]}},
                 {"symmetry": {"id": "C3", "center": [0, value, 0]}},
-                {"sampling": {"initial_pose": {
-                    "radius": {"minimum": 10, "maximum": 10},
-                    "orientation": {"method": "fixed", "rotation_deg": [value, 0, 0]},
-                }}},
+                {
+                    "sampling": {
+                        "initial_pose": {
+                            "radius": {"minimum": 10, "maximum": 10},
+                            "orientation": {
+                                "method": "fixed",
+                                "rotation_deg": [value, 0, 0],
+                            },
+                        }
+                    }
+                },
             ):
                 with self.subTest(value=value, updates=updates):
                     with self.assertRaises(ValidationError):
@@ -59,14 +73,23 @@ class UserDesignConstraintTestCase(unittest.TestCase):
         for scale in (1e-4, 1.0, 1e4):
             with self.subTest(scale=scale):
                 with self.assertRaisesRegex(ValidationError, "perpendicular"):
-                    design(symmetry={
-                        "id": "D3", "axis": [scale, 0, 0],
-                        "secondary_axis": [scale, 0, 0],
-                    })
-                self.assertEqual(design(symmetry={
-                    "id": "D3", "axis": [scale, 0, 0],
-                    "secondary_axis": [0, scale, 0],
-                }).symmetry.id, "D3")
+                    design(
+                        symmetry={
+                            "id": "D3",
+                            "axis": [scale, 0, 0],
+                            "secondary_axis": [scale, 0, 0],
+                        }
+                    )
+                self.assertEqual(
+                    design(
+                        symmetry={
+                            "id": "D3",
+                            "axis": [scale, 0, 0],
+                            "secondary_axis": [0, scale, 0],
+                        }
+                    ).symmetry.id,
+                    "D3",
+                )
 
     def test_public_design_defaults_to_site_independent_direct_profile(
         self,
@@ -87,14 +110,22 @@ class UserDesignConstraintTestCase(unittest.TestCase):
                 (False, None, False),
             ):
                 with self.subTest(configured=configured, flag=flag):
-                    config.write_text(yaml.safe_dump({
-                        "name": "memory-mode", "input": "motif.pdb", "symmetry": "C3",
-                        "sampling": {"low_memory_mode": configured},
-                    }))
+                    config.write_text(
+                        yaml.safe_dump(
+                            {
+                                "name": "memory-mode",
+                                "input": "motif.pdb",
+                                "symmetry": "C3",
+                                "sampling": {"low_memory_mode": configured},
+                            }
+                        )
+                    )
                     original = config.read_bytes()
                     with patch("rfd3_mosaic.cli._print_public_design_plan") as display:
                         main(["plan", str(config)] + ([flag] if flag else []))
-                    self.assertIs(display.call_args.args[0].sampling.low_memory_mode, expected)
+                    self.assertIs(
+                        display.call_args.args[0].sampling.low_memory_mode, expected
+                    )
                     self.assertEqual(config.read_bytes(), original)
 
     @staticmethod
@@ -309,9 +340,7 @@ class UserDesignConstraintTestCase(unittest.TestCase):
         self.assertEqual(pose["max_rotation_deg"], 12.0)
 
     def test_omitted_task_does_not_change_fixed_xyz_pose(self) -> None:
-        declared = design(
-            constraints=[{"kind": "fixed_xyz", "selector": "A12-20"}]
-        )
+        declared = design(constraints=[{"kind": "fixed_xyz", "selector": "A12-20"}])
 
         plan = compile_constraint_plan(declared)
 
@@ -337,9 +366,7 @@ class UserDesignConstraintTestCase(unittest.TestCase):
                         "length": 35,
                     }
                 ],
-                constraints=[
-                    {"kind": "fixed_xyz", "selector": "A12-20"}
-                ],
+                constraints=[{"kind": "fixed_xyz", "selector": "A12-20"}],
             )
         )
 
@@ -497,9 +524,7 @@ class UserDesignConstraintTestCase(unittest.TestCase):
                         "length": 30,
                     }
                 ],
-                constraints=[
-                    {"kind": "fixed_xyz", "selector": "A1-2,B1-2"}
-                ],
+                constraints=[{"kind": "fixed_xyz", "selector": "A1-2,B1-2"}],
             )
 
     def test_fixed_component_rejects_scaffold_proposal(self) -> None:
@@ -768,10 +793,13 @@ class UserDesignConstraintTestCase(unittest.TestCase):
             ]
         )
 
-        self.assertEqual(tuple(item.kind for item in declared.generation), (
-            "terminal",
-            "between",
-        ))
+        self.assertEqual(
+            tuple(item.kind for item in declared.generation),
+            (
+                "terminal",
+                "between",
+            ),
+        )
 
     def test_invalid_symmetry_name_is_rejected(self) -> None:
         with self.assertRaises(ValidationError):
@@ -1234,9 +1262,7 @@ constraints:
             )
 
             envelope = _write_public_experiment(declared, source)
-            payload = yaml.safe_load(
-                envelope.read_text(encoding="utf-8")
-            )
+            payload = yaml.safe_load(envelope.read_text(encoding="utf-8"))
             with patch(
                 "rfd3_mosaic.cli._preflight_public_design_geometry"
             ) as complete_preflight:

@@ -180,12 +180,8 @@ def reference_interface_pca_frame(
 
     scale = max(float(eigenvalues[0]), 1.0)
     if eigenvalues[1] <= degeneracy_tolerance * scale:
-        raise ValueError(
-            "Interface coordinates are collinear; PCA frame is undefined"
-        )
-    if abs(eigenvalues[0] - eigenvalues[1]) <= (
-        degeneracy_tolerance * scale
-    ):
+        raise ValueError("Interface coordinates are collinear; PCA frame is undefined")
+    if abs(eigenvalues[0] - eigenvalues[1]) <= (degeneracy_tolerance * scale):
         raise ValueError(
             "The two principal in-plane axes are degenerate; provide anchors"
         )

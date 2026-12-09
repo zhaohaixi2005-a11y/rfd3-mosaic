@@ -52,7 +52,8 @@ class ScaffoldReferenceTransport:
         self._exact_reference_trace = ExactReferenceTrace.from_environment()
         self._trace_plan_sha256 = (
             transport_fingerprint(self.plan)
-            if self._exact_reference_trace is not None else None
+            if self._exact_reference_trace is not None
+            else None
         )
         initial = torch.tensor(
             [record["coordinate"] for record in self.plan["fixed_atoms"]],
@@ -136,13 +137,19 @@ class ScaffoldReferenceTransport:
             baseline = scaffold if before is None else before.to(scaffold)
             prepared = self._construct_candidate(
                 baseline.detach()[None],
-                SimpleNamespace(target=target.detach()[None], coordinates=scaffold.detach()[None]),
+                SimpleNamespace(
+                    target=target.detach()[None], coordinates=scaffold.detach()[None]
+                ),
                 projector=projector if projector is not None else lambda x, t: x,
                 allow_noop=before is not None,
             )
             exact, reference = prepared[:2]
             exact, _, _, _ = self._restore_geometry(
-                baseline.detach(), exact[0], reference, target.detach(), projector,
+                baseline.detach(),
+                exact[0],
+                reference,
+                target.detach(),
+                projector,
             )
         return exact + (candidate - candidate.detach())
 
@@ -199,6 +206,7 @@ class ScaffoldReferenceTransport:
         Project every trial, then require the original complete-scaffold guard.
         The trust region is numerical in size; it is not an error certificate.
         """
+
         def deficits(value, prior):
             # Evaluate the actual stored state in double; this does not undo
             # quantization or substitute an intended pre-cast state.
@@ -208,8 +216,11 @@ class ScaffoldReferenceTransport:
         residual_before = deficits(before, self.reference)
         residual_after = deficits(candidate, reference)
         tolerance = self.base["limits"]["geometry_tolerance"]
+
         def assess(value, residual):
-            report = route_nonregression_check(residual_before, residual, tolerance=tolerance)
+            report = route_nonregression_check(
+                residual_before, residual, tolerance=tolerance
+            )
             if value.dtype != torch.float64:
                 with torch.autocast(device_type=value.device.type, enabled=False):
                     native = route_nonregression_check(
@@ -229,7 +240,9 @@ class ScaffoldReferenceTransport:
         indices = indices[selected]
         desired = reference.reference_backbone.reshape(-1, 3)[selected].to(candidate)
         budget = min(
-            8 * torch.finfo(candidate.dtype).eps * max(float(candidate.abs().max()), 1.0),
+            8
+            * torch.finfo(candidate.dtype).eps
+            * max(float(candidate.abs().max()), 1.0),
             2e-5,
         )
         for fraction in (1e-6, 3e-6, 1e-5):
@@ -238,8 +251,11 @@ class ScaffoldReferenceTransport:
             trial = projector(trial[None], target[None])[0]
             if (
                 not bool(torch.isfinite(trial).all())
-                or float(torch.linalg.vector_norm(trial - candidate, dim=-1).max()) > budget
-                or not torch.equal(trial[self.fixed_indices], target[self.fixed_indices])
+                or float(torch.linalg.vector_norm(trial - candidate, dim=-1).max())
+                > budget
+                or not torch.equal(
+                    trial[self.fixed_indices], target[self.fixed_indices]
+                )
             ):
                 continue
             residual = deficits(trial, reference)
@@ -248,18 +264,23 @@ class ScaffoldReferenceTransport:
                 return trial, residual_before, residual, check
         return candidate, residual_before, residual_after, guard
 
-    def _construct_candidate(self, coordinates, proposed, *, projector, allow_noop=True):
+    def _construct_candidate(
+        self, coordinates, proposed, *, projector, allow_noop=True
+    ):
         """Construct one coupled stored state, with no mutations or guard waiver."""
         # An unchanged accepted state has no reference-frame transition.
         # Refitting it against serialized, unrounded landmarks otherwise
         # invents a tiny motion and can reject even an identity proposal.
-        source = proposed.coordinates if proposed.coordinates is not None else coordinates
+        source = (
+            proposed.coordinates if proposed.coordinates is not None else coordinates
+        )
         if (
             allow_noop
             and source.shape == coordinates.shape
             and torch.equal(source, coordinates)
             and torch.equal(
-                proposed.target[:, self.fixed_indices], coordinates[:, self.fixed_indices]
+                proposed.target[:, self.fixed_indices],
+                coordinates[:, self.fixed_indices],
             )
             and bool(torch.isfinite(coordinates).all())
         ):
@@ -267,10 +288,17 @@ class ScaffoldReferenceTransport:
                 self.reference.contract, self.reference.contract
             )
             if not certificate["passed"]:
-                raise ValueError("Reference motion cannot certify interchain segment clearance")
+                raise ValueError(
+                    "Reference motion cannot certify interchain segment clearance"
+                )
             return (
-                coordinates.clone(), self.reference, self.transforms.copy(),
-                {name: np.asarray(matrix).tolist() for name, matrix in self.motions.items()},
+                coordinates.clone(),
+                self.reference,
+                self.transforms.copy(),
+                {
+                    name: np.asarray(matrix).tolist()
+                    for name, matrix in self.motions.items()
+                },
                 certificate,
             )
         motions = self._fit_motions(proposed.target[0])
@@ -305,13 +333,14 @@ class ScaffoldReferenceTransport:
         """Validate the exact same stored candidate used by scoring."""
         prepared = self._construct_candidate(coordinates, proposed, projector=projector)
         candidate, reference, transforms, motions, certificate = prepared
-        if (
-            reference is self.reference
-            and torch.equal(candidate, coordinates)
-        ):
+        if reference is self.reference and torch.equal(candidate, coordinates):
             return prepared
         restored, before, after, guard = self._restore_geometry(
-            coordinates[0], candidate[0], reference, proposed.target[0], projector,
+            coordinates[0],
+            candidate[0],
+            reference,
+            proposed.target[0],
+            projector,
         )
         repair_delta = float((restored - candidate[0]).abs().max())
         candidate = restored[None]
@@ -328,9 +357,12 @@ class ScaffoldReferenceTransport:
         if not guard["passed"]:
             if self._exact_reference_trace is not None:
                 self._exact_reference_trace.record_rejection(
-                    coordinates_before=coordinates[0], coordinates_after=candidate[0],
-                    residual_before=before, residual_after=after,
-                    reference_before=self.reference, reference_after=reference,
+                    coordinates_before=coordinates[0],
+                    coordinates_after=candidate[0],
+                    residual_before=before,
+                    residual_after=after,
+                    reference_before=self.reference,
+                    reference_after=reference,
                     guard=guard,
                     geometry_tolerance=self.base["limits"]["geometry_tolerance"],
                     plan_sha256=self._trace_plan_sha256,
@@ -412,7 +444,8 @@ class ScaffoldReferenceTransport:
             "proposal_attempts": self.proposal_attempts,
             "exact_reference_trace": (
                 self._exact_reference_trace.diagnostics()
-                if self._exact_reference_trace is not None else {"enabled": False}
+                if self._exact_reference_trace is not None
+                else {"enabled": False}
             ),
             "final_group_transforms": self.motions,
             "semantics": "atomic_seed_reference_generated_clean_candidate; noisy states remain unconstrained",

@@ -559,9 +559,7 @@ class RFD3AdapterTestCase(unittest.TestCase):
                             }
                         },
                         "symmetry": {
-                            "transform_sets": {
-                                "ring": {"type": "cyclic", "order": 3}
-                            },
+                            "transform_sets": {"ring": {"type": "cyclic", "order": 3}},
                             "orbits": {
                                 "seed_orbit": {
                                     "transform_set": "ring",

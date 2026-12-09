@@ -29,7 +29,11 @@ def _resolve_sampler_constructor_config(overrides, resolved_training_config=None
     package = Path(rfd3.__file__).resolve().parent
     candidates = (package / "configs", package.parent.parent / "configs")
     config_root = next(
-        (root for root in candidates if (root / "inference_engine/rfdiffusion3.yaml").is_file()),
+        (
+            root
+            for root in candidates
+            if (root / "inference_engine/rfdiffusion3.yaml").is_file()
+        ),
         None,
     )
     if config_root is None:
@@ -50,8 +54,12 @@ def _resolve_sampler_constructor_config(overrides, resolved_training_config=None
     combined = OmegaConf.merge(training_sampler, preset, overrides)
     # Keep the full model namespace until resolving sigma_data and other
     # checkpoint interpolations, exactly as the native engine's overlay does.
-    config = OmegaConf.merge(training, {"model": {"net": {"inference_sampler": combined}}})
-    parameters = OmegaConf.to_container(config.model.net.inference_sampler, resolve=True)
+    config = OmegaConf.merge(
+        training, {"model": {"net": {"inference_sampler": combined}}}
+    )
+    parameters = OmegaConf.to_container(
+        config.model.net.inference_sampler, resolve=True
+    )
     if not isinstance(parameters, dict):
         raise ValueError("Resolved native inference sampler must be a mapping")
     return parameters, {
@@ -159,14 +167,10 @@ def _audit_runtime_transform_matrices(
     homogeneous_row = np.asarray([0.0, 0.0, 0.0, 1.0])
     for registry_id, matrix in registry.items():
         if matrix.shape != (4, 4):
-            failures.append(
-                f"registry transform {registry_id!r} is not 4x4"
-            )
+            failures.append(f"registry transform {registry_id!r} is not 4x4")
             continue
         if not np.isfinite(matrix).all():
-            failures.append(
-                f"registry transform {registry_id!r} contains NaN or Inf"
-            )
+            failures.append(f"registry transform {registry_id!r} contains NaN or Inf")
             continue
         if not np.allclose(
             matrix[3],
@@ -179,9 +183,7 @@ def _audit_runtime_transform_matrices(
             )
             continue
         rotation = matrix[:3, :3]
-        orthogonality_error = float(
-            np.max(np.abs(rotation.T @ rotation - np.eye(3)))
-        )
+        orthogonality_error = float(np.max(np.abs(rotation.T @ rotation - np.eye(3))))
         determinant = float(np.linalg.det(rotation))
         if orthogonality_error > max_orthogonality_error:
             failures.append(
@@ -199,14 +201,10 @@ def _audit_runtime_transform_matrices(
 
     for runtime_id, matrix in runtime.items():
         if matrix.shape != (4, 4):
-            failures.append(
-                f"runtime transform {runtime_id} is not a 4x4 matrix"
-            )
+            failures.append(f"runtime transform {runtime_id} is not a 4x4 matrix")
             continue
         if not np.isfinite(matrix).all():
-            failures.append(
-                f"runtime transform {runtime_id} contains NaN or Inf"
-            )
+            failures.append(f"runtime transform {runtime_id} contains NaN or Inf")
             continue
         if not np.allclose(
             matrix[3],
@@ -214,14 +212,11 @@ def _audit_runtime_transform_matrices(
             atol=max_orthogonality_error,
         ):
             failures.append(
-                f"runtime transform {runtime_id} has an invalid "
-                "homogeneous last row"
+                f"runtime transform {runtime_id} has an invalid " "homogeneous last row"
             )
             continue
         rotation = matrix[:3, :3]
-        orthogonality_error = float(
-            np.max(np.abs(rotation.T @ rotation - np.eye(3)))
-        )
+        orthogonality_error = float(np.max(np.abs(rotation.T @ rotation - np.eye(3))))
         determinant = float(np.linalg.det(rotation))
         determinant_error = abs(determinant - 1.0)
         proper_metrics[runtime_id] = (
@@ -248,14 +243,11 @@ def _audit_runtime_transform_matrices(
                 registry_matrix[:3, :3],
             )
             translation_error = float(
-                np.linalg.norm(
-                    matrix[:3, 3] - registry_matrix[:3, 3]
-                )
+                np.linalg.norm(matrix[:3, 3] - registry_matrix[:3, 3])
             )
             if (
                 rotation_error <= max_rotation_error_degrees
-                and translation_error
-                <= max_translation_error_angstrom
+                and translation_error <= max_translation_error_angstrom
             ):
                 matches.append(
                     (
@@ -288,21 +280,16 @@ def _audit_runtime_transform_matrices(
 
     search(0, set(), {})
     if not solutions:
-        failures.append(
-            "runtime symmetry matrices do not match the Mosaic registry"
-        )
+        failures.append("runtime symmetry matrices do not match the Mosaic registry")
         resolved: dict[int, tuple[str, float, float]] = {}
     elif len(solutions) > 1:
-        failures.append(
-            "runtime-to-registry transform matching is ambiguous"
-        )
+        failures.append("runtime-to-registry transform matching is ambiguous")
         resolved = {}
     else:
         resolved = solutions[0]
 
     actual_mapping = {
-        str(runtime_id): candidate[0]
-        for runtime_id, candidate in resolved.items()
+        str(runtime_id): candidate[0] for runtime_id, candidate in resolved.items()
     }
     declared_mapping = {
         str(runtime_id): (
@@ -318,12 +305,8 @@ def _audit_runtime_transform_matrices(
                 f"runtime transform {runtime_id} is {registry_id}, not "
                 f"declared {declared_mapping.get(runtime_id)}"
             )
-    if not allow_declared_subset and runtime_ids != list(
-        range(len(runtime_ids))
-    ):
-        failures.append(
-            "runtime transform IDs must be contiguous and begin at zero"
-        )
+    if not allow_declared_subset and runtime_ids != list(range(len(runtime_ids))):
+        failures.append("runtime transform IDs must be contiguous and begin at zero")
     if allow_declared_subset:
         invalid_runtime_ids = [
             runtime_id
@@ -337,43 +320,28 @@ def _audit_runtime_transform_matrices(
             )
     if "0" in actual_mapping and declared_order:
         if actual_mapping["0"] != declared_order[0]:
-            failures.append(
-                "runtime transform 0 does not map to registry identity"
-            )
+            failures.append("runtime transform 0 does not map to registry identity")
         declared_identity = registry.get(declared_order[0])
-        if (
-            declared_identity is None
-            or not np.allclose(
-                declared_identity,
-                np.eye(4),
-                atol=max_translation_error_angstrom,
-            )
+        if declared_identity is None or not np.allclose(
+            declared_identity,
+            np.eye(4),
+            atol=max_translation_error_angstrom,
         ):
-            failures.append(
-                "the first declared registry transform is not identity"
-            )
+            failures.append("the first declared registry transform is not identity")
 
     per_transform = []
     for runtime_id in runtime_ids:
-        orthogonality_error, determinant, determinant_error = (
-            proper_metrics.get(
-                runtime_id,
-                (float("inf"), float("nan"), float("inf")),
-            )
+        orthogonality_error, determinant, determinant_error = proper_metrics.get(
+            runtime_id,
+            (float("inf"), float("nan"), float("inf")),
         )
         match = resolved.get(runtime_id)
         per_transform.append(
             {
                 "runtime_transform_id": runtime_id,
-                "registry_transform_id": (
-                    match[0] if match is not None else None
-                ),
-                "rotation_error_degrees": (
-                    match[1] if match is not None else None
-                ),
-                "translation_error_angstrom": (
-                    match[2] if match is not None else None
-                ),
+                "registry_transform_id": (match[0] if match is not None else None),
+                "rotation_error_degrees": (match[1] if match is not None else None),
+                "translation_error_angstrom": (match[2] if match is not None else None),
                 "orthogonality_error": orthogonality_error,
                 "determinant": determinant,
                 "determinant_error": determinant_error,
@@ -401,9 +369,7 @@ def _audit_runtime_transform_matrices(
         "per_transform": per_transform,
         "thresholds": {
             "max_rotation_error_degrees": max_rotation_error_degrees,
-            "max_translation_error_angstrom": (
-                max_translation_error_angstrom
-            ),
+            "max_translation_error_angstrom": (max_translation_error_angstrom),
             "max_orthogonality_error": max_orthogonality_error,
             "max_determinant_error": max_determinant_error,
         },
@@ -464,9 +430,7 @@ def _audit_fixed_target_projection(
         atom_array.is_motif_atom_with_fixed_coord,
         dtype=bool,
     )
-    entity_ids = np.asarray(
-        atom_array.get_annotation("sym_entity_id")
-    )
+    entity_ids = np.asarray(atom_array.get_annotation("sym_entity_id"))
     projectable = fixed & (entity_ids != FIXED_ENTITY_ID)
     projector_features = {
         key: value
@@ -500,13 +464,10 @@ def _audit_fixed_target_projection(
         layout=layout,
     )
 
-    transform_ids = np.asarray(
-        atom_array.get_annotation("sym_transform_id")
-    )
+    transform_ids = np.asarray(atom_array.get_annotation("sym_transform_id"))
     per_transform = []
     for transform_id in sorted(
-        int(value)
-        for value in np.unique(transform_ids[projectable])
+        int(value) for value in np.unique(transform_ids[projectable])
     ):
         mask = projectable & (transform_ids == transform_id)
         per_transform.append(
@@ -516,16 +477,12 @@ def _audit_fixed_target_projection(
             }
         )
 
-    membership = symmetry_features.get(
-        "motif_constraint_group_membership"
-    )
+    membership = symmetry_features.get("motif_constraint_group_membership")
     per_group = []
     if membership is not None:
         membership = torch.as_tensor(membership, dtype=torch.bool)
         for group_index, group in enumerate(constraint_groups):
-            group_mask = membership[group_index] & torch.as_tensor(
-                projectable
-            )
+            group_mask = membership[group_index] & torch.as_tensor(projectable)
             per_group.append(
                 {
                     "group_id": group.get(
@@ -545,13 +502,9 @@ def _audit_fixed_target_projection(
         and torch.isfinite(residual_maximum).all()
     )
     if not bool(finite):
-        failures.append(
-            "fixed motif target projection contains NaN or Inf"
-        )
+        failures.append("fixed motif target projection contains NaN or Inf")
     if overall["atom_count"] == 0:
-        failures.append(
-            "no projectable fixed motif atoms were found"
-        )
+        failures.append("no projectable fixed motif atoms were found")
     if mismatch_count:
         failures.append(
             "fixed motif mask is not closed over runtime symmetry orbits "
@@ -563,10 +516,7 @@ def _audit_fixed_target_projection(
             f"{overall['rmsd_angstrom']:.6f} > "
             f"{max_rmsd_angstrom:.6f} A"
         )
-    if (
-        overall["maximum_atom_error_angstrom"]
-        > max_atom_error_angstrom
-    ):
+    if overall["maximum_atom_error_angstrom"] > max_atom_error_angstrom:
         failures.append(
             "fixed motif maximum projection error exceeds threshold: "
             f"{overall['maximum_atom_error_angstrom']:.6f} > "
@@ -575,14 +525,10 @@ def _audit_fixed_target_projection(
 
     return {
         "passed": not failures,
-        "method": (
-            "project_symmetry_orbit_average(all runtime copies)"
-        ),
+        "method": ("project_symmetry_orbit_average(all runtime copies)"),
         "fixed_atom_count": int(fixed.sum()),
         "projectable_fixed_atom_count": int(projectable.sum()),
-        "projector_excluded_fixed_atom_count": int(
-            (fixed & ~projectable).sum()
-        ),
+        "projector_excluded_fixed_atom_count": int((fixed & ~projectable).sum()),
         **overall,
         "runtime_residual_rmsd_angstrom": (
             float(residual_rms.max().item())
@@ -619,8 +565,7 @@ def _expected_multiplicity(symmetry_id: str) -> int:
     if normalized in polyhedral:
         return polyhedral[normalized]
     raise ValueError(
-        f"Prevalidation requires a finite Cn/Dn/T/O/I symmetry, got "
-        f"{symmetry_id!r}"
+        f"Prevalidation requires a finite Cn/Dn/T/O/I symmetry, got " f"{symmetry_id!r}"
     )
 
 
@@ -629,9 +574,7 @@ def _validate_report(report: dict[str, Any]) -> list[str]:
     expected = report["expected_multiplicity"]
     preexpanded_layout = report.get("preexpanded_chain_layout")
     compact_layout = report.get("compact_chain_layout")
-    expected_asu_polymer_chains = report.get(
-        "expected_asu_polymer_chain_count"
-    )
+    expected_asu_polymer_chains = report.get("expected_asu_polymer_chain_count")
     ligand_aware_regular_layout = (
         expected_asu_polymer_chains is not None
         and not isinstance(compact_layout, list)
@@ -639,8 +582,7 @@ def _validate_report(report: dict[str, Any]) -> list[str]:
     )
     if isinstance(compact_layout, list):
         expected_chain_count = sum(
-            len(record["transform_indices"])
-            for record in compact_layout
+            len(record["transform_indices"]) for record in compact_layout
         )
     elif isinstance(preexpanded_layout, list):
         expected_chain_count = len(preexpanded_layout)
@@ -648,18 +590,14 @@ def _validate_report(report: dict[str, Any]) -> list[str]:
         expected_asu_chains = report.get("expected_asu_chain_count", 1)
         expected_chain_count = expected * expected_asu_chains
     if ligand_aware_regular_layout:
-        expected_protein_chain_count = (
-            expected * int(expected_asu_polymer_chains)
-        )
+        expected_protein_chain_count = expected * int(expected_asu_polymer_chains)
         if report.get("protein_chain_count") != expected_protein_chain_count:
             failures.append(
                 f"expected {expected_protein_chain_count} protein polymer "
                 "chains, observed "
                 f"{report.get('protein_chain_count')}"
             )
-        expected_ligand_selectors = int(
-            report.get("expected_ligand_selector_count", 0)
-        )
+        expected_ligand_selectors = int(report.get("expected_ligand_selector_count", 0))
         if (
             expected_ligand_selectors > 0
             and int(report.get("nonprotein_chain_count", 0)) <= 0
@@ -673,26 +611,21 @@ def _validate_report(report: dict[str, Any]) -> list[str]:
             f"{report['chain_count']}"
         )
     expected_transform_ids = (
-        sorted({
-            int(transform_index)
-            for record in compact_layout
-            for transform_index in record["transform_indices"]
-        })
-        if isinstance(compact_layout, list)
-        else
         sorted(
             {
-                int(record["transform_index"])
-                for record in preexpanded_layout
+                int(transform_index)
+                for record in compact_layout
+                for transform_index in record["transform_indices"]
             }
         )
+        if isinstance(compact_layout, list)
+        else sorted({int(record["transform_index"]) for record in preexpanded_layout})
         if isinstance(preexpanded_layout, list)
         else list(range(expected))
     )
     if report["symmetry_transform_ids"] != expected_transform_ids:
         failures.append(
-            "symmetry transform IDs do not cover every declared physical "
-            "copy"
+            "symmetry transform IDs do not cover every declared physical " "copy"
         )
     if isinstance(compact_layout, list):
         chain_ids = report.get("chain_ids") or []
@@ -741,23 +674,18 @@ def _validate_report(report: dict[str, Any]) -> list[str]:
             for frequency in residue_count_frequencies.values()
         ):
             failures.append(
-                "chain residue counts do not repeat across every symmetry "
-                "copy"
+                "chain residue counts do not repeat across every symmetry " "copy"
             )
     if report["motif_atom_count"] <= 0:
         failures.append("RFD3 did not recognize any motif atoms")
     declared_cylindrical_count = int(
         report.get("declared_cylindrical_constraint_count", 0)
     )
-    if (
-        report["fixed_coordinate_atom_count"] <= 0
-        and declared_cylindrical_count <= 0
-    ):
+    if report["fixed_coordinate_atom_count"] <= 0 and declared_cylindrical_count <= 0:
         failures.append("RFD3 did not recognize any fixed motif coordinates")
     if (
         declared_cylindrical_count <= 0
-        and report["fixed_coordinate_atom_count"]
-        != report["motif_atom_count"]
+        and report["fixed_coordinate_atom_count"] != report["motif_atom_count"]
     ):
         failures.append(
             "not every motif atom has fixed coordinates "
@@ -765,9 +693,7 @@ def _validate_report(report: dict[str, Any]) -> list[str]:
             f"{report['motif_atom_count']})"
         )
     declared_unfixed_sequence = bool(report.get("declared_unfixed_sequence"))
-    declared_sequence_redesign = bool(
-        report.get("declared_redesign_motif_sidechains")
-    )
+    declared_sequence_redesign = bool(report.get("declared_redesign_motif_sidechains"))
     sequence_is_declared_variable = (
         declared_unfixed_sequence or declared_sequence_redesign
     )
@@ -780,7 +706,9 @@ def _validate_report(report: dict[str, Any]) -> list[str]:
             partial_conditioning["expected_variable_motif_sequence"]
         )
         if not partial_conditioning.get("passed"):
-            failures.append("complete-scaffold fixed coordinate/sequence masks do not match the declared input selectors")
+            failures.append(
+                "complete-scaffold fixed coordinate/sequence masks do not match the declared input selectors"
+            )
     if (
         not sequence_is_declared_variable
         and report["fixed_sequence_atom_count"] != report["motif_atom_count"]
@@ -807,61 +735,41 @@ def _validate_report(report: dict[str, Any]) -> list[str]:
         0,
     )
     compiler = str(report.get("compiler") or "")
-    requires_grouped_mosaic_input = compiler.startswith(
-        "rfd3_mosaic."
-    )
-    fixed_coordinate_atom_count = int(
-        report.get("fixed_coordinate_atom_count", 0)
-    )
+    requires_grouped_mosaic_input = compiler.startswith("rfd3_mosaic.")
+    fixed_coordinate_atom_count = int(report.get("fixed_coordinate_atom_count", 0))
     if (
         requires_grouped_mosaic_input
         and fixed_coordinate_atom_count > 0
         and declared_group_count <= 0
     ):
-        failures.append(
-            "Mosaic adapter input must declare motif constraint groups"
-        )
+        failures.append("Mosaic adapter input must declare motif constraint groups")
     if declared_group_count:
+        if report.get("resolved_motif_constraint_group_count") != declared_group_count:
+            failures.append("not every declared motif constraint group was resolved")
         if (
-            report.get("resolved_motif_constraint_group_count")
-            != declared_group_count
+            report.get("motif_constraint_group_covered_atom_count")
+            != report["fixed_coordinate_atom_count"]
         ):
-            failures.append(
-                "not every declared motif constraint group was resolved"
-            )
-        if report.get("motif_constraint_group_covered_atom_count") != report[
-            "fixed_coordinate_atom_count"
-        ]:
-            failures.append(
-                "motif constraint groups do not cover every fixed atom"
-            )
+            failures.append("motif constraint groups do not cover every fixed atom")
     if (
         declared_group_count
         or declared_cylindrical_count
         or requires_grouped_mosaic_input
     ):
-        transform_audit = report.get(
-            "symmetry_transform_matrix_audit"
-        )
+        transform_audit = report.get("symmetry_transform_matrix_audit")
         if not transform_audit or not transform_audit.get("passed"):
             message = (
-                "runtime symmetry matrices do not match the declared "
-                "Mosaic registry"
+                "runtime symmetry matrices do not match the declared " "Mosaic registry"
             )
             audit_failures = (
-                transform_audit.get("failures", ())
-                if transform_audit
-                else ()
+                transform_audit.get("failures", ()) if transform_audit else ()
             )
             if audit_failures:
-                message += ": " + "; ".join(
-                    str(failure) for failure in audit_failures
-                )
+                message += ": " + "; ".join(str(failure) for failure in audit_failures)
             failures.append(message)
         target_audit = report.get("fixed_target_symmetry_audit")
-        if (
-            fixed_coordinate_atom_count > 0
-            and (not target_audit or not target_audit.get("passed"))
+        if fixed_coordinate_atom_count > 0 and (
+            not target_audit or not target_audit.get("passed")
         ):
             failures.append(
                 "fixed motif targets are incompatible with the runtime "
@@ -876,22 +784,18 @@ def _validate_report(report: dict[str, Any]) -> list[str]:
         and fixed_coordinate_atom_count > 0
         and declared_orbit_count <= 0
     ):
-        failures.append(
-            "Mosaic adapter input must declare motif constraint orbits"
-        )
-    if declared_orbit_count and report.get(
-        "resolved_motif_constraint_orbit_count"
-    ) != declared_orbit_count:
-        failures.append(
-            "not every declared motif constraint orbit was resolved"
-        )
+        failures.append("Mosaic adapter input must declare motif constraint orbits")
+    if (
+        declared_orbit_count
+        and report.get("resolved_motif_constraint_orbit_count") != declared_orbit_count
+    ):
+        failures.append("not every declared motif constraint orbit was resolved")
     if declared_cylindrical_count:
-        if report.get(
-            "resolved_cylindrical_constraint_count"
-        ) != declared_cylindrical_count:
-            failures.append(
-                "not every declared cylindrical constraint was resolved"
-            )
+        if (
+            report.get("resolved_cylindrical_constraint_count")
+            != declared_cylindrical_count
+        ):
+            failures.append("not every declared cylindrical constraint was resolved")
         if int(report.get("cylindrical_constrained_atom_count", 0)) <= 0:
             failures.append("cylindrical constraints resolved no atoms")
         if int(report.get("cylindrical_constrained_dof_count", 0)) <= 0:
@@ -943,19 +847,14 @@ def prevalidate_rfd3_input(
     # The adapter records preexpanded chain layouts in structure order.
     # Preserve first occurrence rather than lexicographically sorting labels:
     # with more than 26 chains, AA must follow Z rather than precede B.
-    chain_ids = list(
-        dict.fromkeys(str(value) for value in atom_array.chain_id)
-    )
+    chain_ids = list(dict.fromkeys(str(value) for value in atom_array.chain_id))
     residues_per_chain: dict[str, int] = {}
     atoms_per_chain: dict[str, int] = {}
     for chain_id in chain_ids:
         mask = atom_array.chain_id == chain_id
         atoms_per_chain[chain_id] = int(mask.sum())
         residues_per_chain[chain_id] = len(
-            {
-                int(residue_id)
-                for residue_id in atom_array.res_id[mask]
-            }
+            {int(residue_id) for residue_id in atom_array.res_id[mask]}
         )
 
     categories = set(atom_array.get_annotation_categories())
@@ -972,45 +871,80 @@ def prevalidate_rfd3_input(
         chain_id
         for chain_id in chain_ids
         if bool(
-            np.any(
-                protein_atom_mask
-                & (np.asarray(atom_array.chain_id) == chain_id)
-            )
+            np.any(protein_atom_mask & (np.asarray(atom_array.chain_id) == chain_id))
         )
     ]
     nonprotein_chain_ids = [
         chain_id for chain_id in chain_ids if chain_id not in protein_chain_ids
     ]
     protein_residues_per_chain = {
-        chain_id: residues_per_chain[chain_id]
-        for chain_id in protein_chain_ids
+        chain_id: residues_per_chain[chain_id] for chain_id in protein_chain_ids
     }
 
     motif_mask = get_motif_features(atom_array)["is_motif_atom"].astype(bool)
     expected_symmetry_id = str(raw_spec["symmetry"]["id"]).upper()
     extra = raw_spec.get("extra") or {}
     partial_conditioning_audit = None
-    if extra.get("generated_coordinate_initialization") == "complete_scaffold_partial_diffusion":
+    if (
+        extra.get("generated_coordinate_initialization")
+        == "complete_scaffold_partial_diffusion"
+    ):
         source = design.atom_array_input
-        expected_coordinate = np.asarray(design.select_fixed_atoms.get_mask(), dtype=bool)
-        expected_sequence = ~np.asarray(design.select_unfixed_sequence.get_mask(), dtype=bool)
-        source_keys = list(zip(source.chain_id.tolist(), source.res_id.tolist(), source.atom_name.tolist()))
+        expected_coordinate = np.asarray(
+            design.select_fixed_atoms.get_mask(), dtype=bool
+        )
+        expected_sequence = ~np.asarray(
+            design.select_unfixed_sequence.get_mask(), dtype=bool
+        )
+        source_keys = list(
+            zip(
+                source.chain_id.tolist(),
+                source.res_id.tolist(),
+                source.atom_name.tolist(),
+            )
+        )
         source_indices = {key: index for index, key in enumerate(source_keys)}
-        built_keys = list(zip(atom_array.chain_id.tolist(), atom_array.res_id.tolist(), atom_array.atom_name.tolist()))
-        if (len(source_indices) != len(source_keys) or len(built_keys) != len(source_keys)
-                or set(built_keys) != set(source_keys)):
-            raise ValueError("Complete-scaffold atom identities changed during native construction")
+        built_keys = list(
+            zip(
+                atom_array.chain_id.tolist(),
+                atom_array.res_id.tolist(),
+                atom_array.atom_name.tolist(),
+            )
+        )
+        if (
+            len(source_indices) != len(source_keys)
+            or len(built_keys) != len(source_keys)
+            or set(built_keys) != set(source_keys)
+        ):
+            raise ValueError(
+                "Complete-scaffold atom identities changed during native construction"
+            )
         mapping = np.asarray([source_indices[key] for key in built_keys], dtype=int)
-        expected_coordinate, expected_sequence = expected_coordinate[mapping], expected_sequence[mapping]
-        coordinate_mismatches = int(np.count_nonzero(expected_coordinate != atom_array.is_motif_atom_with_fixed_coord.astype(bool)))
-        sequence_mismatches = int(np.count_nonzero(expected_sequence != atom_array.is_motif_atom_with_fixed_seq.astype(bool)))
+        expected_coordinate, expected_sequence = (
+            expected_coordinate[mapping],
+            expected_sequence[mapping],
+        )
+        coordinate_mismatches = int(
+            np.count_nonzero(
+                expected_coordinate
+                != atom_array.is_motif_atom_with_fixed_coord.astype(bool)
+            )
+        )
+        sequence_mismatches = int(
+            np.count_nonzero(
+                expected_sequence
+                != atom_array.is_motif_atom_with_fixed_seq.astype(bool)
+            )
+        )
         partial_conditioning_audit = {
             "passed": coordinate_mismatches == 0 and sequence_mismatches == 0,
             "expected_fixed_coordinate_atom_count": int(expected_coordinate.sum()),
             "expected_fixed_sequence_atom_count": int(expected_sequence.sum()),
             "coordinate_mask_mismatch_count": coordinate_mismatches,
             "sequence_mask_mismatch_count": sequence_mismatches,
-            "expected_variable_motif_sequence": bool(np.any(expected_coordinate & ~expected_sequence)),
+            "expected_variable_motif_sequence": bool(
+                np.any(expected_coordinate & ~expected_sequence)
+            ),
             "basis": "source InputSelection masks joined to built atoms by chain/residue/atom identity",
         }
     compiler = str(extra.get("compiler") or "")
@@ -1040,21 +974,14 @@ def prevalidate_rfd3_input(
         "motif_constraint_group_membership"
     )
     if group_membership is not None:
-        group_sizes = [
-            int(value)
-            for value in group_membership.sum(dim=1).tolist()
-        ]
-        group_covered_atom_count = int(
-            group_membership.any(dim=0).sum().item()
-        )
+        group_sizes = [int(value) for value in group_membership.sum(dim=1).tolist()]
+        group_covered_atom_count = int(group_membership.any(dim=0).sum().item())
     else:
         group_membership = None
         group_sizes = []
         group_covered_atom_count = 0
 
-    runtime_matrices = _runtime_homogeneous_transforms(
-        runtime_symmetry_features
-    )
+    runtime_matrices = _runtime_homogeneous_transforms(runtime_symmetry_features)
     registry_matrices = extra.get("registry_transform_matrices") or {}
     declared_order = list(extra.get("registry_transform_order") or ())
     transform_matrix_audit = _audit_runtime_transform_matrices(
@@ -1062,8 +989,7 @@ def prevalidate_rfd3_input(
         registry_matrices,
         declared_order,
         allow_declared_subset=bool(
-            extra.get("preexpanded_chain_layout")
-            or extra.get("compact_chain_layout")
+            extra.get("preexpanded_chain_layout") or extra.get("compact_chain_layout")
         ),
     )
     if compiler.startswith("rfd3_mosaic."):
@@ -1085,13 +1011,9 @@ def prevalidate_rfd3_input(
         "motif_constraint_orbit_master_group_index"
     )
     resolved_constraint_orbit_count = (
-        int(orbit_master_indices.shape[0])
-        if orbit_master_indices is not None
-        else 0
+        int(orbit_master_indices.shape[0]) if orbit_master_indices is not None else 0
     )
-    cylindrical_keep_mask = runtime_symmetry_features.get(
-        "cylindrical_keep_mask"
-    )
+    cylindrical_keep_mask = runtime_symmetry_features.get("cylindrical_keep_mask")
     cylindrical_constraint_ids = tuple(
         runtime_symmetry_features.get("cylindrical_constraint_ids", ())
     )
@@ -1128,9 +1050,7 @@ def prevalidate_rfd3_input(
             "symmetry_action_kind",
             "regular_full_group",
         ),
-        "preexpanded_chain_layout": extra.get(
-            "preexpanded_chain_layout"
-        ),
+        "preexpanded_chain_layout": extra.get("preexpanded_chain_layout"),
         "compact_chain_layout": extra.get("compact_chain_layout"),
         "expected_asu_chain_count": int(extra.get("asu_chain_count", 1)),
         "expected_asu_polymer_chain_count": (
@@ -1138,9 +1058,7 @@ def prevalidate_rfd3_input(
             if "asu_polymer_chain_count" in extra
             else None
         ),
-        "expected_ligand_selector_count": int(
-            extra.get("ligand_selector_count", 0)
-        ),
+        "expected_ligand_selector_count": int(extra.get("ligand_selector_count", 0)),
         "atom_count": int(len(atom_array)),
         "chain_count": len(chain_ids),
         "chain_ids": chain_ids,
@@ -1163,37 +1081,19 @@ def prevalidate_rfd3_input(
         "declared_redesign_motif_sidechains": bool(
             raw_spec.get("redesign_motif_sidechains", False)
         ),
-        "declared_cylindrical_constraint_count": len(
-            cylindrical_constraints
-        ),
-        "resolved_cylindrical_constraint_count": len(
-            cylindrical_constraint_ids
-        ),
-        "cylindrical_constraint_ids": list(
-            cylindrical_constraint_ids
-        ),
-        "cylindrical_constrained_atom_count": (
-            cylindrical_constrained_atom_count
-        ),
-        "cylindrical_constrained_dof_count": (
-            cylindrical_constrained_dof_count
-        ),
+        "declared_cylindrical_constraint_count": len(cylindrical_constraints),
+        "resolved_cylindrical_constraint_count": len(cylindrical_constraint_ids),
+        "cylindrical_constraint_ids": list(cylindrical_constraint_ids),
+        "cylindrical_constrained_atom_count": (cylindrical_constrained_atom_count),
+        "cylindrical_constrained_dof_count": (cylindrical_constrained_dof_count),
         "declared_motif_constraint_group_count": len(constraint_groups),
         "resolved_motif_constraint_group_count": (
-            int(group_membership.shape[0])
-            if group_membership is not None
-            else 0
+            int(group_membership.shape[0]) if group_membership is not None else 0
         ),
         "motif_constraint_group_sizes": group_sizes,
-        "motif_constraint_group_covered_atom_count": (
-            group_covered_atom_count
-        ),
-        "declared_motif_constraint_orbit_count": len(
-            constraint_orbits
-        ),
-        "resolved_motif_constraint_orbit_count": (
-            resolved_constraint_orbit_count
-        ),
+        "motif_constraint_group_covered_atom_count": (group_covered_atom_count),
+        "declared_motif_constraint_orbit_count": len(constraint_orbits),
+        "resolved_motif_constraint_orbit_count": (resolved_constraint_orbit_count),
         "asu_atom_count": int(atom_array.is_sym_asu.astype(bool).sum()),
         "symmetry_ids": sorted(
             str(value) for value in np.unique(atom_array.symmetry_id)
@@ -1216,7 +1116,8 @@ def prevalidate_rfd3_input(
         checkpoint_compatibility_validated=False,
         model_forward_validated=False,
         validation_scope=[
-            "native_input_construction", "symmetry_and_conditioning_semantics"
+            "native_input_construction",
+            "symmetry_and_conditioning_semantics",
         ],
         sampler_configuration_source=(
             "provided_overrides"
@@ -1233,8 +1134,10 @@ def prevalidate_rfd3_input(
         try:
             effective_sampler = (
                 _sampler_dispatch_overrides(
-                    {"sampler": default_preflight_sampler(raw_spec),
-                     "execution_backend": "explicit_all_copy"},
+                    {
+                        "sampler": default_preflight_sampler(raw_spec),
+                        "execution_backend": "explicit_all_copy",
+                    },
                     raw_spec,
                 )
                 if inference_sampler is None
@@ -1254,7 +1157,11 @@ def prevalidate_rfd3_input(
             # RFD3.__init__ consumes cfg_features itself, then delegates all
             # other parameters to this dispatcher (including native filtering).
             sampler = ConditionalDiffusionSampler(
-                **{key: value for key, value in parameters.items() if key != "cfg_features"}
+                **{
+                    key: value
+                    for key, value in parameters.items()
+                    if key != "cfg_features"
+                }
             )
             constructor_audit.update(
                 passed=True,
@@ -1279,8 +1186,13 @@ def prevalidate_rfd3_input(
             )
             report["runtime_configuration"] = configuration_audit
             report["runtime_feature_audit"] = audit_native_feature_pipeline(
-                atom_array, metadata, selected_id, pipeline,
-                execution_backend=parameters.get("symmetry_execution_backend", "explicit_all_copy"),
+                atom_array,
+                metadata,
+                selected_id,
+                pipeline,
+                execution_backend=parameters.get(
+                    "symmetry_execution_backend", "explicit_all_copy"
+                ),
             )
         except Exception as error:  # noqa: BLE001 -- persist failure, then raise below
             report["runtime_feature_audit"] = {
@@ -1308,10 +1220,7 @@ def prevalidate_rfd3_input(
     )
     report["report_path"] = str(destination.resolve())
     if failures:
-        raise ValueError(
-            "RFD3 prevalidation failed: "
-            + "; ".join(failures)
-        )
+        raise ValueError("RFD3 prevalidation failed: " + "; ".join(failures))
     return report
 
 
@@ -1368,10 +1277,7 @@ def main() -> None:
     )
     print(f"transforms: {report['symmetry_transform_ids']}")
     matrix_audit = report["symmetry_transform_matrix_audit"]
-    print(
-        "runtime mapping:"
-        f"{matrix_audit['runtime_to_registry']}"
-    )
+    print("runtime mapping:" f"{matrix_audit['runtime_to_registry']}")
     target_audit = report["fixed_target_symmetry_audit"]
     if target_audit.get("skipped"):
         print(f"fixed target:skipped ({target_audit['reason']})")

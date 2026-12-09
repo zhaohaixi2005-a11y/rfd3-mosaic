@@ -295,10 +295,7 @@ def get_sparse_attention_indices_with_inter_chain(
             query_chain = chain_id[query_index]
 
             # Find atoms from different chains
-            other_chain_mask = (
-                (chain_id != query_chain)
-                & base_mask[query_index, :]
-            )
+            other_chain_mask = (chain_id != query_chain) & base_mask[query_index, :]
             other_chain_atoms = torch.where(other_chain_mask)[0]
 
             if len(other_chain_atoms) > 0:
@@ -323,12 +320,8 @@ def get_sparse_attention_indices_with_inter_chain(
                 # Preserve the inter-chain guarantee even for very small
                 # structures by deterministically repeating valid keys.
                 if n_select < k_inter:
-                    repeat_count = (
-                        k_inter - n_select + n_select - 1
-                    ) // n_select
-                    padding = selected_atoms.repeat(repeat_count)[
-                        : k_inter - n_select
-                    ]
+                    repeat_count = (k_inter - n_select + n_select - 1) // n_select
+                    padding = selected_atoms.repeat(repeat_count)[: k_inter - n_select]
                     inter_indices[
                         b,
                         query_index,

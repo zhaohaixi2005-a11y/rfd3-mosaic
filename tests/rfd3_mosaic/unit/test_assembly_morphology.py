@@ -55,8 +55,7 @@ def _orbit_atoms(registry, points: tuple[np.ndarray, ...]) -> tuple[AtomRecord, 
 
 def _transforms(registry) -> tuple[np.ndarray, ...]:
     return tuple(
-        registry.transform(transform_id)
-        for transform_id in registry.transform_ids
+        registry.transform(transform_id) for transform_id in registry.transform_ids
     )
 
 
@@ -205,9 +204,7 @@ class AssemblyMorphologyTestCase(unittest.TestCase):
 
         self.assertTrue(report["passed"])
         self.assertEqual(report["schema_version"], 3)
-        self.assertTrue(
-            report["summary"]["assembly_morphology_available"]
-        )
+        self.assertTrue(report["summary"]["assembly_morphology_available"])
         self.assertAlmostEqual(
             report["summary"]["assembly_central_pore_diameter"],
             16.0,

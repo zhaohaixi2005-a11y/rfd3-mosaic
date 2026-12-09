@@ -55,8 +55,7 @@ class ConstraintPlan(StrictModel):
         missing = sorted(set(self.required_operator_kinds) - supported)
         if missing:
             raise ValueError(
-                "Constraint backend does not implement operators: "
-                + ", ".join(missing)
+                "Constraint backend does not implement operators: " + ", ".join(missing)
             )
 
 
@@ -126,9 +125,7 @@ def ordinary_assembly_capture_pose(
 
     if not full_se3:
         return _ASSEMBLY_CAPTURE_ORBIT_POSE
-    return _ASSEMBLY_CAPTURE_ORBIT_POSE.model_copy(
-        update={"subspace": "bounded_se3"}
-    )
+    return _ASSEMBLY_CAPTURE_ORBIT_POSE.model_copy(update={"subspace": "bounded_se3"})
 
 
 def _parameters(
@@ -223,15 +220,21 @@ def compile_constraint_plan(design: UserDesignSpec) -> ConstraintPlan:
                 else ConstraintStage.HARD_PROJECTOR
             ),
             selector=constraint.selector,
-            atoms=(AtomScope(resolve_fixed_atom_scope(
-                constraint.atoms,
-                explicit="atoms" in constraint.model_fields_set,
-                sequence_conditioned=any(
-                    clause.selector == constraint.selector
-                    for clause in design.conditioning.sequence
-                ),
-                redesign=design.conditioning.redesign_motif_sidechains,
-            )) if isinstance(constraint, FixedXYZConstraint) else constraint.atoms),
+            atoms=(
+                AtomScope(
+                    resolve_fixed_atom_scope(
+                        constraint.atoms,
+                        explicit="atoms" in constraint.model_fields_set,
+                        sequence_conditioned=any(
+                            clause.selector == constraint.selector
+                            for clause in design.conditioning.sequence
+                        ),
+                        redesign=design.conditioning.redesign_motif_sidechains,
+                    )
+                )
+                if isinstance(constraint, FixedXYZConstraint)
+                else constraint.atoms
+            ),
             orbit_scope=constraint.orbit_scope,
             reference_frame=(
                 "symmetry_axis"

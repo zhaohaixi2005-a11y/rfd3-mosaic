@@ -94,15 +94,9 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
         self,
     ) -> None:
         self.assertTrue(
-            _requires_true_precision(
-                {"symmetry_state_mode": "orbit_average"}
-            )
+            _requires_true_precision({"symmetry_state_mode": "orbit_average"})
         )
-        self.assertFalse(
-            _requires_true_precision(
-                {"symmetry_state_mode": "legacy"}
-            )
-        )
+        self.assertFalse(_requires_true_precision({"symmetry_state_mode": "legacy"}))
         self.assertFalse(_requires_true_precision(None))
 
     def test_exact_engine_wires_true_precision_into_fabric_trainer(
@@ -133,9 +127,7 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
                 ckpt_path="unused.ckpt",
             )
 
-        trainer_overrides = base_init.call_args.kwargs[
-            "trainer_overrides"
-        ]
+        trainer_overrides = base_init.call_args.kwargs["trainer_overrides"]
         self.assertEqual(trainer_overrides["precision"], "32-true")
 
     @staticmethod
@@ -165,8 +157,7 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
                 atoms_per_copy,
             ),
             "is_sym_asu": torch.tensor(
-                [True] * atoms_per_copy
-                + [False] * (2 * atoms_per_copy)
+                [True] * atoms_per_copy + [False] * (2 * atoms_per_copy)
             ),
             "sym_orbit_slot": torch.arange(
                 atoms_per_copy,
@@ -183,16 +174,10 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
         y_axes = np.zeros(4, dtype=vector_dtype)
         transform_ids = np.asarray([0, 1, 0, 1])
         for index, transform_id in enumerate(transform_ids):
-            translation = np.asarray(
-                [10.0 * transform_id, 0.0, 0.0]
-            )
+            translation = np.asarray([10.0 * transform_id, 0.0, 0.0])
             origins["x"][index] = translation
-            x_axes["x"][index] = translation + np.asarray(
-                [1.0, 0.0, 0.0]
-            )
-            y_axes["x"][index] = translation + np.asarray(
-                [0.0, 1.0, 0.0]
-            )
+            x_axes["x"][index] = translation + np.asarray([1.0, 0.0, 0.0])
+            y_axes["x"][index] = translation + np.asarray([0.0, 1.0, 0.0])
         atom_array = _AnnotationArray(
             {
                 "sym_transform_id": transform_ids,
@@ -267,26 +252,24 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
         raw_rotation = transforms["1"][0]
         raw_error = torch.max(
             torch.abs(
-                raw_rotation @ raw_rotation.T
-                - torch.eye(3, dtype=raw_rotation.dtype)
+                raw_rotation @ raw_rotation.T - torch.eye(3, dtype=raw_rotation.dtype)
             )
         )
         self.assertGreater(float(raw_error.item()), 1e-6)
 
-        raw = torch.randn(
-            (4, 3 * 128, 3),
-            generator=torch.Generator().manual_seed(20260729),
-            dtype=torch.float32,
-        ) * 2560.0
+        raw = (
+            torch.randn(
+                (4, 3 * 128, 3),
+                generator=torch.Generator().manual_seed(20260729),
+                dtype=torch.float32,
+            )
+            * 2560.0
+        )
         layout = build_symmetry_orbit_layout(features, like=raw)
         for rotation, _ in layout.sym_transforms.values():
             identity = torch.eye(3, dtype=rotation.dtype)
             self.assertLess(
-                float(
-                    torch.max(
-                        torch.abs(rotation @ rotation.T - identity)
-                    ).item()
-                ),
+                float(torch.max(torch.abs(rotation @ rotation.T - identity)).item()),
                 1e-5,
             )
             self.assertAlmostEqual(
@@ -318,8 +301,9 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
                 rotation.to(torch.bfloat16),
                 translation.to(torch.bfloat16),
             )
-            for transform_id, (rotation, translation)
-            in features["sym_transform"].items()
+            for transform_id, (rotation, translation) in features[
+                "sym_transform"
+            ].items()
         }
         coordinates = torch.zeros((1, 6, 3), dtype=torch.bfloat16)
 
@@ -331,11 +315,7 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
         for rotation, _ in layout.sym_transforms.values():
             identity = torch.eye(3, dtype=rotation.dtype)
             self.assertLess(
-                float(
-                    torch.max(
-                        torch.abs(rotation @ rotation.T - identity)
-                    ).item()
-                ),
+                float(torch.max(torch.abs(rotation @ rotation.T - identity)).item()),
                 1e-5,
             )
             self.assertAlmostEqual(
@@ -369,8 +349,9 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
                         rotation.to(torch.bfloat16),
                         translation.to(torch.bfloat16),
                     )
-                    for transform_id, (rotation, translation)
-                    in features["sym_transform"].items()
+                    for transform_id, (rotation, translation) in features[
+                        "sym_transform"
+                    ].items()
                 },
                 "motif_constraint_target_coordinates": source["feats"][
                     "motif_constraint_target_coordinates"
@@ -394,15 +375,11 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
             )
         )
         self.assertEqual(promoted["noise"].dtype, torch.float32)
-        for rotation, translation in promoted["feats"][
-            "sym_transform"
-        ].values():
+        for rotation, translation in promoted["feats"]["sym_transform"].values():
             self.assertEqual(rotation.dtype, torch.float32)
             self.assertEqual(translation.dtype, torch.float32)
         self.assertEqual(
-            promoted["feats"][
-                "motif_constraint_target_coordinates"
-            ].dtype,
+            promoted["feats"]["motif_constraint_target_coordinates"].dtype,
             torch.float32,
         )
 
@@ -420,17 +397,16 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
 
         # Emulate a precision plugin replacing tensors inside the same nested
         # batch object after a caller retained only a shallow reference.
-        batch["coord_atom_lvl_to_be_noised"] = coordinates.to(
-            torch.bfloat16
-        )
+        batch["coord_atom_lvl_to_be_noised"] = coordinates.to(torch.bfloat16)
         batch["noise"] = batch["noise"].to(torch.bfloat16)
         batch["feats"]["sym_transform"] = {
             transform_id: (
                 rotation.to(torch.bfloat16),
                 translation.to(torch.bfloat16),
             )
-            for transform_id, (rotation, translation)
-            in batch["feats"]["sym_transform"].items()
+            for transform_id, (rotation, translation) in batch["feats"][
+                "sym_transform"
+            ].items()
         }
 
         promoted = _restore_inference_geometry_precision(
@@ -486,9 +462,7 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
                 torch.tensor([0, 1, 0, 1]),
             )
         )
-        self.assertTrue(
-            bool(output["feats"]["sym_orbit_slot_verified"].item())
-        )
+        self.assertTrue(bool(output["feats"]["sym_orbit_slot_verified"].item()))
 
     def test_runtime_cross_chain_groups_resolve_after_symmetry(self) -> None:
         atom_array = _AnnotationArray(
@@ -496,13 +470,9 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
                 "sym_transform_id": np.asarray([0, 0, 1, 1]),
                 "sym_entity_id": np.asarray([0, 0, 0, 0]),
                 "is_sym_asu": np.asarray([True, True, False, False]),
-                "src_component": np.asarray(
-                    ["B1", "C1", "B1", "C1"]
-                ),
+                "src_component": np.asarray(["B1", "C1", "B1", "C1"]),
                 "atom_name": np.asarray(["CA", "CA", "CA", "CA"]),
-                "is_motif_atom_with_fixed_coord": np.asarray(
-                    [True, True, True, True]
-                ),
+                "is_motif_atom_with_fixed_coord": np.asarray([True, True, True, True]),
             }
         )
         transform = AddSymmetryFeats()
@@ -567,12 +537,8 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
             {
                 "sym_transform_id": np.asarray([0, 0, 1, 1, 2, 2]),
                 "sym_entity_id": np.asarray([0, 0, 0, 0, 0, 0]),
-                "is_sym_asu": np.asarray(
-                    [True, True, False, False, False, False]
-                ),
-                "src_component": np.asarray(
-                    ["B1", "B2", "B1", "B2", "B1", "B2"]
-                ),
+                "is_sym_asu": np.asarray([True, True, False, False, False, False]),
+                "src_component": np.asarray(["B1", "B2", "B1", "B2", "B1", "B2"]),
                 "atom_name": np.asarray(["CA"] * 6),
                 "is_motif_atom_with_fixed_coord": np.asarray([True] * 6),
             }
@@ -652,25 +618,19 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
 
         slots = AddSymmetryFeats.make_symmetry_orbit_slots(atom_array)
 
-        self.assertTrue(
-            torch.equal(slots, torch.tensor([0, 1, 1, 0]))
-        )
+        self.assertTrue(torch.equal(slots, torch.tensor([0, 1, 1, 0])))
 
     def test_orbit_slots_distinguish_residues_in_generated_block(
         self,
     ) -> None:
-        atom_names = np.asarray(
-            ["N", "CA", "C", "O", "CB"] * 4
-        )
+        atom_names = np.asarray(["N", "CA", "C", "O", "CB"] * 4)
         atom_array = _AnnotationArray(
             {
                 "sym_transform_id": np.asarray([0] * 10 + [1] * 10),
                 "sym_entity_id": np.zeros(20, dtype=int),
                 "is_sym_asu": np.asarray([True] * 10 + [False] * 10),
                 "src_component": np.asarray(["70-100"] * 20),
-                "res_id": np.asarray(
-                    [32] * 5 + [33] * 5 + [32] * 5 + [33] * 5
-                ),
+                "res_id": np.asarray([32] * 5 + [33] * 5 + [32] * 5 + [33] * 5),
                 "atom_name": atom_names,
             }
         )
@@ -706,13 +666,9 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
                 "sym_transform_id": np.asarray([0, 0, 1, 1]),
                 "sym_entity_id": np.asarray([0, 0, 0, 0]),
                 "is_sym_asu": np.asarray([True, True, False, False]),
-                "src_component": np.asarray(
-                    ["B1", "C1", "B1", "C1"]
-                ),
+                "src_component": np.asarray(["B1", "C1", "B1", "C1"]),
                 "atom_name": np.asarray(["CA", "CA", "CA", "CA"]),
-                "is_motif_atom_with_fixed_coord": np.asarray(
-                    [True, True, True, True]
-                ),
+                "is_motif_atom_with_fixed_coord": np.asarray([True, True, True, True]),
             }
         )
         groups = [
@@ -796,17 +752,13 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
         )
         self.assertTrue(
             torch.equal(
-                features[
-                    "motif_constraint_orbit_master_group_index"
-                ],
+                features["motif_constraint_orbit_master_group_index"],
                 torch.tensor([0]),
             )
         )
         self.assertTrue(
             torch.equal(
-                features[
-                    "motif_constraint_group_orbit_transform_id"
-                ],
+                features["motif_constraint_group_orbit_transform_id"],
                 torch.tensor([0, 1]),
             )
         )
@@ -944,9 +896,7 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
         )
         for transform_id in range(3):
             rotation = features["sym_transform"][str(transform_id)][0]
-            observed[:, transform_id, :] += (
-                canonical_offsets[transform_id] @ rotation.T
-            )
+            observed[:, transform_id, :] += canonical_offsets[transform_id] @ rotation.T
 
         projected = project_symmetry_orbit_average(
             observed,
@@ -954,9 +904,7 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
             partial_diffusion=True,
         )
 
-        expected_canonical = canonical + canonical_offsets.mean(
-            dim=0
-        )[None, None, :]
+        expected_canonical = canonical + canonical_offsets.mean(dim=0)[None, None, :]
         expected = apply_symmetry_to_xyz_atomwise(
             expected_canonical.repeat(1, 3, 1),
             features,
@@ -1066,10 +1014,8 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
         )
         coordinates = torch.cat(
             [
-                canonical @ asu_rotation.T
-                + features["sym_transform"]["0"][1],
-                canonical @ target_rotation.T
-                + features["sym_transform"]["1"][1],
+                canonical @ asu_rotation.T + features["sym_transform"]["0"][1],
+                canonical @ target_rotation.T + features["sym_transform"]["1"][1],
             ],
             dim=1,
         )
@@ -1078,9 +1024,7 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
             coordinates,
             features,
         )
-        self.assertTrue(
-            torch.allclose(projected, coordinates, atol=1e-8)
-        )
+        self.assertTrue(torch.allclose(projected, coordinates, atol=1e-8))
 
         raw_displacement = torch.tensor(
             [[[1.0, 2.0, 3.0], [100.0, 100.0, 100.0]]],
@@ -1090,9 +1034,7 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
             raw_displacement,
             features,
         )
-        canonical_displacement = (
-            raw_displacement[:, :1, :] @ asu_rotation
-        )
+        canonical_displacement = raw_displacement[:, :1, :] @ asu_rotation
         self.assertTrue(
             torch.allclose(
                 coupled[:, 1:2, :],
@@ -1105,9 +1047,7 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
         self,
     ) -> None:
         features = self._c3_features(atoms_per_copy=2)
-        closed = torch.tensor(
-            [True, False, True, False, True, False]
-        )
+        closed = torch.tensor([True, False, True, False, True, False])
         broken = closed.clone()
         broken[3] = True
 
@@ -1127,9 +1067,7 @@ class SymmetryFeatureGroupsTestCase(unittest.TestCase):
         features = {
             **blocked,
             "sym_transform_id": torch.tensor([0, 1, 2, 0, 1, 2]),
-            "is_sym_asu": torch.tensor(
-                [True, False, False, True, False, False]
-            ),
+            "is_sym_asu": torch.tensor([True, False, False, True, False, False]),
             "sym_orbit_slot": torch.tensor([0, 0, 0, 1, 1, 1]),
         }
         canonical = torch.tensor(

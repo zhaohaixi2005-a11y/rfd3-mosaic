@@ -81,14 +81,12 @@ def source_snapshot_files(
     filesystem_files = _filesystem_files(resolved, root_tuple)
     git_files = _git_files(resolved, root_tuple)
     files = sorted(
-        set(filesystem_files)
-        | (set(git_files) if git_files is not None else set())
+        set(filesystem_files) | (set(git_files) if git_files is not None else set())
     )
     existing = [
         relative
         for relative in files
-        if (resolved / relative).is_file()
-        and not relative.endswith((".pyc", ".pyo"))
+        if (resolved / relative).is_file() and not relative.endswith((".pyc", ".pyo"))
     ]
     if not existing:
         raise RuntimeError("Source snapshot contains no runtime files")
@@ -141,9 +139,9 @@ def create_source_snapshot(
             "source_roots": list(root_tuple),
             "files": records,
         }
-        manifest_bytes = (
-            json.dumps(manifest, indent=2, sort_keys=True) + "\n"
-        ).encode("utf-8")
+        manifest_bytes = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode(
+            "utf-8"
+        )
         info = tarfile.TarInfo(SOURCE_SNAPSHOT_MANIFEST)
         info.size = len(manifest_bytes)
         info.mode = 0o644
@@ -177,15 +175,11 @@ def verify_source_snapshot_tree(
     root = source_root.resolve()
     manifest_path = root / SOURCE_SNAPSHOT_MANIFEST
     if not manifest_path.is_file():
-        raise RuntimeError(
-            f"Source snapshot manifest is missing: {manifest_path}"
-        )
+        raise RuntimeError(f"Source snapshot manifest is missing: {manifest_path}")
     manifest_bytes = manifest_path.read_bytes()
     observed_manifest_sha256 = sha256_bytes(manifest_bytes)
     if observed_manifest_sha256 != expected_manifest_sha256:
-        raise RuntimeError(
-            "Source snapshot manifest SHA256 changed before runtime"
-        )
+        raise RuntimeError("Source snapshot manifest SHA256 changed before runtime")
     manifest = json.loads(manifest_bytes)
     if int(manifest.get("schema_version", 0)) != 1:
         raise RuntimeError("Unsupported source snapshot manifest schema")
@@ -195,20 +189,14 @@ def verify_source_snapshot_tree(
     for record in records:
         relative = Path(str(record["path"]))
         if relative.is_absolute() or ".." in relative.parts:
-            raise RuntimeError(
-                f"Unsafe source snapshot manifest path: {relative}"
-            )
+            raise RuntimeError(f"Unsafe source snapshot manifest path: {relative}")
         path = root / relative
         if not path.is_file():
             raise RuntimeError(f"Snapshot source file is missing: {relative}")
         if path.stat().st_size != int(record["size_bytes"]):
-            raise RuntimeError(
-                f"Snapshot source file size changed: {relative}"
-            )
+            raise RuntimeError(f"Snapshot source file size changed: {relative}")
         if sha256_file(path) != str(record["sha256"]):
-            raise RuntimeError(
-                f"Snapshot source file SHA256 changed: {relative}"
-            )
+            raise RuntimeError(f"Snapshot source file SHA256 changed: {relative}")
     roots = manifest.get("source_roots")
     if not isinstance(roots, list) or not roots:
         raise RuntimeError("Source snapshot manifest contains no source roots")
@@ -217,7 +205,8 @@ def verify_source_snapshot_tree(
         if path.is_absolute() or ".." in path.parts:
             raise RuntimeError(f"Unsafe source snapshot root: {source}")
     observed = {
-        relative for relative in _filesystem_files(root, tuple(roots))
+        relative
+        for relative in _filesystem_files(root, tuple(roots))
         if not relative.endswith((".pyc", ".pyo"))
     }
     declared = {str(record["path"]) for record in records}

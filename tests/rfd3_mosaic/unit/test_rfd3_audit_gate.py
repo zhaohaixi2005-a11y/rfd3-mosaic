@@ -17,9 +17,7 @@ class RFD3AuditGateTestCase(unittest.TestCase):
             failed.write_text(json.dumps({"passed": False}))
             missing_flag.write_text(json.dumps({"status": "passed"}))
 
-            observed = failed_audit_paths(
-                [passed, failed, missing_flag]
-            )
+            observed = failed_audit_paths([passed, failed, missing_flag])
 
             self.assertEqual(observed, [failed, missing_flag])
 

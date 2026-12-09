@@ -260,9 +260,7 @@ class PolyhedralSymmetryRegistryTestCase(unittest.TestCase):
                         1.0,
                         places=6,
                     )
-                    inverse = np.linalg.inv(
-                        registry.transform(transform_id)
-                    )
+                    inverse = np.linalg.inv(registry.transform(transform_id))
                     inverse_ids = [
                         candidate_id
                         for candidate_id in registry.transform_ids

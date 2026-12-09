@@ -103,9 +103,7 @@ class _RecordingScaffoldController:
     def diagnostics(self):
         return {
             "update_calls": len(self.calls),
-            "active_window_calls": sum(
-                call["active"] for call in self.calls
-            ),
+            "active_window_calls": sum(call["active"] for call in self.calls),
             "orbits": [
                 {
                     "orbit_index": 0,
@@ -206,10 +204,17 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                             f_ref=None,
                         )
                     self.assertEqual(len(predictions), 3)
-                    route_steps = result["scaffold_core_guidance_diagnostics"]["route_steps"]
+                    route_steps = result["scaffold_core_guidance_diagnostics"][
+                        "route_steps"
+                    ]
                     self.assertEqual(len(route_steps), 3)
                     self.assertEqual(route_steps[-1]["progress"], 1.0)
-                    self.assertTrue(all(step["coordinate_space"] == "denoised_prediction" for step in route_steps))
+                    self.assertTrue(
+                        all(
+                            step["coordinate_space"] == "denoised_prediction"
+                            for step in route_steps
+                        )
+                    )
                     self.assertFalse(torch.allclose(inputs[0], coordinates))
                     for value in predictions:
                         torch.testing.assert_close(value, coordinates)
@@ -356,11 +361,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
             motif_mobility_proposal_source="scaffold_boundary",
         )
         count = sampler._validate_motif_mobility_runtime(
-            {
-                "motif_constraint_orbit_mobility_mode": torch.tensor(
-                    [1, 1]
-                )
-            },
+            {"motif_constraint_orbit_mobility_mode": torch.tensor([1, 1])},
             diffusion_batch_size=1,
             initializer_outputs={"chunked_pairwise_embedder": object()},
         )
@@ -388,9 +389,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
             "symmetry_id": "C3",
             "sym_entity_id": torch.zeros(6, dtype=torch.long),
             "sym_transform_id": torch.tensor([0, 0, 1, 1, 2, 2]),
-            "is_sym_asu": torch.tensor(
-                [True, True, False, False, False, False]
-            ),
+            "is_sym_asu": torch.tensor([True, True, False, False, False, False]),
             "sym_orbit_slot": torch.tensor([0, 1, 0, 1, 0, 1]),
             "sym_orbit_slot_verified": torch.tensor(True),
             "sym_transform": transforms,
@@ -576,9 +575,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
             symmetry_state_mode="orbit_average",
             symmetry_noise_mode="coupled",
         )
-        features = {
-            "motif_constraint_orbit_mobility_mode": torch.tensor([1])
-        }
+        features = {"motif_constraint_orbit_mobility_mode": torch.tensor([1])}
 
         with self.assertRaisesRegex(
             ValueError,
@@ -587,9 +584,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
             sampler._validate_motif_mobility_runtime(
                 features,
                 diffusion_batch_size=1,
-                initializer_outputs={
-                    "chunked_pairwise_embedder": object()
-                },
+                initializer_outputs={"chunked_pairwise_embedder": object()},
             )
 
     def test_mobile_sampler_requires_mobile_feature(self) -> None:
@@ -600,22 +595,14 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
             "declares no mobile",
         ):
             sampler._validate_motif_mobility_runtime(
-                {
-                    "motif_constraint_orbit_mobility_mode": torch.tensor(
-                        [0]
-                    )
-                },
+                {"motif_constraint_orbit_mobility_mode": torch.tensor([0])},
                 diffusion_batch_size=1,
-                initializer_outputs={
-                    "chunked_pairwise_embedder": object()
-                },
+                initializer_outputs={"chunked_pairwise_embedder": object()},
             )
 
     def test_dynamic_conditioning_rejects_batched_poses(self) -> None:
         sampler = self._mobile_sampler()
-        features = {
-            "motif_constraint_orbit_mobility_mode": torch.tensor([1])
-        }
+        features = {"motif_constraint_orbit_mobility_mode": torch.tensor([1])}
 
         with self.assertRaisesRegex(
             ValueError,
@@ -624,16 +611,12 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
             sampler._validate_motif_mobility_runtime(
                 features,
                 diffusion_batch_size=2,
-                initializer_outputs={
-                    "chunked_pairwise_embedder": object()
-                },
+                initializer_outputs={"chunked_pairwise_embedder": object()},
             )
 
     def test_dynamic_conditioning_rejects_full_pll_path(self) -> None:
         sampler = self._mobile_sampler()
-        features = {
-            "motif_constraint_orbit_mobility_mode": torch.tensor([1])
-        }
+        features = {"motif_constraint_orbit_mobility_mode": torch.tensor([1])}
 
         with self.assertRaisesRegex(
             ValueError,
@@ -668,8 +651,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
             ),
         }
         runtime_features = (
-            SampleDiffusionWithSymmetry
-            ._copy_motif_mobility_runtime_features(
+            SampleDiffusionWithSymmetry._copy_motif_mobility_runtime_features(
                 original_features
             )
         )
@@ -722,9 +704,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
         )
         self.assertTrue(
             torch.equal(
-                runtime_features[
-                    "motif_constraint_target_coordinates"
-                ],
+                runtime_features["motif_constraint_target_coordinates"],
                 expected_group_targets,
             )
         )
@@ -761,7 +741,9 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                         "ref_element": torch.zeros(9, dtype=torch.long),
                         "motif_pos": coordinates[0].clone(),
                         "motif_constraint_group_membership": fixed[None, :],
-                        "motif_constraint_target_coordinates": coordinates[:, None].clone(),
+                        "motif_constraint_target_coordinates": coordinates[
+                            :, None
+                        ].clone(),
                         "motif_constraint_orbit_mobility_mode": torch.tensor(
                             [0 if mode == "locked" else 1]
                         ),
@@ -821,7 +803,9 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                     ),
                     mock.patch(
                         "rfd3.model.inference_sampler.build_boundary_topology",
-                        return_value=SimpleNamespace(junction_pairs=torch.tensor([[1, 2]])),
+                        return_value=SimpleNamespace(
+                            junction_pairs=torch.tensor([[1, 2]])
+                        ),
                     ),
                     torch.no_grad(),
                 ):
@@ -836,11 +820,17 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                     )
 
                 self.assertEqual(len(received), 5)
-                self.assertFalse(torch.allclose(moved_target[:, fixed], coordinates[:, fixed]))
+                self.assertFalse(
+                    torch.allclose(moved_target[:, fixed], coordinates[:, fixed])
+                )
                 # The only accepted proposal occurs after model call 2. Calls
                 # 3 and 4 must use its new pose for both conditioning and state.
                 for step, record in enumerate(received):
-                    expected = moved_target if mode == "accepted" and step >= 3 else coordinates
+                    expected = (
+                        moved_target
+                        if mode == "accepted" and step >= 3
+                        else coordinates
+                    )
                     expected_motif_pos = original_motif_pos.clone()
                     expected_motif_pos[fixed] = expected[0, fixed]
                     torch.testing.assert_close(
@@ -850,7 +840,10 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                         record["group_targets"], expected[:, None], atol=1e-5, rtol=0.0
                     )
                     torch.testing.assert_close(
-                        record["noisy"][:, fixed], expected[:, fixed], atol=1e-5, rtol=0.0
+                        record["noisy"][:, fixed],
+                        expected[:, fixed],
+                        atol=1e-5,
+                        rtol=0.0,
                     )
                     if mode == "locked":
                         self.assertIs(record["features"], features)
@@ -858,20 +851,22 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                         self.assertIsNot(record["features"], features)
                 torch.testing.assert_close(features["motif_pos"], original_motif_pos)
                 torch.testing.assert_close(
-                    features["motif_constraint_target_coordinates"], original_group_targets
+                    features["motif_constraint_target_coordinates"],
+                    original_group_targets,
                 )
                 expected_final = moved_target if mode == "accepted" else coordinates
                 torch.testing.assert_close(
-                    result["X_L"][:, fixed], expected_final[:, fixed], atol=1e-5, rtol=0.0
+                    result["X_L"][:, fixed],
+                    expected_final[:, fixed],
+                    atol=1e-5,
+                    rtol=0.0,
                 )
 
     def test_static_fixed_target_is_projected_once_into_exact_c3(
         self,
     ) -> None:
         features = self._c3_features()
-        canonical = torch.tensor(
-            [[[2.0, 0.0, 0.0], [2.0, 1.0, 0.0]]]
-        )
+        canonical = torch.tensor([[[2.0, 0.0, 0.0], [2.0, 1.0, 0.0]]])
         target = apply_symmetry_to_xyz_atomwise(
             canonical.repeat(1, 3, 1),
             features,
@@ -901,9 +896,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
         self,
     ) -> None:
         features = self._c3_features()
-        canonical = torch.tensor(
-            [[[2560.0, -1800.0, 900.0], [1700.0, 2400.0, -700.0]]]
-        )
+        canonical = torch.tensor([[[2560.0, -1800.0, 900.0], [1700.0, 2400.0, -700.0]]])
         exact_high_noise = apply_symmetry_to_xyz_atomwise(
             canonical.repeat(1, 3, 1),
             features,
@@ -916,11 +909,9 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
             symmetry_state_mode="orbit_average",
             symmetry_noise_mode="coupled",
         )
-        sampler._exact_symmetry_orbit_layout = (
-            build_symmetry_orbit_layout(
-                features,
-                like=high_noise,
-            )
+        sampler._exact_symmetry_orbit_layout = build_symmetry_orbit_layout(
+            features,
+            like=high_noise,
         )
 
         # At the initial EDM scale this error is below the unavoidable
@@ -949,9 +940,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
         self,
     ) -> None:
         features = self._c3_features()
-        canonical = torch.tensor(
-            [[[2.0, 0.0, 0.0], [2.0, 1.0, 0.0]]]
-        )
+        canonical = torch.tensor([[[2.0, 0.0, 0.0], [2.0, 1.0, 0.0]]])
         target = apply_symmetry_to_xyz_atomwise(
             canonical.repeat(1, 3, 1),
             features,
@@ -1001,17 +990,13 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
         self,
     ) -> None:
         features = self._c3_features()
-        canonical = torch.tensor(
-            [[[5.0, 0.0, 0.0], [7.0, 1.0, 0.5]]]
-        )
+        canonical = torch.tensor([[[5.0, 0.0, 0.0], [7.0, 1.0, 0.5]]])
         coordinates = apply_symmetry_to_xyz_atomwise(
             canonical.repeat(1, 3, 1),
             features,
             partial_diffusion=True,
         )
-        fixed = torch.tensor(
-            [True, False, True, False, True, False]
-        )
+        fixed = torch.tensor([True, False, True, False, True, False])
         features.update(
             {
                 "is_motif_atom_with_fixed_coord": fixed,
@@ -1086,9 +1071,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                 "ref_element": torch.zeros(6, dtype=torch.long),
             }
         )
-        canonical = torch.tensor(
-            [[[5.0, 0.0, 0.0], [8.8, 0.0, 0.0]]]
-        )
+        canonical = torch.tensor([[[5.0, 0.0, 0.0], [8.8, 0.0, 0.0]]])
         coordinates = apply_symmetry_to_xyz_atomwise(
             canonical.repeat(1, 3, 1),
             features,
@@ -1122,8 +1105,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
 
         with (
             mock.patch(
-                "rfd3.model.inference_sampler."
-                "project_generated_polymer_continuity",
+                "rfd3.model.inference_sampler." "project_generated_polymer_continuity",
                 side_effect=record_final_only,
             ),
             torch.no_grad(),
@@ -1152,9 +1134,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
     def test_scaffold_source_honors_interval_and_refreshes_only_on_apply(
         self,
     ) -> None:
-        canonical = torch.tensor(
-            [[[5.0, 0.0, 0.0], [7.0, 1.0, 0.5]]]
-        )
+        canonical = torch.tensor([[[5.0, 0.0, 0.0], [7.0, 1.0, 0.5]]])
         for apply_updates, expected_refreshes in (
             (False, 1),
             (True, 2),
@@ -1175,9 +1155,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                             dtype=torch.long,
                         ),
                         "motif_pos": coordinates[0].clone(),
-                        "motif_constraint_orbit_mobility_mode": (
-                            torch.tensor([1])
-                        ),
+                        "motif_constraint_orbit_mobility_mode": (torch.tensor([1])),
                         "is_ca": torch.ones(
                             6,
                             dtype=torch.bool,
@@ -1185,9 +1163,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                     }
                 )
                 controller = _RecordingScaffoldController(coordinates)
-                topology = SimpleNamespace(
-                    junction_pairs=torch.tensor([[0, 1]])
-                )
+                topology = SimpleNamespace(junction_pairs=torch.tensor([[0, 1]]))
                 module = _AsymmetricFakeDiffusion()
                 sampler = SampleDiffusionWithSymmetry(
                     gamma_0=0.6,
@@ -1197,9 +1173,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                     symmetry_state_mode="orbit_average",
                     symmetry_noise_mode="coupled",
                     enable_orbit_rigid_motif_mobility=True,
-                    motif_mobility_proposal_source=(
-                        "scaffold_boundary"
-                    ),
+                    motif_mobility_proposal_source=("scaffold_boundary"),
                     motif_mobility_apply_updates=apply_updates,
                     motif_mobility_update_interval=2,
                     motif_mobility_target_update_count=0,
@@ -1220,13 +1194,11 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                         side_effect=make_controller,
                     ),
                     mock.patch(
-                        "rfd3.model.inference_sampler."
-                        "build_boundary_topology",
+                        "rfd3.model.inference_sampler." "build_boundary_topology",
                         return_value=topology,
                     ),
                     mock.patch(
-                        "rfd3.model.inference_sampler."
-                        "extract_symmetry_primary_axis",
+                        "rfd3.model.inference_sampler." "extract_symmetry_primary_axis",
                         return_value=object(),
                     ),
                     torch.no_grad(),
@@ -1236,9 +1208,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                         diffusion_module=module,
                         diffusion_batch_size=1,
                         coord_atom_lvl_to_be_noised=coordinates,
-                        initializer_outputs={
-                            "chunked_pairwise_embedder": object()
-                        },
+                        initializer_outputs={"chunked_pairwise_embedder": object()},
                         ref_initializer_outputs=None,
                         f_ref=None,
                     )
@@ -1246,10 +1216,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                 self.assertEqual(module.calls, 5)
                 self.assertEqual(len(controller.calls), 3)
                 self.assertEqual(
-                    [
-                        call["progress"]
-                        for call in controller.calls
-                    ],
+                    [call["progress"] for call in controller.calls],
                     [0.0, 0.5, 1.0],
                 )
                 self.assertTrue(
@@ -1259,15 +1226,10 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                     )
                 )
                 self.assertEqual(
-                    [
-                        call["applied"]
-                        for call in controller.calls
-                    ],
+                    [call["applied"] for call in controller.calls],
                     [False, apply_updates, False],
                 )
-                diagnostics = result[
-                    "motif_mobility_diagnostics"
-                ]
+                diagnostics = result["motif_mobility_diagnostics"]
                 self.assertEqual(diagnostics["update_calls"], 3)
                 self.assertEqual(
                     diagnostics["conditioning_refresh_count"],
@@ -1300,9 +1262,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
         # initialization regression. The runtime symmetry label exercises the
         # polyhedral branch that previously called the Cn/Dn-only axis solver.
         features["symmetry_id"] = "T"
-        canonical = torch.tensor(
-            [[[5.0, 0.0, 0.0], [7.0, 1.0, 0.5]]]
-        )
+        canonical = torch.tensor([[[5.0, 0.0, 0.0], [7.0, 1.0, 0.5]]])
         coordinates = apply_symmetry_to_xyz_atomwise(
             canonical.repeat(1, 3, 1),
             features,
@@ -1348,8 +1308,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                 return_value=topology,
             ),
             mock.patch(
-                "rfd3.model.inference_sampler."
-                "extract_symmetry_primary_axis"
+                "rfd3.model.inference_sampler." "extract_symmetry_primary_axis"
             ) as axis_solver,
             torch.no_grad(),
         ):
@@ -1358,23 +1317,16 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                 diffusion_module=module,
                 diffusion_batch_size=1,
                 coord_atom_lvl_to_be_noised=coordinates,
-                initializer_outputs={
-                    "chunked_pairwise_embedder": object()
-                },
+                initializer_outputs={"chunked_pairwise_embedder": object()},
                 ref_initializer_outputs=None,
                 f_ref=None,
             )
 
         axis_solver.assert_not_called()
         self.assertTrue(controller.calls)
+        self.assertTrue(all(call["axis"] is None for call in controller.calls))
         self.assertTrue(
-            all(call["axis"] is None for call in controller.calls)
-        )
-        self.assertTrue(
-            all(
-                call["principal_axes"] == (None,)
-                for call in controller.calls
-            )
+            all(call["principal_axes"] == (None,) for call in controller.calls)
         )
 
     def test_compactness_moves_generated_tokens_but_not_fixed_motif(
@@ -1392,9 +1344,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                 ]
             ]
         )
-        fixed_mask = torch.tensor(
-            [True, True, False, False, True, True]
-        )
+        fixed_mask = torch.tensor([True, True, False, False, True, True])
         features = {
             "atom_to_token_map": torch.tensor([0, 0, 1, 1, 2, 2]),
             "asym_id": torch.tensor([0, 0, 0]),
@@ -1414,9 +1364,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
             num_steps=10,
         )
 
-        self.assertTrue(
-            torch.equal(guided[:, fixed_mask], coordinates[:, fixed_mask])
-        )
+        self.assertTrue(torch.equal(guided[:, fixed_mask], coordinates[:, fixed_mask]))
         anchor_center = coordinates[:, fixed_mask].mean(dim=1)
         before = torch.linalg.vector_norm(
             coordinates[:, 2:4].mean(dim=1) - anchor_center,
@@ -1436,9 +1384,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
         )
 
     def test_compactness_is_disabled_after_end_fraction(self) -> None:
-        coordinates = torch.tensor(
-            [[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]]]
-        )
+        coordinates = torch.tensor([[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]]])
         fixed_mask = torch.tensor([True, False])
         features = {
             "atom_to_token_map": torch.tensor([0, 1]),
@@ -1479,9 +1425,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
             ]
         )
         prediction = reference.clone()
-        fixed_mask = torch.tensor(
-            [True, True, True, True, True, True, False]
-        )
+        fixed_mask = torch.tensor([True, True, True, True, True, True, False])
         sampler = _FragmentBreakingSymmetrySampler(
             gamma_0=0.6,
             allow_realignment=True,
@@ -1524,9 +1468,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                 ]
             ]
         )
-        fixed_mask = torch.tensor(
-            [True, True, True, True, True, True, False]
-        )
+        fixed_mask = torch.tensor([True, True, True, True, True, True, False])
         sampler = _FragmentBreakingSymmetrySampler(
             gamma_0=0.6,
             preserve_fixed_motif_during_symmetry=True,
@@ -1547,8 +1489,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
         self.assertTrue(
             torch.equal(
                 projected[:, ~fixed_mask],
-                coordinates[:, ~fixed_mask]
-                + torch.tensor([0.0, 0.0, 5.0]),
+                coordinates[:, ~fixed_mask] + torch.tensor([0.0, 0.0, 5.0]),
             )
         )
 
@@ -1589,8 +1530,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
         self.assertTrue(
             torch.equal(
                 projected[:, ~fixed_mask],
-                updated[:, ~fixed_mask]
-                + torch.tensor([20.0, 0.0, 0.0]),
+                updated[:, ~fixed_mask] + torch.tensor([20.0, 0.0, 0.0]),
             )
         )
 
@@ -1610,9 +1550,7 @@ class SymmetryMotifFinalizationTestCase(unittest.TestCase):
                 ]
             ]
         )
-        fixed_mask = torch.tensor(
-            [True, True, True, True, True, True, False]
-        )
+        fixed_mask = torch.tensor([True, True, True, True, True, True, False])
         sampler = _FragmentBreakingSymmetrySampler(
             gamma_0=0.6,
             allow_realignment=True,

@@ -62,11 +62,7 @@ class PublicCylindricalRuntimeTestCase(unittest.TestCase):
             config = root / "assembly.yaml"
             config.write_text(
                 yaml.safe_dump(
-                    {
-                        "assembly": lowered.specification.model_dump(
-                            mode="json"
-                        )
-                    },
+                    {"assembly": lowered.specification.model_dump(mode="json")},
                     sort_keys=False,
                 ),
                 encoding="utf-8",
@@ -77,12 +73,12 @@ class PublicCylindricalRuntimeTestCase(unittest.TestCase):
                 example_id="public-c3-cylindrical",
                 extra_metadata={
                     **lowered.runtime_constraint_metadata,
-                    "constraint_plan": lowered.constraint_plan.model_dump(
-                        mode="json"
-                    ),
+                    "constraint_plan": lowered.constraint_plan.model_dump(mode="json"),
                 },
             )
-            emitted = json.loads(outputs.input_path.read_text())["public-c3-cylindrical"]
+            emitted = json.loads(outputs.input_path.read_text())[
+                "public-c3-cylindrical"
+            ]
 
             self.assertEqual(emitted["select_fixed_atoms"], {"A1-3": ""})
             self.assertEqual(emitted["extra"]["motif_constraint_groups"], [])
@@ -97,18 +93,10 @@ class PublicCylindricalRuntimeTestCase(unittest.TestCase):
             report = prevalidate_rfd3_input(outputs.input_path)
             self.assertEqual(report["status"], "passed")
             self.assertEqual(report["fixed_coordinate_atom_count"], 0)
-            self.assertEqual(
-                report["declared_cylindrical_constraint_count"], 1
-            )
-            self.assertEqual(
-                report["resolved_cylindrical_constraint_count"], 1
-            )
-            self.assertEqual(
-                report["cylindrical_constrained_atom_count"], 9
-            )
-            self.assertEqual(
-                report["cylindrical_constrained_dof_count"], 18
-            )
+            self.assertEqual(report["declared_cylindrical_constraint_count"], 1)
+            self.assertEqual(report["resolved_cylindrical_constraint_count"], 1)
+            self.assertEqual(report["cylindrical_constrained_atom_count"], 9)
+            self.assertEqual(report["cylindrical_constrained_dof_count"], 18)
 
 
 if __name__ == "__main__":

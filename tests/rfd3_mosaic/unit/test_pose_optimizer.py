@@ -177,8 +177,7 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
                 # score. Every moved state has a better soft objective and a
                 # new hard clash; lexicographic acceptance must reject it.
                 return PoseEvaluation(
-                    score=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 100.0,
-                           10.0, -2.0),
+                    score=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 100.0, 10.0, -2.0),
                     feasible=True,
                     hard_clashes=0,
                     failed_required_interfaces=(),
@@ -194,8 +193,7 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
                     objective_penalty=100.0,
                 )
             return PoseEvaluation(
-                score=(1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0,
-                       radius, -3.0),
+                score=(1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, radius, -3.0),
                 feasible=False,
                 hard_clashes=1,
                 failed_required_interfaces=(),
@@ -302,8 +300,7 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
 
         self.assertTrue(result.converged)
         accepted = [
-            item for item in result.trajectory
-            if item["component"] == "__joint__"
+            item for item in result.trajectory if item["component"] == "__joint__"
         ]
         self.assertEqual(len(accepted), 1)
         self.assertEqual(accepted[0]["pattern"], [1.0, -1.0, 0.0])
@@ -333,9 +330,7 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
                             "endpoint_distance": 90.0,
                             "minimum_required_residues_at_3_8A": 24,
                             "configured_maximum_length": 45,
-                            "minimum_interior_chord_fixed_atom_clearance": (
-                                1.0
-                            ),
+                            "minimum_interior_chord_fixed_atom_clearance": (1.0),
                             "minimum_endpoint_chord_axis_clearance": 0.5,
                             "from_terminal_tangent_to_chord_angle_deg": 30.0,
                             "to_terminal_tangent_to_chord_angle_deg": 40.0,
@@ -397,9 +392,7 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
                     "failed_required_edge_instances": [],
                 },
                 "scaffold_link_geometry": {
-                    "infeasible_link_instances": [
-                        "polymer_link@orbit[0]"
-                    ],
+                    "infeasible_link_instances": ["polymer_link@orbit[0]"],
                     "links": [
                         {
                             "link_instance_id": "polymer_link@orbit[0]",
@@ -407,9 +400,7 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
                             "endpoint_distance": 190.0,
                             "minimum_required_residues_at_3_8A": 50,
                             "configured_maximum_length": 45,
-                            "minimum_interior_chord_fixed_atom_clearance": (
-                                3.0
-                            ),
+                            "minimum_interior_chord_fixed_atom_clearance": (3.0),
                         }
                     ],
                 },
@@ -438,10 +429,13 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
             sample_count=8,
         )
 
-        self.assertEqual(set(initialized.sampling.initial_poses), {
-            "alpha",
-            "beta",
-        })
+        self.assertEqual(
+            set(initialized.sampling.initial_poses),
+            {
+                "alpha",
+                "beta",
+            },
+        )
         self.assertEqual(initialized.symmetry, "D3")
         self.assertNotEqual(
             initialized.sampling.initial_poses["alpha"].radial_direction,
@@ -451,9 +445,7 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
     def test_global_radial_proposals_follow_the_declared_axis(self) -> None:
         # A proper rigid rotation maps z->x, x->y and y->z. For these frames
         # the chosen perpendicular bases also correspond under that rotation.
-        rotation = np.array(((0.0, 0.0, 1.0),
-                             (1.0, 0.0, 0.0),
-                             (0.0, 1.0, 0.0)))
+        rotation = np.array(((0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)))
         for symmetry_id in ("C3", "D3", "T"):
             with self.subTest(symmetry=symmetry_id):
                 proposals = []
@@ -462,12 +454,13 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
                     payload["symmetry"] = {"id": symmetry_id, "axis": axis}
                     if symmetry_id != "C3":
                         payload["symmetry"]["secondary_axis"] = (
-                            (1.0, 0.0, 0.0) if axis[2] == 1.0
-                            else (0.0, 1.0, 0.0)
+                            (1.0, 0.0, 0.0) if axis[2] == 1.0 else (0.0, 1.0, 0.0)
                         )
                     design = UserDesignSpec.model_validate(payload)
                     initialized = initialize_global_seed_layout(
-                        design, sample_index=2, sample_count=8,
+                        design,
+                        sample_index=2,
+                        sample_count=8,
                     )
                     proposals.append(initialized.sampling.initial_poses)
                     for pose in initialized.sampling.initial_poses.values():
@@ -479,7 +472,8 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
                     np.testing.assert_allclose(
                         rotated.radial_direction,
                         rotation @ np.asarray(original.radial_direction),
-                        atol=1e-12, rtol=0,
+                        atol=1e-12,
+                        rtol=0,
                     )
                     self.assertEqual(original.radius, rotated.radius)
                     self.assertEqual(original.axial_offset, rotated.axial_offset)
@@ -496,10 +490,13 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
             sample_count=8,
         )
 
-        self.assertEqual(set(initialized.sampling.initial_poses), {
-            "alpha",
-            "beta",
-        })
+        self.assertEqual(
+            set(initialized.sampling.initial_poses),
+            {
+                "alpha",
+                "beta",
+            },
+        )
         poses = initialized.sampling.initial_poses
         self.assertNotEqual(
             poses["alpha"].radial_direction,
@@ -509,9 +506,7 @@ class ContinuousPoseOptimizerTestCase(unittest.TestCase):
             poses["alpha"].axial_offset.minimum,
             poses["beta"].axial_offset.minimum,
         )
-        self.assertTrue(
-            all(pose.radius.minimum > 0.0 for pose in poses.values())
-        )
+        self.assertTrue(all(pose.radius.minimum > 0.0 for pose in poses.values()))
 
     def test_optimization_shortlist_is_not_a_hard_rejection_filter(
         self,

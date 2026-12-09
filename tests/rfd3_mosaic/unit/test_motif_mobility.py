@@ -714,17 +714,31 @@ class MotifMobilityTestCase(unittest.TestCase):
         self.assertFalse(diagnostics["packing_step"]["applied"])
         self.assertFalse(diagnostics["packing_step"]["patch_locked"])
         self.assertEqual(diagnostics["packing_step"]["patch_assignments"], {})
-        self.assertTrue(diagnostics["packing_step"]["proposal_patch_state"]["patch_assignments"])
+        self.assertTrue(
+            diagnostics["packing_step"]["proposal_patch_state"]["patch_assignments"]
+        )
 
     def test_joint_packing_uses_one_scheduled_objective_for_all_proposals(self):
         for progress in (0.25, 0.9):
             with self.subTest(progress=progress):
-                (coordinates, _, controller, boundary, axis, scaffold_config,
-                 interfaces, raw_config, features) = self._joint_packing_mobility_case()
+                (
+                    coordinates,
+                    _,
+                    controller,
+                    boundary,
+                    axis,
+                    scaffold_config,
+                    interfaces,
+                    raw_config,
+                    features,
+                ) = self._joint_packing_mobility_case()
                 raw_config = replace(
-                    raw_config, contact_prior_weight=2.0,
-                    coverage_weight=0.7, continuity_weight=0.6,
-                    orientation_weight=0.25, shape_weight=0.5,
+                    raw_config,
+                    contact_prior_weight=2.0,
+                    coverage_weight=0.7,
+                    continuity_weight=0.6,
+                    orientation_weight=0.25,
+                    shape_weight=0.5,
                 )
                 with (
                     patch(
@@ -737,12 +751,18 @@ class MotifMobilityTestCase(unittest.TestCase):
                     ) as patch_scores,
                 ):
                     _, _, diagnostics = controller.update_orbits_with_interface_packing(
-                        coordinates, features, progress=progress,
-                        topology=boundary, axis=axis, principal_axes=(axis.direction,),
-                        scaffold_config=scaffold_config, interface_topology=interfaces,
+                        coordinates,
+                        features,
+                        progress=progress,
+                        topology=boundary,
+                        axis=axis,
+                        principal_axes=(axis.direction,),
+                        scaffold_config=scaffold_config,
+                        interface_topology=interfaces,
                         interface_config=raw_config,
                         patch_state=GraphInterfacePatchState(assignments={}),
-                        projector=lambda x: x, apply_update=False,
+                        projector=lambda x: x,
+                        apply_update=False,
                     )
 
                 # These calls include baseline, differentiable rigid-pose
@@ -750,15 +770,20 @@ class MotifMobilityTestCase(unittest.TestCase):
                 # weights/radius while the patch optimized an annealed loss.
                 self.assertGreaterEqual(len(pose_scores.call_args_list), 3)
                 optimization_calls = list(pose_scores.call_args_list) + [
-                    call for call in patch_scores.call_args_list
+                    call
+                    for call in patch_scores.call_args_list
                     if "target_ca_distance_override" in call.kwargs
                 ]
                 scheduled = diagnostics["packing_objective"]
                 expected_prior = 2.0 * 2.0 * (1.0 - progress) ** 2
-                self.assertNotEqual(scheduled["target_ca_distance"], raw_config.target_ca_distance)
+                self.assertNotEqual(
+                    scheduled["target_ca_distance"], raw_config.target_ca_distance
+                )
                 for call in optimization_calls:
                     self.assertEqual(vars(call.args[2]), scheduled["effective_config"])
-                    self.assertAlmostEqual(call.args[2].contact_prior_weight, expected_prior)
+                    self.assertAlmostEqual(
+                        call.args[2].contact_prior_weight, expected_prior
+                    )
                     self.assertEqual(
                         call.kwargs.get("target_ca_distance_override"),
                         scheduled["target_ca_distance"],
@@ -773,15 +798,35 @@ class MotifMobilityTestCase(unittest.TestCase):
                 )
 
     def test_joint_packing_rolls_back_a_geometry_guard_rejection(self):
-        (coordinates, _, controller, boundary, axis, scaffold_config,
-         interfaces, interface_config, features) = self._joint_packing_mobility_case()
+        (
+            coordinates,
+            _,
+            controller,
+            boundary,
+            axis,
+            scaffold_config,
+            interfaces,
+            interface_config,
+            features,
+        ) = self._joint_packing_mobility_case()
         state = GraphInterfacePatchState(assignments={})
         target, result, diagnostics = controller.update_orbits_with_interface_packing(
-            coordinates, features, progress=.5, topology=boundary, axis=axis,
-            principal_axes=(axis.direction,), scaffold_config=scaffold_config,
-            interface_topology=interfaces, interface_config=interface_config,
-            patch_state=state, projector=lambda x: x, apply_update=True,
-            candidate_validator=lambda x: {"accepted": False, "reason": "test_collision"},
+            coordinates,
+            features,
+            progress=0.5,
+            topology=boundary,
+            axis=axis,
+            principal_axes=(axis.direction,),
+            scaffold_config=scaffold_config,
+            interface_topology=interfaces,
+            interface_config=interface_config,
+            patch_state=state,
+            projector=lambda x: x,
+            apply_update=True,
+            candidate_validator=lambda x: {
+                "accepted": False,
+                "reason": "test_collision",
+            },
         )
         self.assertFalse(diagnostics["committed"])
         self.assertIn("geometry_safe", diagnostics["failed_conditions"])
@@ -792,18 +837,36 @@ class MotifMobilityTestCase(unittest.TestCase):
     def test_inactive_joint_packing_rolls_back_tentative_patch_selection(self):
         for reason in ("inactive_window", "all_weights_zero"):
             with self.subTest(reason=reason):
-                (coordinates, _, controller, boundary, axis, scaffold_config,
-                 interfaces, config, features) = self._joint_packing_mobility_case()
+                (
+                    coordinates,
+                    _,
+                    controller,
+                    boundary,
+                    axis,
+                    scaffold_config,
+                    interfaces,
+                    config,
+                    features,
+                ) = self._joint_packing_mobility_case()
                 progress = 0.0 if reason == "inactive_window" else 0.5
                 if reason == "all_weights_zero":
                     config = replace(config, weight=0.0)
                 state = GraphInterfacePatchState(assignments={})
-                target, result, diagnostics = controller.update_orbits_with_interface_packing(
-                    coordinates, features, progress=progress,
-                    topology=boundary, axis=axis, principal_axes=(axis.direction,),
-                    scaffold_config=scaffold_config, interface_topology=interfaces,
-                    interface_config=config, patch_state=state,
-                    projector=lambda x: x, apply_update=True,
+                target, result, diagnostics = (
+                    controller.update_orbits_with_interface_packing(
+                        coordinates,
+                        features,
+                        progress=progress,
+                        topology=boundary,
+                        axis=axis,
+                        principal_axes=(axis.direction,),
+                        scaffold_config=scaffold_config,
+                        interface_topology=interfaces,
+                        interface_config=config,
+                        patch_state=state,
+                        projector=lambda x: x,
+                        apply_update=True,
+                    )
                 )
                 self.assertFalse(diagnostics["committed"])
                 self.assertEqual(diagnostics["packing_step"]["reason"], reason)

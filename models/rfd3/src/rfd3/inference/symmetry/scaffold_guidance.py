@@ -287,17 +287,13 @@ def build_boundary_topology(
     )
     if torch.any(partially_fixed_nonprotein):
         tokens = (
-            torch.nonzero(partially_fixed_nonprotein, as_tuple=False)
-            .flatten()
-            .tolist()
+            torch.nonzero(partially_fixed_nonprotein, as_tuple=False).flatten().tolist()
         )
         raise ValueError(
             "Non-protein scaffold-boundary tokens require whole-token fixed "
             f"states; partially fixed tokens: {tokens}"
         )
-    fixed_token = (token_atom_counts > 0) & (
-        token_fixed_counts == token_atom_counts
-    )
+    fixed_token = (token_atom_counts > 0) & (token_fixed_counts == token_atom_counts)
     fixed_token[is_protein] = token_fixed_ca_counts[is_protein] == 1
     fixed_topology_atom = fixed_token[atom_to_token] & considered_atom
 
@@ -598,7 +594,8 @@ def extract_symmetry_primary_axis(
             if abs(
                 float(_rotation_axis_angle(transforms[transform_id][0])[1])
                 - expected_angle
-            ) <= tolerance
+            )
+            <= tolerance
         ]
         if not generators:
             raise ValueError("Dn transforms lack a primary cyclic generator")
@@ -609,9 +606,12 @@ def extract_symmetry_primary_axis(
         subgroup_ids = tuple(
             transform_id
             for transform_id in ordered_ids
-            if float(torch.linalg.vector_norm(
-                transforms[transform_id][0] @ direction - direction
-            )) <= tolerance
+            if float(
+                torch.linalg.vector_norm(
+                    transforms[transform_id][0] @ direction - direction
+                )
+            )
+            <= tolerance
         )
         if len(subgroup_ids) != order:
             raise ValueError("Dn primary cyclic subgroup has the wrong size")
@@ -1336,15 +1336,26 @@ def propose_bounded_se3_step(
                     else {"accepted": bounds_ok}
                 )
                 if not geometry["accepted"]:
-                    line_search_trials.append({
-                        "direction_index": float(direction_index), "gradient_direction": is_gradient,
-                        "scale": float(scale), "energy": None, "finite": False,
-                        "energy_evaluated": False, "improves": False, "selected": False,
-                        "geometry_guard": geometry, "objective_terms": {}, "accepted": False,
-                        "first_rejection_reason": "motion_bounds" if not bounds_ok else "geometry_guard",
-                        "translation_step_angstrom": actual_translation_step,
-                        "rotation_step_degrees": actual_rotation_step,
-                    })
+                    line_search_trials.append(
+                        {
+                            "direction_index": float(direction_index),
+                            "gradient_direction": is_gradient,
+                            "scale": float(scale),
+                            "energy": None,
+                            "finite": False,
+                            "energy_evaluated": False,
+                            "improves": False,
+                            "selected": False,
+                            "geometry_guard": geometry,
+                            "objective_terms": {},
+                            "accepted": False,
+                            "first_rejection_reason": "motion_bounds"
+                            if not bounds_ok
+                            else "geometry_guard",
+                            "translation_step_angstrom": actual_translation_step,
+                            "rotation_step_degrees": actual_rotation_step,
+                        }
+                    )
                     continue
                 with torch.no_grad():
                     candidate_objective = energy_function(

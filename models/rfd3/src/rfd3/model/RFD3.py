@@ -101,9 +101,7 @@ class RFD3(nn.Module):
                         raise ValueError(
                             "local_neighbourhood requires low_memory_mode=True"
                         )
-                    network_f = (
-                        local_symmetry_context.feature_view.features
-                    )
+                    network_f = local_symmetry_context.feature_view.features
 
         initializer_outputs = self.token_initializer(network_f)
 

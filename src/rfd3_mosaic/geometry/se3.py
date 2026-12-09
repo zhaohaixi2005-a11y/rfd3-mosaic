@@ -14,9 +14,7 @@ def validate_rotation_matrix(
     matrix = np.asarray(rotation, dtype=np.float64)
 
     if matrix.shape != (3, 3):
-        raise ValueError(
-            f"Rotation matrix must have shape (3, 3), got {matrix.shape}"
-        )
+        raise ValueError(f"Rotation matrix must have shape (3, 3), got {matrix.shape}")
 
     if not np.isfinite(matrix).all():
         raise ValueError("Rotation matrix contains NaN or Inf")
@@ -32,8 +30,7 @@ def validate_rotation_matrix(
 
     if not np.isclose(determinant, 1.0, atol=atol):
         raise ValueError(
-            "Rotation matrix must have determinant +1, "
-            f"got {determinant}"
+            "Rotation matrix must have determinant +1, " f"got {determinant}"
         )
 
     return matrix
@@ -49,9 +46,7 @@ def validate_transform(
     matrix = np.asarray(transform, dtype=np.float64)
 
     if matrix.shape != (4, 4):
-        raise ValueError(
-            f"SE(3) transform must have shape (4, 4), got {matrix.shape}"
-        )
+        raise ValueError(f"SE(3) transform must have shape (4, 4), got {matrix.shape}")
 
     if not np.isfinite(matrix).all():
         raise ValueError("SE(3) transform contains NaN or Inf")
@@ -66,9 +61,7 @@ def validate_transform(
         expected_last_row,
         atol=atol,
     ):
-        raise ValueError(
-            "SE(3) transform must end with [0, 0, 0, 1]"
-        )
+        raise ValueError("SE(3) transform must end with [0, 0, 0, 1]")
 
     validate_rotation_matrix(matrix[:3, :3], atol=atol)
 
@@ -89,8 +82,7 @@ def make_transform(
 
     if translation_vector.shape != (3,):
         raise ValueError(
-            "Translation must have shape (3,), "
-            f"got {translation_vector.shape}"
+            "Translation must have shape (3,), " f"got {translation_vector.shape}"
         )
 
     if not np.isfinite(translation_vector).all():
@@ -142,10 +134,7 @@ def apply_transform(
     matrix = validate_transform(transform)
 
     if points.ndim < 1 or points.shape[-1] != 3:
-        raise ValueError(
-            "Coordinates must have shape (..., 3), "
-            f"got {points.shape}"
-        )
+        raise ValueError("Coordinates must have shape (..., 3), " f"got {points.shape}")
 
     if not np.isfinite(points).all():
         raise ValueError("Coordinates contain NaN or Inf")
@@ -165,9 +154,7 @@ def axis_angle_rotation(
     axis_vector = np.asarray(axis, dtype=np.float64)
 
     if axis_vector.shape != (3,):
-        raise ValueError(
-            f"Axis must have shape (3,), got {axis_vector.shape}"
-        )
+        raise ValueError(f"Axis must have shape (3,), got {axis_vector.shape}")
 
     if not np.isfinite(axis_vector).all():
         raise ValueError("Axis contains NaN or Inf")

@@ -96,9 +96,7 @@ def _intent(first: Path, second: Path) -> SimpleCageIntentSpec:
                     "use": {"exact": 3},
                 },
             },
-            "generation": {
-                "length": {"minimum": 20, "maximum": 60}
-            },
+            "generation": {"length": {"minimum": 20, "maximum": 60}},
         }
     )
 
@@ -121,16 +119,12 @@ class SeedLibraryTestCase(unittest.TestCase):
         if isinstance(first, dict) and isinstance(second, dict):
             self.assertEqual(set(first), set(second))
             for key in first:
-                self.assert_nested_close(
-                    first[key], second[key], tolerance=tolerance
-                )
+                self.assert_nested_close(first[key], second[key], tolerance=tolerance)
             return
         if isinstance(first, list) and isinstance(second, list):
             self.assertEqual(len(first), len(second))
             for left, right in zip(first, second, strict=True):
-                self.assert_nested_close(
-                    left, right, tolerance=tolerance
-                )
+                self.assert_nested_close(left, right, tolerance=tolerance)
             return
         if (
             isinstance(first, (int, float))
@@ -202,10 +196,7 @@ class SeedLibraryTestCase(unittest.TestCase):
             atol=2.0e-3,
         )
         self.assertEqual(
-            {
-                seed.use.description
-                for seed in original.intent.interface_seeds.values()
-            },
+            {seed.use.description for seed in original.intent.interface_seeds.values()},
             {"exactly 3"},
         )
 
@@ -307,14 +298,10 @@ class SeedLibraryTestCase(unittest.TestCase):
         ):
             self.assertEqual(first_rank[key], moved_rank[key], key)
         first_design = yaml.safe_load(
-            Path(first_rank["resolved_design"]).read_text(
-                encoding="utf-8"
-            )
+            Path(first_rank["resolved_design"]).read_text(encoding="utf-8")
         )
         moved_design = yaml.safe_load(
-            Path(moved_rank["resolved_design"]).read_text(
-                encoding="utf-8"
-            )
+            Path(moved_rank["resolved_design"]).read_text(encoding="utf-8")
         )
         # The canonicalized input paths live in different resolution
         # directories.  Every executable declaration downstream of that
@@ -355,10 +342,12 @@ class SeedLibraryTestCase(unittest.TestCase):
                 )
             )
         self.assertEqual(
-            len(read_structure_atoms(
-                materialized.structure_path,
-                mmcif_identifier_namespace="label",
-            )),
+            len(
+                read_structure_atoms(
+                    materialized.structure_path,
+                    mmcif_identifier_namespace="label",
+                )
+            ),
             64,
         )
 
@@ -383,11 +372,13 @@ class SeedLibraryTestCase(unittest.TestCase):
         )
         self.assertNotEqual(materialized.structure_path, shared)
         self.assertEqual(
-            len({
-                participant
-                for seed in materialized.intent.interface_seeds.values()
-                for participant in seed.participants
-            }),
+            len(
+                {
+                    participant
+                    for seed in materialized.intent.interface_seeds.values()
+                    for participant in seed.participants
+                }
+            ),
             4,
         )
 
@@ -426,9 +417,7 @@ class SeedLibraryTestCase(unittest.TestCase):
         _write_seed(first)
         payload = _intent(first, first).model_dump(mode="json")
         payload["seed_layout"] = "solve"
-        payload["interface_seeds"] = {
-            "alpha": payload["interface_seeds"]["alpha"]
-        }
+        payload["interface_seeds"] = {"alpha": payload["interface_seeds"]["alpha"]}
 
         with self.assertRaisesRegex(ValueError, "at least two"):
             SimpleCageIntentSpec.model_validate(payload)
