@@ -39,11 +39,21 @@ Mosaic defaults and the supplied public examples now use `timesteps: 50`.
 An explicit timestep count in an existing design is preserved during pose
 preparation; set it to 50 when using a previously saved 200-step configuration.
 
-The opt-in [representative-monomer backend](REPRESENTATIVE_MONOMER.md) normally
-updates all neighbours independently and restricts only the output heads.
-Experimental hidden-state sharing and decoder dependency pruning are separate
-policies with different quality/performance results; none changes the public
-standard-memory all-copy default.
+The current pipeline is **interface seed -> Ho-Yeung pose initialization ->
+frozen per-pose task -> Mosaic/RFD3 diffusion -> complete C3 CIF**. Both retained
+generation paths use standard memory, 50 timesteps, static atom-pair bias caching
+and the output-overhead optimization:
+
+- Default all-copy: `simple_interface_seed.yaml` in the command above.
+- Optional decoder dependency pruning: substitute
+  `simple_interface_seed_decoder_cached.yaml` in that same command.
+
+Pose preparation preserves the chosen backend, hidden policy and cache settings
+in every emitted task. The older `representative_monomer_c3.yaml` example now
+explicitly selects the same decoder pruning policy and cache. Earlier head-only,
+hidden-state-sharing and shared-FFN modes are historical experiments, not the
+recommended pipeline. See [the two inference paths](REPRESENTATIVE_MONOMER.md).
+MPNN and downstream folding validation remain subsequent stages.
 
 ## Preparation readiness check (2026-12-08)
 
