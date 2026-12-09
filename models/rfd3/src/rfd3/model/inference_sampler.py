@@ -3,7 +3,7 @@ import inspect
 import logging
 import time
 from dataclasses import dataclass, replace
-from typing import Any, Literal
+from typing import Any, Callable, Literal, cast
 
 import torch
 from jaxtyping import Float
@@ -55,6 +55,7 @@ from rfd3.inference.symmetry.scaffold_guidance import (
     principal_axis_from_points,
 )
 from rfd3.inference.symmetry.symmetry_utils import (
+    SymmetryOrbitLayout,
     apply_symmetry_to_xyz_atomwise,
     build_symmetry_orbit_layout,
     expand_symmetry_coupled_displacements,
@@ -64,6 +65,7 @@ from rfd3.inference.symmetry.symmetry_utils import (
     symmetry_orbit_tolerance,
 )
 from rfd3.model.cfg_utils import strip_X
+from rfd3.model.layers.blocks import LinearSequenceHead
 
 from foundry.common import exists
 from foundry.utils.alignment import weighted_rigid_align
@@ -689,7 +691,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         ), "gamma_0 must be greater than 0.5 for symmetry sampling"
         self.sym_step_frac = sym_step_frac
         super().__init__(**kwargs)
-        self._exact_symmetry_orbit_layout = None
+        self._exact_symmetry_orbit_layout: SymmetryOrbitLayout | None = None
         valid_state_modes = {"legacy_asu", "orbit_average"}
         if self.symmetry_state_mode not in valid_state_modes:
             raise ValueError(
@@ -2178,7 +2180,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         )
 
         representative_context = None
-        representative_kwargs = {}
+        representative_kwargs: dict[str, Any] = {}
         if self.symmetry_execution_backend == "representative_monomer":
             from rfd3.inference.symmetry.representative_monomer import (
                 build_representative_monomer,
@@ -2253,7 +2255,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         motif_mobility_controller = None
         scaffold_guidance_topology = None
         scaffold_guidance_axis = None
-        scaffold_guidance_principal_axes = None
+        scaffold_guidance_principal_axes: tuple[torch.Tensor | None, ...] | None = None
         scaffold_guidance_config = None
         graph_interface_topology = None
         graph_interface_guidance_config = None
@@ -2351,6 +2353,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 is_motif_atom_with_fixed_coord,
             )
         if scaffold_core_topology_required:
+            assert scaffold_core_topology is not None
             scaffold_core_guidance_config = self._scaffold_core_guidance_config()
             if reference_scaffold_active:
                 reference = scaffold_core_topology.scaffold_contract
@@ -2542,7 +2545,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                             "generated patches and all mobile orbit poses are "
                             "accepted or rolled back atomically"
                         )
-            proposal_hook = None
+            proposal_hook: Callable[..., ConstraintProposalResult] | None = None
             if motif_mobility_controller is not None:
 
                 def legacy_proposal_hook(
@@ -2552,6 +2555,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     transported_candidate_validator=None,
                     transported_state_resolver=None,
                 ) -> ConstraintProposalResult:
+                    assert motif_mobility_controller is not None
                     if self.motif_mobility_proposal_source == "scaffold_boundary":
                         if (
                             scaffold_guidance_topology is None
@@ -2715,7 +2719,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                                     )
                                 return core_state_energy(candidate_state)
 
-                        scaffold_update_arguments = {
+                        scaffold_update_arguments: dict[str, Any] = {
                             "progress": progress,
                             "topology": scaffold_guidance_topology,
                             "axis": scaffold_guidance_axis,
@@ -2765,7 +2769,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 proposal_hook = legacy_proposal_hook
                 if reference_transport is not None:
 
-                    def proposal_hook(proposal_coordinates, progress):
+                    def transport_proposal_hook(proposal_coordinates, progress):
                         nonlocal motif_mobility_controller, graph_interface_patch_state
                         nonlocal \
                             graph_interface_diagnostics, \
@@ -3018,9 +3022,11 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                             restore_reference()
                             raise
 
+                    proposal_hook = transport_proposal_hook
+
                 else:
 
-                    def proposal_hook(proposal_coordinates, progress):
+                    def packing_proposal_hook(proposal_coordinates, progress):
                         # The full-noise controller retains its established
                         # in-place success/diagnostic behavior. On any failure
                         # through runtime publication, restore the whole state,
@@ -3055,6 +3061,8 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                         except BaseException:
                             rollback()
                             raise
+
+                    proposal_hook = packing_proposal_hook
 
             conditioning_synchronizer = None
             if motif_mobility_controller is not None:
@@ -3332,9 +3340,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                             local_symmetry_context.feature_view,
                         )
                     )
-                    outs["sequence_indices_I"] = diffusion_module.sequence_head.decode(
-                        outs["sequence_logits_I"]
-                    )
+                    outs["sequence_indices_I"] = cast(
+                        LinearSequenceHead, diffusion_module.sequence_head
+                    ).decode(outs["sequence_logits_I"])
             if "X_L" in outs:
                 record_feasibility("raw_denoiser_prediction", outs["X_L"], step_num)
                 outs["X_L"] = enforce_scaffold_feasibility(
@@ -3394,6 +3402,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                         candidate,
                         *,
                         active_step_num=step_num,
+                        active_fixed_target=fixed_target,
                     ):
                         return constraint_runtime.project_post_guidance(
                             candidate,
@@ -3404,6 +3413,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     def graph_projector(
                         candidate,
                         *,
+                        active_step_num=step_num,
                         active_fixed_target=fixed_target,
                     ):
                         return self._project_stepwise_updated_coordinates(
@@ -3472,6 +3482,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                         candidate,
                         *,
                         active_step_num=step_num,
+                        active_fixed_target=fixed_target,
                     ):
                         return constraint_runtime.project_post_guidance(
                             candidate,
@@ -3482,6 +3493,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     def core_projector(
                         candidate,
                         *,
+                        active_step_num=step_num,
                         active_fixed_target=fixed_target,
                     ):
                         return self._project_stepwise_updated_coordinates(
@@ -3672,6 +3684,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                         candidate,
                         *,
                         active_step_num=polish_step_num,
+                        active_fixed_target=fixed_target,
                     ):
                         return constraint_runtime.project_post_guidance(
                             candidate,
@@ -3682,6 +3695,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     def graph_projector(
                         candidate,
                         *,
+                        active_step_num=step_num,
                         active_fixed_target=fixed_target,
                     ):
                         return self._project_stepwise_updated_coordinates(
@@ -4136,7 +4150,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         if reference_scaffold_active:
             from rfd3_mosaic.validation.scaffold_contract import audit_scaffold_contract
 
+            assert scaffold_core_topology is not None
             reference = scaffold_core_topology.scaffold_contract
+            assert reference is not None
             contract = reference.contract
             arguments = {}
             if contract["schema_version"] == 2:

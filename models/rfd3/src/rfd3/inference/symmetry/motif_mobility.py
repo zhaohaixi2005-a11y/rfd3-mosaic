@@ -1815,15 +1815,15 @@ class OrbitRigidMotifController:
                     "joint_energy_delta": float(proposed_total) - float(initial_total),
                 }
             )
-            for record, proposal in zip(
+            for record, recorded_proposal in zip(
                 extra["orbit_proposals"],
                 proposals,
             ):
                 record["committed"] = bool(
                     apply_update
                     and joint_accepted
-                    and proposal is not None
-                    and proposal.accepted
+                    and recorded_proposal is not None
+                    and recorded_proposal.accepted
                 )
             for record, old_r, old_t, new_r, new_t in zip(
                 extra["orbit_proposals"],
@@ -2166,7 +2166,7 @@ class OrbitRigidMotifController:
         accepted = accepted and bool(geometry["accepted"])
         committed = bool(accepted and apply_update)
 
-        diagnostics = {
+        diagnostics: dict[str, Any] = {
             "joint_packing_transaction": True,
             "candidate_energy_evaluated": bool(geometry["accepted"]),
             "accepted": accepted,

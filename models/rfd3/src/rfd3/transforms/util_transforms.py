@@ -292,12 +292,14 @@ class AggregateFeaturesLikeAF3WithoutMSA(Transform):
                 reference = np.asarray(
                     [r["reference_backbone"] for r in contract["residues"]]
                 )
-                observed = np.asarray(atom_array.coord_to_be_noised)[backbone_indices]
+                observed_backbone = np.asarray(atom_array.coord_to_be_noised)[
+                    backbone_indices
+                ]
                 if (
                     not np.all(actual_fixed == expected_fixed)
-                    or not np.isfinite(observed).all()
+                    or not np.isfinite(observed_backbone).all()
                     or np.any(
-                        np.linalg.norm(observed - reference, axis=-1)
+                        np.linalg.norm(observed_backbone - reference, axis=-1)
                         > contract["limits"]["geometry_tolerance"]
                     )
                 ):

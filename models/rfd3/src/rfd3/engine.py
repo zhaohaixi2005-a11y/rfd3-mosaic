@@ -786,6 +786,8 @@ class RFD3InferenceEngine(BaseInferenceEngine):
                 else example_spec["extra"]
             )
 
+            assert extra is not None
+
             # ... Create n_batches for example
             for batch_id in range((n_batches) if exists(n_batches) else 1):
                 # ... Example ID
