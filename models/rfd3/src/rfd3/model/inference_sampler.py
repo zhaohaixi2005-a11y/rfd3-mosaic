@@ -1992,7 +1992,6 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             representative_context = build_representative_monomer(
                 f, coord_atom_lvl_to_be_noised
             )
-            from dataclasses import replace
             representative_context = replace(representative_context, hidden_policy=self.representative_hidden_policy)
             representative_kwargs["representative_context"] = representative_context
 
