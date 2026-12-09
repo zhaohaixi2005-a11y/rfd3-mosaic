@@ -253,10 +253,7 @@ def test_execute_audits_all_committed_results_after_inference_process_failure(
         "_symmetric_scaffold_packing_runtime",
     ):
         monkeypatch.setattr(worker, name, lambda *a: False)
-    for name in (
-        "_generated_polymer_continuity_runtime",
-        "_generated_cross_chain_topology_runtime",
-    ):
+    for name in ("_generated_cross_chain_topology_runtime",):
         monkeypatch.setattr(worker, name, lambda *a: None)
     monkeypatch.setattr(worker, "_resolved_guidance_overrides", lambda *a: [])
     monkeypatch.setattr(worker, "GeneratedCifMirror", lambda *a: nullcontext())

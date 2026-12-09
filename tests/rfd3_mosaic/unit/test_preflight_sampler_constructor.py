@@ -175,7 +175,7 @@ def test_worker_preflight_and_native_hydra_command_bind_same_sampler(tmp_path, l
         "timesteps": 50,
         "execution_backend": "explicit_all_copy",
         "neighbour_radius": 2,
-        "geometry_postprocess": "repair",
+        "geometry_postprocess": "check_only",
     }
     if legacy:
         sampling["sampler"].update(
@@ -199,7 +199,7 @@ def test_worker_preflight_and_native_hydra_command_bind_same_sampler(tmp_path, l
         == preflight_sampler.symmetry_neighbour_radius
         == 2
     )
-    assert runtime_sampler.enable_generated_polymer_continuity_guidance is (not legacy)
+    assert runtime_sampler.enable_generated_polymer_continuity_guidance is False
     assert runtime_sampler.enable_generated_cross_chain_topology_guidance is (
         not legacy
     )

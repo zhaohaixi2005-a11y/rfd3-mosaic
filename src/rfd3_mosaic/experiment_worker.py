@@ -448,18 +448,6 @@ def _symmetric_scaffold_packing_runtime(rfd3_input: Path | dict[str, Any]) -> bo
     return isinstance(plan, dict) and plan.get("mode") == "symmetric_generated"
 
 
-def _generated_polymer_continuity_runtime(
-    rfd3_input: Path | dict[str, Any],
-) -> dict[str, Any] | None:
-    """Resolve compiler-owned generated-chain geometry protection."""
-
-    example = _sampler_example(rfd3_input)
-    plan = (example.get("extra") or {}).get("generated_polymer_continuity_guidance")
-    if not isinstance(plan, dict) or not bool(plan.get("enabled")):
-        return None
-    return plan
-
-
 def _generated_cross_chain_topology_runtime(
     rfd3_input: Path | dict[str, Any],
 ) -> dict[str, Any] | None:
@@ -529,24 +517,8 @@ def _sampler_dispatch_overrides(
     )
     # The official legacy control must not inherit optional exact-Mosaic
     # geometry safeguards from compiler metadata.
-    continuity = _generated_polymer_continuity_runtime(rfd3_input) if exact else None
     topology = _generated_cross_chain_topology_runtime(rfd3_input) if exact else None
-    sampler["enable_generated_polymer_continuity_guidance"] = continuity is not None
     sampler["enable_generated_cross_chain_topology_guidance"] = topology is not None
-    if continuity is not None:
-        sampler.update(
-            {
-                "generated_polymer_continuity_target_ca_distance": continuity.get(
-                    "target_ca_distance", 3.8
-                ),
-                "generated_polymer_continuity_tolerance": continuity.get(
-                    "tolerance", 0.5
-                ),
-                "generated_polymer_continuity_iterations": continuity.get(
-                    "projection_iterations", 64
-                ),
-            }
-        )
     if topology is not None:
         sampler["generated_routing_ownership_weight"] = topology.get(
             "routing_ownership_weight", 1.0
@@ -561,17 +533,23 @@ def _sampler_dispatch_overrides(
         name, value = argument.removeprefix("++inference_sampler.").split("=", 1)
         sampler[name] = yaml.safe_load(value)
     postprocess = sampling.get("geometry_postprocess", "check_only")
-    if postprocess not in {"check_only", "repair"}:
-        raise ValueError("sampling.geometry_postprocess must be check_only or repair")
-    repair = postprocess == "repair"
-    if not repair and sampler.get("enable_final_covalent_graph_refinement", False):
+    if postprocess != "check_only":
         raise ValueError(
-            "Final covalent refinement requires geometry_postprocess=repair"
+            "Iterative geometry repair was removed; "
+            "sampling.geometry_postprocess must be check_only"
         )
-    sampler["enable_generated_peptide_geometry_repair"] = repair
-    sampler["enable_generated_covalent_geometry_repair"] = repair
-    if not repair:
-        sampler["enable_generated_polymer_continuity_guidance"] = False
+    # Explicit legacy requests must fail instead of silently changing the protocol.
+    for flag in (
+        "enable_generated_polymer_continuity_guidance",
+        "enable_generated_peptide_geometry_repair",
+        "enable_generated_covalent_geometry_repair",
+        "enable_final_covalent_graph_refinement",
+    ):
+        if sampler.get(flag, False):
+            raise ValueError(
+                f"{flag} was removed: iterative geometry repair is archived"
+            )
+        sampler[flag] = False
     return sampler
 
 

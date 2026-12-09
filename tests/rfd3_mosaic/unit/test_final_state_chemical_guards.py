@@ -60,8 +60,7 @@ def test_both_long_carboxyl_bonds_reject_without_rejecting_legal_joint_states(
     )
 
 
-@pytest.mark.parametrize("mode", ["peptide_only", "covalent_only", "both"])
-def test_actual_finalizer_CO_failure_rolls_back_and_refreshes_every_claim(mode):
+def test_actual_finalizer_CO_failure_is_reported_without_repair_or_rollback():
     aa = physical_residue("SER")
     x = torch.tensor(aa.coord).unsqueeze(0)
     n = len(aa)
@@ -90,38 +89,13 @@ def test_actual_finalizer_CO_failure_rolls_back_and_refreshes_every_claim(mode):
             )
         return result
 
-    peptide = (
-        {"applied": True, "absolute_backbone_passed": True}
-        if mode in ("peptide_only", "both")
-        else None
-    )
-    covalent = (
-        {"applied": True, "absolute_backbone_passed": True}
-        if mode in ("covalent_only", "both")
-        else None
-    )
     y, checks = finalize_generated_output(
-        candidate,
-        x,
-        [(f, {"bound": True})],
-        finalizer=finalize,
-        peptide_diagnostics=peptide,
-        covalent_diagnostics=covalent,
+        candidate, x, [(f, {"bound": True})], finalizer=finalize
     )
-    assert torch.equal(x, y)
-    assert not checks[0]["rejected_repair_check"]["absolute_backbone_passed"]
-    assert (
-        checks[0]["absolute_backbone_passed"]
-        and checks[0]["absolute_sidechain_geometry_passed"]
-    )
-    for detail in (peptide, covalent):
-        if detail is None:
-            continue
-        assert (
-            not detail["applied"]
-            and detail["reason"] == "finalize_absolute_geometry_guard_rollback"
-        )
-        assert (
-            detail["absolute_backbone_passed"] == checks[0]["absolute_backbone_passed"]
-        )
-        assert detail["after_finalize_checks"] == checks
+    assert torch.equal(y, finalize(candidate))
+    assert not torch.equal(x, y)
+    assert not checks[0]["absolute_backbone_passed"]
+    # The legacy `accepted` field describes the sidechain guard, not an
+    # aggregate backbone pass. Preserve the absolute backbone failure.
+    assert checks[0]["stage"] == "after_final_runtime_projection"
+    assert "rejected_repair_check" not in checks[0]
