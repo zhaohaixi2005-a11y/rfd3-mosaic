@@ -39,8 +39,11 @@ def restore_generated_geometry(
     if not torch.isfinite(coordinates).all():
         raise ValueError("Geometry restoration requires finite coordinates")
     if (
-        isinstance(iterations, bool) or not isinstance(iterations, int)
-        or iterations < 0 or not math.isfinite(segment_distance) or segment_distance <= 0
+        isinstance(iterations, bool)
+        or not isinstance(iterations, int)
+        or iterations < 0
+        or not math.isfinite(segment_distance)
+        or segment_distance <= 0
     ):
         raise ValueError("Invalid geometry restoration limits")
 
@@ -78,6 +81,7 @@ def restore_generated_geometry(
         physical_guard = None
         if reference is not None and reference.backbone_atom_indices is not None:
             from .contract_feasibility import backbone_physical_nonregression_guard
+
             physical_guard = backbone_physical_nonregression_guard(result, topology)
         token_gradient = result.new_zeros((len(topology.generated_token_mask), 3))
         token_gradient.index_add_(0, topology.atom_to_token, gradient)
@@ -90,11 +94,13 @@ def restore_generated_geometry(
         accepted = False
         trials = []
         for attempt in range(config.line_search_steps):
-            scale = config.line_search_contraction ** attempt
+            scale = config.line_search_contraction**attempt
             with torch.no_grad():
                 candidate = projector(result + scale * atom_delta)
                 if not torch.isfinite(candidate).all():
-                    trials.append({"scale": scale, "accepted": False, "reason": "nonfinite"})
+                    trials.append(
+                        {"scale": scale, "accepted": False, "reason": "nonfinite"}
+                    )
                     continue
                 after = evaluate(candidate)
                 checks = {}
@@ -106,12 +112,32 @@ def restore_generated_geometry(
                         and (not old.numel() or new.max() <= old.max() + 1e-6)
                     )
                 if physical_guard is not None:
-                    checks["full_backbone_physical"] = physical_guard(candidate)["passed"]
-                descent = float(sum(v.square().sum() for v in after.values())) < float(energy) - 1e-10
+                    checks["full_backbone_physical"] = physical_guard(candidate)[
+                        "passed"
+                    ]
+                descent = (
+                    float(sum(v.square().sum() for v in after.values()))
+                    < float(energy) - 1e-10
+                )
                 accepted = descent and all(checks.values())
                 if observer is not None:
-                    observer("restoration_trial", candidate, iteration, scale=scale, accepted=accepted, categories=checks, descent=descent)
-                trials.append({"scale": scale, "accepted": accepted, "descent": descent, "categories": checks})
+                    observer(
+                        "restoration_trial",
+                        candidate,
+                        iteration,
+                        scale=scale,
+                        accepted=accepted,
+                        categories=checks,
+                        descent=descent,
+                    )
+                trials.append(
+                    {
+                        "scale": scale,
+                        "accepted": accepted,
+                        "descent": descent,
+                        "categories": checks,
+                    }
+                )
                 if accepted:
                     result = candidate.detach()
                     break
@@ -123,7 +149,9 @@ def restore_generated_geometry(
     return result, {
         "phase": "final_geometry_restoration",
         "applied": any(s["accepted"] for s in steps),
-        "initial": initial, "final": final, "steps": steps,
+        "initial": initial,
+        "final": final,
+        "steps": steps,
         "within_tolerance": all(v["violated_constraints"] == 0 for v in final.values()),
         "maximum_token_step": config.maximum_token_step,
         "segment_distance": segment_distance,

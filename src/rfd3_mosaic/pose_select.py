@@ -34,9 +34,7 @@ def _available_quaternion_groups(
 ) -> set[str]:
     groups: set[str] = set()
     for candidate in candidates:
-        for group_id, sample in candidate.get(
-            "initialization_samples", {}
-        ).items():
+        for group_id, sample in candidate.get("initialization_samples", {}).items():
             if sample.get("quaternion_xyzw") is not None:
                 groups.add(group_id)
     return groups
@@ -47,9 +45,7 @@ def _quaternion(
     group_id: str,
 ) -> list[float]:
     try:
-        quaternion = candidate["initialization_samples"][group_id][
-            "quaternion_xyzw"
-        ]
+        quaternion = candidate["initialization_samples"][group_id]["quaternion_xyzw"]
     except KeyError as error:
         raise ValueError(
             f"Pose seed {candidate.get('pose_seed')} has no sampled "
@@ -93,9 +89,7 @@ def select_diverse_candidates(
             )
         group_id = next(iter(groups))
     elif group_id not in groups:
-        raise ValueError(
-            f"Diversity group {group_id!r} has no sampled quaternion"
-        )
+        raise ValueError(f"Diversity group {group_id!r} has no sampled quaternion")
 
     selected: list[dict[str, Any]] = []
     selected_quaternions: list[list[float]] = []
@@ -148,15 +142,11 @@ def main() -> None:
     group_id, shortlist = select_diverse_candidates(
         ensemble["ranking"],
         count=arguments.count,
-        minimum_separation_degrees=(
-            arguments.min_orientation_separation_deg
-        ),
+        minimum_separation_degrees=(arguments.min_orientation_separation_deg),
         pool_size=arguments.pool_size,
         group_id=arguments.diversity_group,
     )
-    output_path = arguments.output or (
-        ensemble_path.parent / "pose_shortlist.json"
-    )
+    output_path = arguments.output or (ensemble_path.parent / "pose_shortlist.json")
     payload = {
         "schema_version": 1,
         "selector": "rfd3_mosaic.pose_select",
@@ -182,9 +172,7 @@ def main() -> None:
     print(f"diversity group: {group_id}")
     for candidate in shortlist:
         separation = candidate["minimum_orientation_separation_deg"]
-        separation_text = (
-            "reference" if separation is None else f"{separation:.3f} deg"
-        )
+        separation_text = "reference" if separation is None else f"{separation:.3f} deg"
         print(
             f"rank={candidate['ensemble_rank']} "
             f"seed={candidate['pose_seed']} "

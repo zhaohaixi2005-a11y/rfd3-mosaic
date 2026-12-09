@@ -148,7 +148,17 @@ def test_final_state_has_no_reprojection_and_all_failure_phases_roll_back(failur
         assert runtime.diagnostics()["phase_counts"]["proposal_applied"] == 0
 
 
-@pytest.mark.parametrize("failure", ["target", "coordinates", "allocation", "attempt_count", "publication", "interrupt"])
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "target",
+        "coordinates",
+        "allocation",
+        "attempt_count",
+        "publication",
+        "interrupt",
+    ],
+)
 def test_entire_proposal_boundary_rolls_back_and_can_retry(failure):
     old = torch.zeros(1, 3, 3)
     fixed = torch.tensor([True, True, False])
@@ -178,14 +188,21 @@ def test_entire_proposal_boundary_rolls_back_and_can_retry(failure):
         if inject and failure == "coordinates":
             proposed_coordinates = target[:, :1]
         return ConstraintProposalResult(
-            proposed_target, True, coordinates=proposed_coordinates,
-            coordinates_final=True, validate_final=lambda x, t: None,
-            commit=commit, rollback=rollback,
+            proposed_target,
+            True,
+            coordinates=proposed_coordinates,
+            coordinates_final=True,
+            validate_final=lambda x, t: None,
+            commit=commit,
+            rollback=rollback,
         )
 
     runtime = MosaicConstraintRuntime(
-        projector=projector(), fixed_target=old, fixed_mask=fixed,
-        proposal_hook=propose, synchronize_conditioning=sync,
+        projector=projector(),
+        fixed_target=old,
+        fixed_mask=fixed,
+        proposal_hook=propose,
+        synchronize_conditioning=sync,
     )
     runtime.initialize_state(old)
     initial_target = runtime.fixed_target
@@ -193,7 +210,9 @@ def test_entire_proposal_boundary_rolls_back_and_can_retry(failure):
 
     class FailPublicationOnce(dict):
         def __setitem__(self, key, value):
-            failed_key = "proposal" if failure == "attempt_count" else "proposal_applied"
+            failed_key = (
+                "proposal" if failure == "attempt_count" else "proposal_applied"
+            )
             if inject and key == failed_key and value == 1:
                 raise MemoryError("injected publication failure")
             super().__setitem__(key, value)
@@ -207,7 +226,9 @@ def test_entire_proposal_boundary_rolls_back_and_can_retry(failure):
             raise MemoryError("injected allocation failure")
         return native_clone(value, *args, **kwargs)
 
-    expected = KeyboardInterrupt if failure == "interrupt" else (ValueError, MemoryError)
+    expected = (
+        KeyboardInterrupt if failure == "interrupt" else (ValueError, MemoryError)
+    )
     with patch.object(torch.Tensor, "clone", clone), pytest.raises(expected):
         runtime.process_model_prediction(old, step_num=0, total_steps=2)
     assert state["rollbacks"] == 1
@@ -242,8 +263,10 @@ def test_unapplied_proposal_projection_failure_rolls_back_producer_state():
         return ConstraintProposalResult(old, False, rollback=state.clear)
 
     runtime = MosaicConstraintRuntime(
-        projector=projector(symmetry=fail_projection), fixed_target=old,
-        fixed_mask=torch.tensor([True, True, False]), proposal_hook=propose,
+        projector=projector(symmetry=fail_projection),
+        fixed_target=old,
+        fixed_mask=torch.tensor([True, True, False]),
+        proposal_hook=propose,
     )
     runtime._state = "running"
     with pytest.raises(ValueError, match="fallback projection"):

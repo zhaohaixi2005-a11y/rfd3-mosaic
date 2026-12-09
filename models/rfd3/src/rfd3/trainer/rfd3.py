@@ -64,11 +64,13 @@ def _copy_sampler_diagnostics(
             if key == "final_output_geometry_diagnostics":
                 # This metadata becomes one design's result JSON. Keep its
                 # own final chemical record, never the whole diffusion batch.
-                valid = (isinstance(diagnostics, list)
-                         and len(diagnostics) == len(metadata_dict)
-                         and type(batch_index) is int
-                         and 0 <= batch_index < len(diagnostics)
-                         and isinstance(diagnostics[batch_index], dict))
+                valid = (
+                    isinstance(diagnostics, list)
+                    and len(diagnostics) == len(metadata_dict)
+                    and type(batch_index) is int
+                    and 0 <= batch_index < len(diagnostics)
+                    and isinstance(diagnostics[batch_index], dict)
+                )
                 metadata[key] = [diagnostics[batch_index]] if valid else []
                 metadata["final_output_geometry_diagnostic_scope"] = {
                     "binding": "per_design" if valid else "unresolved",
@@ -147,9 +149,14 @@ class AADesignTrainer(FabricTrainer):
         network_input = {
             "X_noisy_L": example["coord_atom_lvl_to_be_noised"] + example["noise"],
             "t": example["t"],
-            "f": {**example["feats"],
-                  "final_output_association_scheme": self.association_scheme,
-                  "final_output_uses_sequence_head": bool(self.allow_sequence_outputs and self.read_sequence_from_sequence_head)},
+            "f": {
+                **example["feats"],
+                "final_output_association_scheme": self.association_scheme,
+                "final_output_uses_sequence_head": bool(
+                    self.allow_sequence_outputs
+                    and self.read_sequence_from_sequence_head
+                ),
+            },
         }
 
         try:
@@ -495,18 +502,36 @@ class AADesignTrainer(FabricTrainer):
                     compute_non_clash_metrics_for_diffused_region_only=self.compute_non_clash_metrics_for_diffused_region_only,
                 )
 
-            if self.cleanup_virtual_atoms and "final_output_geometry_diagnostics" in network_output:
-                from rfd3.inference.symmetry.output_geometry_guard import audit_exported_geometry
-                metadata_dict[i]["final_export_geometry_diagnostics"] = audit_exported_geometry(atom_array)
-                from rfd3.inference.symmetry.final_candidate_adapter import verify_actual_export
+            if (
+                self.cleanup_virtual_atoms
+                and "final_output_geometry_diagnostics" in network_output
+            ):
+                from rfd3.inference.symmetry.output_geometry_guard import (
+                    audit_exported_geometry,
+                )
+
+                metadata_dict[i]["final_export_geometry_diagnostics"] = (
+                    audit_exported_geometry(atom_array)
+                )
+                from rfd3.inference.symmetry.final_candidate_adapter import (
+                    verify_actual_export,
+                )
+
                 scoped = metadata_dict[i].get("final_output_geometry_diagnostics", [])
-                binding = verify_actual_export(atom_array, scoped[0]) if len(scoped) == 1 else None
+                binding = (
+                    verify_actual_export(atom_array, scoped[0])
+                    if len(scoped) == 1
+                    else None
+                )
                 if binding is not None:
-                    metadata_dict[i]["final_export_geometry_diagnostics"]["refinement_native_binding"] = binding
+                    metadata_dict[i]["final_export_geometry_diagnostics"][
+                        "refinement_native_binding"
+                    ] = binding
                     if not binding["accepted"]:
                         metadata_dict[i]["final_export_geometry_diagnostics"].update(
-                            accepted=False, reason="refinement_actual_export_identity_mismatch")
-
+                            accepted=False,
+                            reason="refinement_actual_export_identity_mismatch",
+                        )
 
             if (
                 "active_donor" in atom_array.get_annotation_categories()

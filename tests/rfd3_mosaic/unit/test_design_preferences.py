@@ -168,7 +168,9 @@ class DesignPreferencesTestCase(unittest.TestCase):
                         # Preserve the explicitly requested declaration, but
                         # reject it at the native boundary: fixed EDM atoms
                         # provide no learned pose signal.
-                        with self.assertRaisesRegex(ValueError, "no learned pose signal"):
+                        with self.assertRaisesRegex(
+                            ValueError, "no learned pose signal"
+                        ):
                             SampleDiffusionWithSymmetry(**dispatch)
                         continue
                     sampler = SampleDiffusionWithSymmetry(**dispatch)

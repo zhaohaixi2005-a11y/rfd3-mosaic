@@ -71,24 +71,14 @@ class InterleavedInterfaceSeedTopology:
     def to_dict(self) -> dict[str, Any]:
         return {
             "status": self.status,
-            "is_valid_interface_unit_graph": (
-                self.is_valid_interface_unit_graph
-            ),
-            "is_closed_alternating_cycle": (
-                self.is_closed_alternating_cycle
-            ),
+            "is_valid_interface_unit_graph": (self.is_valid_interface_unit_graph),
+            "is_closed_alternating_cycle": (self.is_closed_alternating_cycle),
             "interface_side_count": len(self.interface_sides),
             "interface_pair_count": len(self.interface_pairs),
             "polymer_unit_count": len(self.polymer_units),
-            "interface_sides": [
-                asdict(record) for record in self.interface_sides
-            ],
-            "interface_pairs": [
-                asdict(record) for record in self.interface_pairs
-            ],
-            "polymer_units": [
-                asdict(record) for record in self.polymer_units
-            ],
+            "interface_sides": [asdict(record) for record in self.interface_sides],
+            "interface_pairs": [asdict(record) for record in self.interface_pairs],
+            "polymer_units": [asdict(record) for record in self.polymer_units],
             "alternating_components": [
                 list(component) for component in self.alternating_components
             ],
@@ -179,9 +169,7 @@ def analyze_interleaved_interface_seed_topology(
         left_side_id = f"{edge.id}:left"
         right_side_id = f"{edge.id}:right"
         if not left_fragments or not right_fragments:
-            violations.append(
-                f"Interface seed {edge.id!r} has an empty protomer side"
-            )
+            violations.append(f"Interface seed {edge.id!r} has an empty protomer side")
             continue
         overlap = sorted(set(left_fragments) & set(right_fragments))
         if overlap:
@@ -281,8 +269,7 @@ def analyze_interleaved_interface_seed_topology(
         # forbidden shortcut that covalently joins opposite participants of
         # one supplied non-covalent interface.
         joins_opposite_sides_of_one_pair = any(
-            from_side != to_side
-            and side_pair[from_side] == side_pair[to_side]
+            from_side != to_side and side_pair[from_side] == side_pair[to_side]
             for from_side in from_sides
             for to_side in to_sides
         )
@@ -308,15 +295,11 @@ def analyze_interleaved_interface_seed_topology(
         for side_id in unit_sides:
             unit_by_side[side_id] = unit_id
         unit_links = tuple(
-            link.id
-            for link in continuous_links
-            if link_side_ids[link.id] & unit_sides
+            link.id for link in continuous_links if link_side_ids[link.id] & unit_sides
         )
         source_link_ids = tuple(
             dict.fromkeys(
-                link.source_id
-                for link in continuous_links
-                if link.id in unit_links
+                link.source_id for link in continuous_links if link.id in unit_links
             )
         )
         unit_fragments = tuple(
@@ -329,9 +312,7 @@ def analyze_interleaved_interface_seed_topology(
                 }
             )
         )
-        unit_pairs = tuple(
-            sorted({side_pair[side_id] for side_id in unit_sides})
-        )
+        unit_pairs = tuple(sorted({side_pair[side_id] for side_id in unit_sides}))
         polymer_units.append(
             PolymerUnitRecord(
                 unit_id=unit_id,

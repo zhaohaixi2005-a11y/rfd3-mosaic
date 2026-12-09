@@ -204,9 +204,7 @@ def reannotate_2d_entity_ids(atom_array, transform_id):
     if "_2d_entity_id" not in atom_array.get_annotation_categories():
         return atom_array
     _2d_annos = get_2d_annotation_categories(atom_array)
-    symmetry_multiplicity = get_symmetry_multiplicity_from_id(
-        atom_array.symmetry_id[0]
-    )
+    symmetry_multiplicity = get_symmetry_multiplicity_from_id(atom_array.symmetry_id[0])
     # NOTE: assuming its either 2d cond is within a subunit was specified or all active sites were explicity specified
     max_entity_id = max(len(_2d_annos), symmetry_multiplicity)
     mask = atom_array.get_annotation("_2d_entity_id") != 0

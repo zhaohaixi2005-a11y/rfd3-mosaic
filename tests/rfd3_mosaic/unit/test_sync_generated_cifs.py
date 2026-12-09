@@ -13,7 +13,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts/rfd3_mosaic/sync_generated_cifs.py"
+SCRIPT = (
+    Path(__file__).resolve().parents[3] / "scripts/rfd3_mosaic/sync_generated_cifs.py"
+)
 SPEC = importlib.util.spec_from_file_location("sync_generated_cifs", SCRIPT)
 sync = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(sync)
@@ -27,11 +29,17 @@ class SyncGeneratedCifsTests(unittest.TestCase):
         self.remote = self.root / "remote run"
         self.remote.mkdir()
         self.args = argparse.Namespace(
-            host="test-host", socket=None, ssh_option=[], remote_python="python3",
-            timeout=30, destination_root=self.root / "local",
+            host="test-host",
+            socket=None,
+            ssh_option=[],
+            remote_python="python3",
+            timeout=30,
+            destination_root=self.root / "local",
         )
         self.run = {"remote_run_dir": str(self.remote), "destination": "task/job"}
-        self.destination = self.args.destination_root / "task/job/generated_structures_cif"
+        self.destination = (
+            self.args.destination_root / "task/job/generated_structures_cif"
+        )
         self.calls = []
 
         def local_command(args, operation, run_dir, names=None):
@@ -43,7 +51,9 @@ class SyncGeneratedCifsTests(unittest.TestCase):
         override.start()
         self.addCleanup(override.stop)
 
-    def make_result(self, name="design_model_0", content=b"data_design\n", compressed=True):
+    def make_result(
+        self, name="design_model_0", content=b"data_design\n", compressed=True
+    ):
         (self.remote / (name + ".json")).write_text("{}")
         source = self.remote / (name + (".cif.gz" if compressed else ".cif"))
         source.write_bytes(gzip.compress(content) if compressed else content)
@@ -58,9 +68,13 @@ class SyncGeneratedCifsTests(unittest.TestCase):
         result = sync.sync_run(self.args, self.run)
         self.assertEqual(result["downloaded"], 2)
         self.assertEqual(self.calls, ["inventory", "transfer"])
-        self.assertEqual(sorted(path.name for path in self.destination.glob("*.cif")),
-                         ["design_model_0.cif", "second_model_0.cif"])
-        self.assertEqual((self.destination / "design_model_0.cif").read_bytes(), b"data_design\n")
+        self.assertEqual(
+            sorted(path.name for path in self.destination.glob("*.cif")),
+            ["design_model_0.cif", "second_model_0.cif"],
+        )
+        self.assertEqual(
+            (self.destination / "design_model_0.cif").read_bytes(), b"data_design\n"
+        )
         self.calls.clear()
         self.assertEqual(sync.sync_run(self.args, self.run)["skipped"], 2)
         self.assertEqual(self.calls, ["inventory"])
@@ -80,7 +94,9 @@ class SyncGeneratedCifsTests(unittest.TestCase):
         with patch.object(sync, "invoke", side_effect=interrupt):
             with self.assertRaisesRegex(RuntimeError, "Connection lost"):
                 sync.sync_run(self.args, self.run)
-        self.assertEqual((self.destination / "design_model_0.cif").read_bytes(), b"data_design\n")
+        self.assertEqual(
+            (self.destination / "design_model_0.cif").read_bytes(), b"data_design\n"
+        )
         self.assertEqual(list(self.destination.glob(".mosaic-sync*")), [])
 
     def test_changed_source_after_inventory_fails_hash_without_replacing_final(self):
@@ -97,7 +113,9 @@ class SyncGeneratedCifsTests(unittest.TestCase):
         with patch.object(sync, "invoke", side_effect=change):
             with self.assertRaisesRegex(ValueError, "hash or size mismatch"):
                 sync.sync_run(self.args, self.run)
-        self.assertEqual((self.destination / "design_model_0.cif").read_bytes(), b"data_design\n")
+        self.assertEqual(
+            (self.destination / "design_model_0.cif").read_bytes(), b"data_design\n"
+        )
 
     def test_unrecognized_and_locally_edited_files_are_not_overwritten(self):
         self.make_result()
@@ -154,7 +172,9 @@ class SyncGeneratedCifsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sync.output_directory(self.args.destination_root, "../other")
         self.args.destination_root.mkdir()
-        (self.args.destination_root / "linked").symlink_to(self.remote, target_is_directory=True)
+        (self.args.destination_root / "linked").symlink_to(
+            self.remote, target_is_directory=True
+        )
         with self.assertRaisesRegex(ValueError, "symlink"):
             sync.output_directory(self.args.destination_root, "linked/job")
 
@@ -170,30 +190,59 @@ class SyncGeneratedCifsTests(unittest.TestCase):
         self.assertFalse((self.destination / "next_model_0.cif").exists())
         metadata.write_text("{}")
         result = sync.sync_run(self.args, self.run)
-        self.assertEqual((result["downloaded"], result["skipped"], result["pending"]), (1, 1, []))
+        self.assertEqual(
+            (result["downloaded"], result["skipped"], result["pending"]), (1, 1, [])
+        )
 
-    def test_parallel_cli_collects_failed_and_pending_runs_without_aborting_others(self):
+    def test_parallel_cli_collects_failed_and_pending_runs_without_aborting_others(
+        self,
+    ):
         manifest = self.root / "runs.json"
-        manifest.write_text(json.dumps({"runs": [
-            {"remote_run_dir": "/" + name, "destination": name}
-            for name in ("failed", "pending", "completed")
-        ]}))
+        manifest.write_text(
+            json.dumps(
+                {
+                    "runs": [
+                        {"remote_run_dir": "/" + name, "destination": name}
+                        for name in ("failed", "pending", "completed")
+                    ]
+                }
+            )
+        )
 
         def outcome(args, run):
             if run["destination"] == "failed":
                 raise RuntimeError("test connection failure")
-            return {**run, "pending": ([{"reason": "partial JSON"}]
-                                       if run["destination"] == "pending" else [])}
+            return {
+                **run,
+                "pending": (
+                    [{"reason": "partial JSON"}]
+                    if run["destination"] == "pending"
+                    else []
+                ),
+            }
 
         output = io.StringIO()
         with patch.object(sync, "sync_run", side_effect=outcome) as run_mock:
             with redirect_stdout(output), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as exit_context:
-                    sync.main(["--manifest", str(manifest), "--host", "test-host",
-                               "--destination-root", str(self.args.destination_root), "--jobs", "2"])
+                    sync.main(
+                        [
+                            "--manifest",
+                            str(manifest),
+                            "--host",
+                            "test-host",
+                            "--destination-root",
+                            str(self.args.destination_root),
+                            "--jobs",
+                            "2",
+                        ]
+                    )
         self.assertEqual(exit_context.exception.code, 1)
         self.assertEqual(run_mock.call_count, 3)
-        rows = {item["destination"]: item for item in map(json.loads, output.getvalue().splitlines())}
+        rows = {
+            item["destination"]: item
+            for item in map(json.loads, output.getvalue().splitlines())
+        }
         self.assertEqual(rows["failed"]["status"], "failed")
         self.assertTrue(rows["pending"]["pending"])
         self.assertEqual(rows["completed"]["pending"], [])

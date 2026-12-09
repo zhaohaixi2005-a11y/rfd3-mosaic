@@ -25,9 +25,7 @@ def _load_single_example(path: Path) -> tuple[str, dict[str, Any]]:
 def _parse_selector(selector: str) -> tuple[str, int, int]:
     match = _SELECTOR.fullmatch(selector)
     if match is None:
-        raise ValueError(
-            "fixed selector must be one contiguous range such as B1-31"
-        )
+        raise ValueError("fixed selector must be one contiguous range such as B1-31")
     chain, start_text, end_text = match.groups()
     start = int(start_text)
     end = int(end_text)
@@ -82,9 +80,7 @@ def build_central_motif_probe_input(
     template_extra = dict(template.get("extra") or {})
     if use_declared_frames:
         declared_order = template_extra.get("registry_transform_order")
-        declared_matrices = template_extra.get(
-            "registry_transform_matrices"
-        )
+        declared_matrices = template_extra.get("registry_transform_matrices")
         if not declared_order or not declared_matrices:
             raise ValueError(
                 "Declared-frame central motif input requires the template "

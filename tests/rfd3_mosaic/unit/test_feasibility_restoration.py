@@ -65,9 +65,7 @@ class CandidateFeasibilityRestorationTestCase(unittest.TestCase):
                     "links": [
                         {
                             "source_link_id": "polymer_link",
-                            "link_instance_id": (
-                                f"polymer_link@motif_orbit[{index}]"
-                            ),
+                            "link_instance_id": (f"polymer_link@motif_orbit[{index}]"),
                             "chain_break": False,
                             "minimum_required_residues_at_3_8A": required,
                         }
@@ -105,9 +103,7 @@ class CandidateFeasibilityRestorationTestCase(unittest.TestCase):
 
     def test_resolves_canonical_lowered_connection_source_id(self) -> None:
         manifest = self._manifest(20, 31, 28)
-        for report in manifest["validation"][
-            "scaffold_link_geometry"
-        ]["links"]:
+        for report in manifest["validation"]["scaffold_link_geometry"]["links"]:
             report["source_link_id"] = "connection__polymer_link"
 
         result = bind_feasible_linker_lengths(self.design, manifest)
@@ -119,14 +115,10 @@ class CandidateFeasibilityRestorationTestCase(unittest.TestCase):
 
     def test_rejects_ambiguous_public_and_lowered_source_ids(self) -> None:
         manifest = self._manifest(20)
-        duplicate = dict(
-            manifest["validation"]["scaffold_link_geometry"]["links"][0]
-        )
+        duplicate = dict(manifest["validation"]["scaffold_link_geometry"]["links"][0])
         duplicate["source_link_id"] = "connection__polymer_link"
         duplicate["link_instance_id"] = "lowered@motif_orbit[0]"
-        manifest["validation"]["scaffold_link_geometry"]["links"].append(
-            duplicate
-        )
+        manifest["validation"]["scaffold_link_geometry"]["links"].append(duplicate)
 
         with self.assertRaisesRegex(ValueError, "ambiguously contains"):
             bind_feasible_linker_lengths(self.design, manifest)
@@ -146,12 +138,8 @@ class CandidateFeasibilityRestorationTestCase(unittest.TestCase):
         )
 
     def test_preserves_legacy_exact_integer_length(self) -> None:
-        exact_connection = self.design.connections[0].model_copy(
-            update={"length": 31}
-        )
-        design = self.design.model_copy(
-            update={"connections": (exact_connection,)}
-        )
+        exact_connection = self.design.connections[0].model_copy(update={"length": 31})
+        design = self.design.model_copy(update={"connections": (exact_connection,)})
 
         result = bind_feasible_linker_lengths(
             design,
@@ -197,9 +185,7 @@ class CandidateFeasibilityRestorationTestCase(unittest.TestCase):
                 ),
             }
         )
-        design = self.design.model_copy(
-            update={"connections": (first, second)}
-        )
+        design = self.design.model_copy(update={"connections": (first, second)})
         manifest = self._manifest(20, 31, 28)
         manifest["validation"]["scaffold_link_geometry"]["links"].extend(
             {
@@ -214,10 +200,7 @@ class CandidateFeasibilityRestorationTestCase(unittest.TestCase):
         result = bind_feasible_linker_lengths(design, manifest)
 
         self.assertEqual(
-            {
-                connection.length.minimum
-                for connection in result.design.connections
-            },
+            {connection.length.minimum for connection in result.design.connections},
             {34},
         )
         self.assertEqual(
@@ -246,9 +229,7 @@ class CandidateFeasibilityRestorationTestCase(unittest.TestCase):
                 ),
             }
         )
-        design = self.design.model_copy(
-            update={"connections": (first, second)}
-        )
+        design = self.design.model_copy(update={"connections": (first, second)})
         manifest = self._manifest(10, 10, 10)
         manifest["validation"]["scaffold_link_geometry"]["links"].extend(
             {

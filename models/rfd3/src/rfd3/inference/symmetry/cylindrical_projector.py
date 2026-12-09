@@ -29,9 +29,7 @@ class CylindricalCoordinateProjector:
     def __post_init__(self) -> None:
         reference = torch.as_tensor(self.reference)
         if reference.ndim != 3 or reference.shape[-1] != 3:
-            raise ValueError(
-                "Cylindrical reference must have shape [D, L, 3]"
-            )
+            raise ValueError("Cylindrical reference must have shape [D, L, 3]")
         if not torch.isfinite(reference).all():
             raise ValueError("Cylindrical reference contains NaN or Inf")
         keep = torch.as_tensor(
@@ -40,9 +38,7 @@ class CylindricalCoordinateProjector:
             device=reference.device,
         )
         if keep.shape != (reference.shape[1], 3):
-            raise ValueError(
-                "Cylindrical keep mask must have shape [L, 3]"
-            )
+            raise ValueError("Cylindrical keep mask must have shape [L, 3]")
         axis = torch.as_tensor(
             self.axis,
             dtype=reference.dtype,
@@ -79,23 +75,48 @@ class CylindricalCoordinateProjector:
         # its unconstrained atoms together, preserving all intra-residue
         # covalent geometry and sidechains. This does not certify peptide
         # junctions or nonlocal packing; those need full-backbone acceptance.
-        anchors = torch.full((reference.shape[1],), -1, dtype=torch.long, device=reference.device)
+        anchors = torch.full(
+            (reference.shape[1],), -1, dtype=torch.long, device=reference.device
+        )
         if (self.atom_to_token_map is None) != (self.is_ca is None):
-            raise ValueError("Cylindrical residue transport requires both atom map and CA mask")
+            raise ValueError(
+                "Cylindrical residue transport requires both atom map and CA mask"
+            )
         if self.atom_to_token_map is not None:
-            mapping = torch.as_tensor(self.atom_to_token_map, dtype=torch.long, device=reference.device)
+            mapping = torch.as_tensor(
+                self.atom_to_token_map, dtype=torch.long, device=reference.device
+            )
             ca = torch.as_tensor(self.is_ca, dtype=torch.bool, device=reference.device)
-            fixed = torch.zeros_like(ca) if self.fixed_mask is None else torch.as_tensor(self.fixed_mask, dtype=torch.bool, device=reference.device)
-            if mapping.shape != anchors.shape or ca.shape != anchors.shape or fixed.shape != anchors.shape or torch.any(mapping < 0):
-                raise ValueError("Cylindrical residue transport annotations must have shape [L]")
+            fixed = (
+                torch.zeros_like(ca)
+                if self.fixed_mask is None
+                else torch.as_tensor(
+                    self.fixed_mask, dtype=torch.bool, device=reference.device
+                )
+            )
+            if (
+                mapping.shape != anchors.shape
+                or ca.shape != anchors.shape
+                or fixed.shape != anchors.shape
+                or torch.any(mapping < 0)
+            ):
+                raise ValueError(
+                    "Cylindrical residue transport annotations must have shape [L]"
+                )
             active = keep.any(dim=1)
             for token in torch.unique(mapping[active & ca]).tolist():
                 token_mask = mapping == token
                 selected = torch.nonzero(token_mask & active, as_tuple=False).flatten()
                 ca_indices = torch.nonzero(token_mask & ca, as_tuple=False).flatten()
-                if selected.numel() == 1 and ca_indices.numel() == 1 and selected[0] == ca_indices[0]:
+                if (
+                    selected.numel() == 1
+                    and ca_indices.numel() == 1
+                    and selected[0] == ca_indices[0]
+                ):
                     if torch.any(token_mask & fixed):
-                        raise ValueError("CA cylindrical residue transport cannot move a fixed-XYZ residue")
+                        raise ValueError(
+                            "CA cylindrical residue transport cannot move a fixed-XYZ residue"
+                        )
                     anchors[token_mask] = selected[0]
         object.__setattr__(self, "_transport_anchors", anchors)
 
@@ -116,20 +137,14 @@ class CylindricalCoordinateProjector:
             device=self.reference.device,
         )
         if value.shape != self.reference.shape:
-            raise ValueError(
-                "Cylindrical coordinates must match reference shape"
-            )
+            raise ValueError("Cylindrical coordinates must match reference shape")
         if not torch.isfinite(value).all():
             raise ValueError("Cylindrical coordinates contain NaN or Inf")
 
         _, axial, radial, radius = self._parts(value)
-        _, target_axial, target_radial, target_radius = self._parts(
-            self.reference
-        )
+        _, target_axial, target_radial, target_radius = self._parts(self.reference)
         epsilon = torch.finfo(value.dtype).eps * 32.0
-        target_direction = target_radial / target_radius.clamp_min(
-            epsilon
-        )[..., None]
+        target_direction = target_radial / target_radius.clamp_min(epsilon)[..., None]
         current_direction = radial / radius.clamp_min(epsilon)[..., None]
         # On the axis azimuth is undefined.  Falling back to the reference
         # direction makes a later non-zero radius deterministic and exact.
@@ -168,15 +183,15 @@ class CylindricalCoordinateProjector:
             transported = value + displacement
             # Preserve the direct target calculation at constrained CA atoms.
             transported = torch.where(active, projected, transported)
-            projected = torch.where((anchors >= 0)[None, :, None], transported, projected)
+            projected = torch.where(
+                (anchors >= 0)[None, :, None], transported, projected
+            )
         return projected
 
     def maximum_error(self, coordinates: torch.Tensor) -> float:
         projected = self.project(coordinates)
         _, axial, radial, radius = self._parts(coordinates)
-        _, target_axial, target_radial, target_radius = self._parts(
-            self.reference
-        )
+        _, target_axial, target_radial, target_radius = self._parts(self.reference)
         errors: list[torch.Tensor] = []
         if torch.any(self.keep_mask[:, 0]):
             mask = self.keep_mask[:, 0]
@@ -187,16 +202,17 @@ class CylindricalCoordinateProjector:
         if torch.any(self.keep_mask[:, 1]):
             mask = self.keep_mask[:, 1]
             epsilon = torch.finfo(projected.dtype).eps * 32.0
-            direction = radial[:, mask] / radius[:, mask].clamp_min(
-                epsilon
-            )[..., None]
-            target_direction = target_radial[:, mask] / target_radius[
-                :, mask
-            ].clamp_min(epsilon)[..., None]
-            errors.append(torch.linalg.vector_norm(
-                direction - target_direction,
-                dim=-1,
-            ))
+            direction = radial[:, mask] / radius[:, mask].clamp_min(epsilon)[..., None]
+            target_direction = (
+                target_radial[:, mask]
+                / target_radius[:, mask].clamp_min(epsilon)[..., None]
+            )
+            errors.append(
+                torch.linalg.vector_norm(
+                    direction - target_direction,
+                    dim=-1,
+                )
+            )
         if not errors:
             return 0.0
         return float(max(error.max().item() for error in errors))

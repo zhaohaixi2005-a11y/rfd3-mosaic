@@ -35,13 +35,9 @@ def audit_cylindrical_coordinates(
     input_path = Path(compiled_input).resolve()
     result_path = Path(result_json).resolve()
     example = _single_example(input_path)
-    declarations = (example.get("extra") or {}).get(
-        "cylindrical_constraints"
-    ) or []
+    declarations = (example.get("extra") or {}).get("cylindrical_constraints") or []
     if not declarations:
-        raise ValueError(
-            "Cylindrical audit requires compiler-declared constraints"
-        )
+        raise ValueError("Cylindrical audit requires compiler-declared constraints")
     result = _load(result_path)
     diagnostics = result.get("constraint_runtime_diagnostics") or {}
     phase_counts = diagnostics.get("phase_counts") or {}
@@ -58,8 +54,7 @@ def audit_cylindrical_coordinates(
         and int(phase_counts.get("finalize", 0)) == 1
     )
     identifier_contract_valid = (
-        len({str(item["constraint_id"]) for item in declarations})
-        == len(declarations)
+        len({str(item["constraint_id"]) for item in declarations}) == len(declarations)
         and all(item.get("atom_keys") for item in declarations)
         and all(item.get("keep") for item in declarations)
     )
@@ -80,9 +75,7 @@ def audit_cylindrical_coordinates(
         "thresholds": {"maximum_coordinate_error": tolerance},
         "summary": {
             "declared_constraint_count": len(declarations),
-            "constraint_ids": [
-                str(item["constraint_id"]) for item in declarations
-            ],
+            "constraint_ids": [str(item["constraint_id"]) for item in declarations],
             "runtime_active": runtime_active,
             "identifier_contract_valid": identifier_contract_valid,
             "final_cylindrical_maximum_error": final_error,
@@ -111,8 +104,7 @@ def main() -> None:
         encoding="utf-8",
     )
     print(
-        "Cylindrical coordinate audit: "
-        + ("PASSED" if report["passed"] else "FAILED")
+        "Cylindrical coordinate audit: " + ("PASSED" if report["passed"] else "FAILED")
     )
     print(f"report: {arguments.output.resolve()}")
     if not report["passed"] and not arguments.report_only:

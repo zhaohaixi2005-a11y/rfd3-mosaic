@@ -47,9 +47,7 @@ class BinaryInterfaceIncidencePlan:
     left: ParticipantOrbitPlan
     right: ParticipantOrbitPlan
     physical_edges: tuple[tuple[str, str], ...]
-    physical_edge_actions: tuple[
-        tuple[str, str, tuple[str, ...]], ...
-    ]
+    physical_edge_actions: tuple[tuple[str, str, tuple[str, ...]], ...]
     edge_stabilizer_order: int
     executable: bool = False
     evidence_scope: str = "finite_group_component_incidence_only"
@@ -122,9 +120,7 @@ def enumerate_binary_interface_incidence_plans(
     transform_ids = registry.transform_ids
     group_order = len(transform_ids)
     requested_edges = (
-        group_order
-        if physical_interface_count is None
-        else physical_interface_count
+        group_order if physical_interface_count is None else physical_interface_count
     )
     if requested_edges < 1 or requested_edges > group_order:
         raise ValueError(

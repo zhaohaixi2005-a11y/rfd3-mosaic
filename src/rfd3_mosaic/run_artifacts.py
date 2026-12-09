@@ -53,10 +53,11 @@ def resolve_run_artifact(
     # suffixes before considering a unique legacy basename.
     for marker in ("audits", "input", "adapter"):
         if marker in path.parts:
-            relative = Path(*path.parts[path.parts.index(marker):])
+            relative = Path(*path.parts[path.parts.index(marker) :])
             return root / relative
     matches = [
-        candidate for candidate in root.rglob(path.name)
+        candidate
+        for candidate in root.rglob(path.name)
         if candidate.is_file() and "software" not in candidate.relative_to(root).parts
     ]
     if len(matches) > 1:

@@ -330,12 +330,18 @@ def compiled_capture_chain_indices(
     bindings = []
     for group in group_atom_indices:
         atoms = set(group.detach().cpu().tolist())
-        bindings.append(tuple(sorted({
-            core_indices[run.asym_id]
-            for run in topology.generated_runs
-            if run.left_anchor_ca_atom_index in atoms
-            or run.right_anchor_ca_atom_index in atoms
-        })))
+        bindings.append(
+            tuple(
+                sorted(
+                    {
+                        core_indices[run.asym_id]
+                        for run in topology.generated_runs
+                        if run.left_anchor_ca_atom_index in atoms
+                        or run.right_anchor_ca_atom_index in atoms
+                    }
+                )
+            )
+        )
     return tuple(bindings)
 
 
@@ -546,11 +552,17 @@ def build_scaffold_core_topology(
                 run_start += 1
                 continue
             run_end = run_start
-            while (run_end + 1 < len(generated_values)
-                   and generated_values[run_end + 1] and bool(consecutive[run_end])):
+            while (
+                run_end + 1 < len(generated_values)
+                and generated_values[run_end + 1]
+                and bool(consecutive[run_end])
+            ):
                 run_end += 1
-            left_fixed = (run_start > 0 and not generated_values[run_start - 1]
-                          and bool(consecutive[run_start - 1]))
+            left_fixed = (
+                run_start > 0
+                and not generated_values[run_start - 1]
+                and bool(consecutive[run_start - 1])
+            )
             right_fixed = (
                 run_end + 1 < len(generated_values)
                 and not generated_values[run_end + 1]
@@ -1141,7 +1153,9 @@ def scaffold_core_energy(
     # Positive spatial clearance against every other-chain corridor.  The
     # independent runtime/audit use Angstroms; energy is dimensionless.
     route_deficits = route_deficits_from_config(coordinates, topology, config)
-    routing_excesses = [route_deficits / config.backbone_distance] if route_deficits.numel() else []
+    routing_excesses = (
+        [route_deficits / config.backbone_distance] if route_deficits.numel() else []
+    )
     routing_terms = [routing_excesses[0].square().mean()] if routing_excesses else []
 
     def mean(items: list[torch.Tensor], default: torch.Tensor = zero):
@@ -1232,13 +1246,11 @@ def scaffold_geometry_deficits(
         for index, left in enumerate(topology.chains):
             for right in topology.chains[index:]:
                 relevant = (
-                    left.generated_ca_mask[:, None]
-                    | right.generated_ca_mask[None, :]
+                    left.generated_ca_mask[:, None] | right.generated_ca_mask[None, :]
                 )
                 if left is right:
                     gap = torch.abs(
-                        left.residue_indices[:, None]
-                        - right.residue_indices[None, :]
+                        left.residue_indices[:, None] - right.residue_indices[None, :]
                     )
                     relevant = (
                         relevant
@@ -1267,7 +1279,11 @@ def scaffold_geometry_deficits(
                     )
                     segments.append(
                         torch.relu(
-                            (config.clash_distance if segment_distance is None else segment_distance)
+                            (
+                                config.clash_distance
+                                if segment_distance is None
+                                else segment_distance
+                            )
                             - distances[relevant_segments]
                         )
                     )
@@ -1285,11 +1301,10 @@ def scaffold_geometry_deficits(
         ).flatten(),
     }
     if config.routing_ownership_weight > 0.0:
-        deficits["route_ownership"] = torch.cat([
-            route_deficits_from_config(xyz, topology, config) for xyz in value
-        ])
+        deficits["route_ownership"] = torch.cat(
+            [route_deficits_from_config(xyz, topology, config) for xyz in value]
+        )
     return deficits
-
 
 
 def scaffold_geometry_guard(
@@ -1323,6 +1338,7 @@ def scaffold_geometry_guard(
     physical_guard = None
     if reference is not None and reference.backbone_atom_indices is not None:
         from .contract_feasibility import backbone_physical_nonregression_guard
+
         physical_guard = backbone_physical_nonregression_guard(coordinates, topology)
     with torch.no_grad():
         before = evaluate(coordinates)
@@ -1339,9 +1355,13 @@ def scaffold_geometry_guard(
             checks = []
             for name, original in before.items():
                 if name == "route_ownership":
-                    checks.append(route_nonregression_check(
-                        original, after[name], tolerance=route_tolerance(topology, config)
-                    ))
+                    checks.append(
+                        route_nonregression_check(
+                            original,
+                            after[name],
+                            tolerance=route_tolerance(topology, config),
+                        )
+                    )
                     continue
                 increase = after[name] - original
                 finite = bool(
@@ -1501,14 +1521,22 @@ def apply_scaffold_core_guidance(
             # finite number of sweeps is not a certificate of the declared
             # peptide-vector bound. This uniform final contraction preserves
             # fixed tokens and makes every adjacent difference satisfy it.
-            if maximum_adjacent_difference > config.maximum_adjacent_token_step_difference:
+            if (
+                maximum_adjacent_difference
+                > config.maximum_adjacent_token_step_difference
+            ):
                 token_step *= (
                     config.maximum_adjacent_token_step_difference
                     / maximum_adjacent_difference
                 )
-                maximum_adjacent_difference = float(torch.linalg.vector_norm(
-                    token_step[left] - token_step[right], dim=-1
-                ).max().detach().item())
+                maximum_adjacent_difference = float(
+                    torch.linalg.vector_norm(
+                        token_step[left] - token_step[right], dim=-1
+                    )
+                    .max()
+                    .detach()
+                    .item()
+                )
         atom_step = token_step[topology.atom_to_token][None, ...]
 
     accepted = False
@@ -1525,8 +1553,10 @@ def apply_scaffold_core_guidance(
         with torch.no_grad():
             trial = scaffold_core_energy(candidate[0], topology, config)
         trial_record: dict[str, Any] = {
-            "scale": float(scale), "accepted": False,
-            "metrics": trial.detached_dict(), "checks": [],
+            "scale": float(scale),
+            "accepted": False,
+            "metrics": trial.detached_dict(),
+            "checks": [],
         }
         line_search_trials.append(trial_record)
         safety = validate_geometry(candidate)
@@ -1541,8 +1571,11 @@ def apply_scaffold_core_guidance(
         ca_pairs = topology.adjacent_ca_atom_pairs
         actual_adjacent = (
             torch.linalg.vector_norm(
-                displacement[:, ca_pairs[:, 0]] - displacement[:, ca_pairs[:, 1]], dim=-1
-            ).max() if len(ca_pairs) else displacement.new_zeros(())
+                displacement[:, ca_pairs[:, 0]] - displacement[:, ca_pairs[:, 1]],
+                dim=-1,
+            ).max()
+            if len(ca_pairs)
+            else displacement.new_zeros(())
         )
         bounded = bool(
             actual_maximum_step <= config.maximum_token_step * window + 1e-5
@@ -1551,9 +1584,14 @@ def apply_scaffold_core_guidance(
         trial_record["actual_maximum_atom_step"] = float(actual_maximum_step)
         trial_record["actual_maximum_adjacent_step_difference"] = float(actual_adjacent)
         if not bounded:
-            trial_record["first_rejection_reason"] = "projected_step_exceeds_trust_region"
+            trial_record["first_rejection_reason"] = (
+                "projected_step_exceeds_trust_region"
+            )
             continue
-        if not torch.equal(candidate[:, ~topology.generated_atom_mask], coordinates[:, ~topology.generated_atom_mask]):
+        if not torch.equal(
+            candidate[:, ~topology.generated_atom_mask],
+            coordinates[:, ~topology.generated_atom_mask],
+        ):
             trial_record["first_rejection_reason"] = "fixed_coordinates_changed"
             continue
         if not torch.isfinite(trial.total):
@@ -1565,17 +1603,28 @@ def apply_scaffold_core_guidance(
         for field in safety_fields:
             before_value = float(getattr(initial, field).item())
             after_value = float(getattr(trial, field).item())
-            trial_record["checks"].append({
-                "rule": field + "_regression", "before": before_value,
-                "after": after_value, "maximum_allowed": before_value + 1e-7,
-                "passed": after_value <= before_value + 1e-7,
-            })
-        trial_record["checks"].append({
-            "rule": "strict_energy_descent", "before": float(initial.total.item()),
-            "after": float(trial.total.item()), "minimum_decrease": 1e-8,
-            "passed": float(trial.total.item()) < float(initial.total.item()) - 1e-8,
-        })
-        failures = [item["rule"] for item in trial_record["checks"] if not item["passed"]]
+            trial_record["checks"].append(
+                {
+                    "rule": field + "_regression",
+                    "before": before_value,
+                    "after": after_value,
+                    "maximum_allowed": before_value + 1e-7,
+                    "passed": after_value <= before_value + 1e-7,
+                }
+            )
+        trial_record["checks"].append(
+            {
+                "rule": "strict_energy_descent",
+                "before": float(initial.total.item()),
+                "after": float(trial.total.item()),
+                "minimum_decrease": 1e-8,
+                "passed": float(trial.total.item())
+                < float(initial.total.item()) - 1e-8,
+            }
+        )
+        failures = [
+            item["rule"] for item in trial_record["checks"] if not item["passed"]
+        ]
         trial_record["first_rejection_reason"] = failures[0] if failures else None
         trial_record["accepted"] = not failures
         if not failures:

@@ -86,9 +86,7 @@ def _ordinary_component_pose(
         return {"mode": "fixed"}
     normalized = symmetry_id.strip().upper()
     full_se3 = motion.value == "free" or normalized in {"T", "O", "I"}
-    return ordinary_assembly_capture_pose(
-        full_se3=full_se3
-    ).model_dump(mode="json")
+    return ordinary_assembly_capture_pose(full_se3=full_se3).model_dump(mode="json")
 
 
 @dataclass(frozen=True)
@@ -130,9 +128,7 @@ class SimpleDesignCandidate:
             }
         else:
             neighbour_transforms = {
-                "polymer_unit": (
-                    f"orbit_offset:{self.connection_orbit_offset:+d}"
-                )
+                "polymer_unit": (f"orbit_offset:{self.connection_orbit_offset:+d}")
             }
         return {
             "resolution_frontend": self.resolution_frontend,
@@ -142,13 +138,9 @@ class SimpleDesignCandidate:
             "connection_group_relation": self.connection_group_relation,
             "polymer_links": [list(link) for link in self.polymer_links],
             "polymer_units_per_copy": self.polymer_units_per_copy,
-            "physical_polymer_unit_count": (
-                self.physical_polymer_unit_count
-            ),
+            "physical_polymer_unit_count": (self.physical_polymer_unit_count),
             "physical_interface_count": self.physical_interface_count,
-            "component_orbit_multiplicities": dict(
-                self.component_orbit_multiplicities
-            ),
+            "component_orbit_multiplicities": dict(self.component_orbit_multiplicities),
             "expanded_topology_status": self.expanded_topology_status,
             "unresolved_variables": list(self.unresolved_variables),
             "preflight_failures": list(self.preflight_failures),
@@ -156,8 +148,7 @@ class SimpleDesignCandidate:
             "global_pose_initialization": self.global_pose_initialization,
             "global_pose_initializer": (
                 "polyhedral_spherical_low_discrepancy_v1"
-                if self.global_pose_initialization
-                and self.symmetry in {"T", "O", "I"}
+                if self.global_pose_initialization and self.symmetry in {"T", "O", "I"}
                 else "cyclic_dihedral_low_discrepancy_v1"
                 if self.global_pose_initialization
                 else None
@@ -286,8 +277,7 @@ def _enumerate_mixed_component_interface_candidates(
     # sides actually contact in the input before any symmetry is considered.
     _validated_input_evidence(intent, interface_id, seed)
     valencies = {
-        participant: len(paths[participant])
-        for participant in seed.participants
+        participant: len(paths[participant]) for participant in seed.participants
     }
     requested = (
         tuple(symmetry_ids)
@@ -320,9 +310,9 @@ def _enumerate_mixed_component_interface_candidates(
             )
             rejections[symmetry_id] = reasons
             continue
-        physical_interface_count = (
-            architecture.interface_physical_instances[interface_id]
-        )
+        physical_interface_count = architecture.interface_physical_instances[
+            interface_id
+        ]
         try:
             plans = tuple(
                 plan
@@ -374,9 +364,7 @@ def _enumerate_mixed_component_interface_candidates(
                 components[component_id] = {
                     "selectors": selectors,
                     "geometry": "joint_rigid",
-                    "finite_orbit_action": _action_payload(
-                        participant_plan.action
-                    ),
+                    "finite_orbit_action": _action_payload(participant_plan.action),
                     "pose": _ordinary_component_pose(intent, symmetry_id),
                 }
                 ports[port_id] = {
@@ -388,51 +376,52 @@ def _enumerate_mixed_component_interface_candidates(
                         zip(chain_segments, chain_segments[1:]),
                         start=1,
                     ):
-                        connections.append({
-                            "id": (
-                                f"path__{participant}__{chain_id}__"
-                                f"{gap_index:02d}"
-                            ),
-                            "from": {
-                                "component": component_id,
-                                "selector": left.public_expression,
-                                "terminus": "c",
-                            },
-                            "to": {
-                                "component": component_id,
-                                "selector": right.public_expression,
-                                "terminus": "n",
-                            },
-                            "length": intent.generation.length,
-                            "copy_relation": {"orbit_offset": 0},
-                        })
+                        connections.append(
+                            {
+                                "id": (
+                                    f"path__{participant}__{chain_id}__"
+                                    f"{gap_index:02d}"
+                                ),
+                                "from": {
+                                    "component": component_id,
+                                    "selector": left.public_expression,
+                                    "terminus": "c",
+                                },
+                                "to": {
+                                    "component": component_id,
+                                    "selector": right.public_expression,
+                                    "terminus": "n",
+                                },
+                                "length": intent.generation.length,
+                                "copy_relation": {"orbit_offset": 0},
+                            }
+                        )
             payload: dict[str, Any] = {
                 "schema_version": 1,
                 "task": "preserve_supplied_geometry",
                 "name": (
-                    f"{intent.name}-{symmetry_id.lower()}-mixed-"
-                    f"{plan_index:04d}"
+                    f"{intent.name}-{symmetry_id.lower()}-mixed-" f"{plan_index:04d}"
                 ),
                 "input": str(intent.input),
                 "symmetry": symmetry_id,
                 "components": components,
                 "ports": ports,
-                "interfaces": [{
-                    "id": interface_id,
-                    "between": [f"port__{left_id}", f"port__{right_id}"],
-                    "copy_relation": {"orbit_offset": 0},
-                    "relation": {
-                        "mode": "preserve_input",
-                        "cutoff": intent.inspection.contact_cutoff,
-                        "minimum_heavy_atom_contacts": (
-                            intent.inspection.minimum_atom_contacts
-                        ),
-                    },
-                    "use": seed.use.model_dump(
-                        mode="json", exclude_none=True
-                    ),
-                    "required": True,
-                }],
+                "interfaces": [
+                    {
+                        "id": interface_id,
+                        "between": [f"port__{left_id}", f"port__{right_id}"],
+                        "copy_relation": {"orbit_offset": 0},
+                        "relation": {
+                            "mode": "preserve_input",
+                            "cutoff": intent.inspection.contact_cutoff,
+                            "minimum_heavy_atom_contacts": (
+                                intent.inspection.minimum_atom_contacts
+                            ),
+                        },
+                        "use": seed.use.model_dump(mode="json", exclude_none=True),
+                        "required": True,
+                    }
+                ],
                 "connections": connections,
                 "sampling": {
                     "timesteps": timesteps,
@@ -472,52 +461,48 @@ def _enumerate_mixed_component_interface_candidates(
                     f"expected {physical_interface_count}"
                 )
             candidate_index = len(candidates)
-            candidates.append(SimpleDesignCandidate(
-                candidate_id=f"candidate_{candidate_index:06d}",
-                symmetry=symmetry_id,
-                topology_id=(
-                    f"{symmetry_id.lower()}__mixed_component__"
-                    f"valency_{valencies[left_id]}_{valencies[right_id]}__"
-                    f"plan_{plan_index:04d}"
-                ),
-                design=design,
-                connection_order=(left_id, right_id),
-                connection_orbit_offset=0,
-                resolution_frontend=(
-                    "supplied_oligomer_interface_incidence_v1"
-                ),
-                polymer_units_per_copy=(
-                    len(paths[left_id]) + len(paths[right_id])
-                ),
-                physical_polymer_unit_count=len(
-                    instances.generated_segments
-                ),
-                physical_interface_count=len(instances.interfaces),
-                component_orbit_multiplicities=(
-                    (
-                        f"component__{left_id}",
-                        plan.left.physical_component_count,
+            candidates.append(
+                SimpleDesignCandidate(
+                    candidate_id=f"candidate_{candidate_index:06d}",
+                    symmetry=symmetry_id,
+                    topology_id=(
+                        f"{symmetry_id.lower()}__mixed_component__"
+                        f"valency_{valencies[left_id]}_{valencies[right_id]}__"
+                        f"plan_{plan_index:04d}"
                     ),
-                    (
-                        f"component__{right_id}",
-                        plan.right.physical_component_count,
+                    design=design,
+                    connection_order=(left_id, right_id),
+                    connection_orbit_offset=0,
+                    resolution_frontend=("supplied_oligomer_interface_incidence_v1"),
+                    polymer_units_per_copy=(len(paths[left_id]) + len(paths[right_id])),
+                    physical_polymer_unit_count=len(instances.generated_segments),
+                    physical_interface_count=len(instances.interfaces),
+                    component_orbit_multiplicities=(
+                        (
+                            f"component__{left_id}",
+                            plan.left.physical_component_count,
+                        ),
+                        (
+                            f"component__{right_id}",
+                            plan.right.physical_component_count,
+                        ),
                     ),
-                ),
-                expanded_topology_status="connected_component_incidence",
-                stabilizer_evidence={
-                    "left_action": _action_payload(plan.left.action),
-                    "right_action": _action_payload(plan.right.action),
-                    "physical_edges": [list(edge) for edge in plan.physical_edges],
-                    "physical_edge_actions": [
-                        [left, right, list(actions)]
-                        for left, right, actions in plan.physical_edge_actions
-                    ],
-                    "edge_stabilizer_order": plan.edge_stabilizer_order,
-                    "left_interface_degree": plan.left.interface_degree,
-                    "right_interface_degree": plan.right.interface_degree,
-                },
-                supplied_interface_ids=(interface_id,),
-            ))
+                    expanded_topology_status="connected_component_incidence",
+                    stabilizer_evidence={
+                        "left_action": _action_payload(plan.left.action),
+                        "right_action": _action_payload(plan.right.action),
+                        "physical_edges": [list(edge) for edge in plan.physical_edges],
+                        "physical_edge_actions": [
+                            [left, right, list(actions)]
+                            for left, right, actions in plan.physical_edge_actions
+                        ],
+                        "edge_stabilizer_order": plan.edge_stabilizer_order,
+                        "left_interface_degree": plan.left.interface_degree,
+                        "right_interface_degree": plan.right.interface_degree,
+                    },
+                    supplied_interface_ids=(interface_id,),
+                )
+            )
         if reasons:
             rejections[symmetry_id] = reasons
     if not candidates:
@@ -541,9 +526,8 @@ def _supported_interface_seeds(
     intent: SimpleCageIntentSpec,
 ) -> tuple[tuple[str, Any], ...]:
     seeds = tuple(sorted(intent.interface_seeds.items()))
-    mixed_component_seed = (
-        len(seeds) == 1
-        and _requires_mixed_component_incidence(seeds[0][1])
+    mixed_component_seed = len(seeds) == 1 and _requires_mixed_component_incidence(
+        seeds[0][1]
     )
     for interface_id, seed in seeds:
         _validate_seed_contract(interface_id, seed)
@@ -584,9 +568,7 @@ def _supported_interface_seeds(
     selected_ranges: list[tuple[str, str, int, int]] = []
     for interface_id, seed in seeds:
         for participant in seed.participants:
-            for segment in parse_public_selector(
-                seed.selectors[participant]
-            ):
+            for segment in parse_public_selector(seed.selectors[participant]):
                 for (
                     previous_interface,
                     previous_chain,
@@ -680,9 +662,7 @@ def _validated_input_evidence(
     return {
         "interface_id": interface_id,
         "participants": list(seed.participants),
-        "active_contact_pairs": [
-            list(pair) for pair in evidence.active_contact_pairs
-        ],
+        "active_contact_pairs": [list(pair) for pair in evidence.active_contact_pairs],
         "contact_cutoff": intent.inspection.contact_cutoff,
         "minimum_atom_contacts": intent.inspection.minimum_atom_contacts,
         "minimum_contact_residues_per_side": (
@@ -701,8 +681,7 @@ def _validate_multi_seed_backbone_anchors(
         mmcif_identifier_namespace="label",
     )
     atom_names = {
-        (atom.chain_id, atom.residue_number, atom.atom_name.upper())
-        for atom in atoms
+        (atom.chain_id, atom.residue_number, atom.atom_name.upper()) for atom in atoms
     }
     failures: list[str] = []
     for interface_id, seed in _supported_binary_seeds(intent):
@@ -746,16 +725,12 @@ def _resolver_symmetry_order(
             raise ValueError("At least one resolver symmetry is required")
         if len(requested) != len(set(requested)):
             raise ValueError("Resolver symmetry IDs must be unique")
-    explicitly_requested = (
-        requested is not None or intent.goal.symmetry != "auto"
-    )
+    explicitly_requested = requested is not None or intent.goal.symmetry != "auto"
     analyses = analyze_simple_architectures(intent)
     compatible = {item.symmetry: item for item in analyses if item.accepted}
     symmetry_order = requested or tuple(compatible)
     rejected_requested = [
-        symmetry_id
-        for symmetry_id in symmetry_order
-        if symmetry_id not in compatible
+        symmetry_id for symmetry_id in symmetry_order if symmetry_id not in compatible
     ]
     if rejected_requested:
         reasons = {
@@ -803,8 +778,7 @@ def _resolver_symmetry_order(
     executable_symmetry_order = tuple(
         symmetry_id
         for symmetry_id in symmetry_order
-        if symmetry_id not in partial_orbits
-        or symmetry_id in validated_partial_orbits
+        if symmetry_id not in partial_orbits or symmetry_id in validated_partial_orbits
     )
     if partial_orbits and not executable_symmetry_order:
         raise NotImplementedError(
@@ -964,9 +938,7 @@ def _enumerate_single_supplied_hyperedge_candidates(
             ):
                 left_selector = left.assembly_expression
                 right_selector = right.assembly_expression
-                connection_id = (
-                    f"participant__{participant}__link_{link_index:02d}"
-                )
+                connection_id = f"participant__{participant}__link_{link_index:02d}"
                 connections.append(
                     {
                         "id": connection_id,
@@ -984,12 +956,8 @@ def _enumerate_single_supplied_hyperedge_candidates(
                         "copy_relation": {"orbit_offset": 0},
                     }
                 )
-                connection_ids_by_participant[participant].append(
-                    connection_id
-                )
-                recorded_links.append(
-                    (left_selector, right_selector, 0)
-                )
+                connection_ids_by_participant[participant].append(connection_id)
+                recorded_links.append((left_selector, right_selector, 0))
 
         member_ids = tuple(
             interface_id
@@ -1005,8 +973,7 @@ def _enumerate_single_supplied_hyperedge_candidates(
         if finite_action_payload is not None and physical_copy_count == 1:
             transform_by_participant = {
                 participant: transform_id
-                for transform_id, participant
-                in finite_action.canonical_to_participant
+                for transform_id, participant in finite_action.canonical_to_participant
             }
             if set(transform_by_participant) != set(seed.participants):
                 raise ValueError(
@@ -1016,18 +983,13 @@ def _enumerate_single_supplied_hyperedge_candidates(
             finite_action_payload["stabilizer_path_transform_ids"] = {
                 connection_id: transform_by_participant[participant]
                 for participant in seed.participants
-                for connection_id in connection_ids_by_participant[
-                    participant
-                ]
+                for connection_id in connection_ids_by_participant[participant]
             }
 
         payload: dict[str, Any] = {
             "schema_version": 1,
             "task": "preserve_supplied_geometry",
-            "name": (
-                f"{intent.name}-{symmetry_id.lower()}-"
-                f"{len(candidates):04d}"
-            ),
+            "name": (f"{intent.name}-{symmetry_id.lower()}-" f"{len(candidates):04d}"),
             "input": str(intent.input),
             "symmetry": (
                 {
@@ -1038,9 +1000,7 @@ def _enumerate_single_supplied_hyperedge_candidates(
                 if finite_action is not None
                 else symmetry_id
             ),
-            "finite_orbit_action": (
-                finite_action_payload
-            ),
+            "finite_orbit_action": (finite_action_payload),
             "components": {
                 component_id: {
                     "selectors": component_selectors,
@@ -1054,8 +1014,7 @@ def _enumerate_single_supplied_hyperedge_candidates(
                     "id": interface_id,
                     "hyperedge_id": interface_id,
                     "between": [
-                        port_ids[participant]
-                        for participant in seed.participants
+                        port_ids[participant] for participant in seed.participants
                     ],
                     "contact_pairs": [
                         [port_ids[left], port_ids[right]]
@@ -1115,22 +1074,16 @@ def _enumerate_single_supplied_hyperedge_candidates(
                 design=design,
                 connection_order=(first_link[0], first_link[1]),
                 connection_orbit_offset=0,
-                resolution_frontend=(
-                    "single_supplied_hyperedge_explicit_paths_v1"
-                ),
+                resolution_frontend=("single_supplied_hyperedge_explicit_paths_v1"),
                 polymer_links=tuple(recorded_links),
                 polymer_units_per_copy=len(seed.participants),
                 physical_polymer_unit_count=(
                     len(seed.participants) * physical_copy_count
                 ),
-                expanded_topology_status=(
-                    "explicit_intra_participant_paths"
-                ),
+                expanded_topology_status=("explicit_intra_participant_paths"),
                 interface_hyperedges=((interface_id, member_ids),),
                 stabilizer_evidence=(
-                    finite_action.to_dict()
-                    if finite_action is not None
-                    else None
+                    finite_action.to_dict() if finite_action is not None else None
                 ),
                 supplied_interface_ids=(interface_id,),
             )
@@ -1152,8 +1105,7 @@ def _multi_seed_side_records(
     sides: dict[str, tuple[str, str, str]] = {}
     for interface_id, seed in seeds:
         side_ids = tuple(
-            f"{interface_id}:side_{index}"
-            for index in range(len(seed.participants))
+            f"{interface_id}:side_{index}" for index in range(len(seed.participants))
         )
         topology_seeds.append(
             InterfaceHyperedgeSeed(
@@ -1212,10 +1164,7 @@ def _contact_spanning_tree(
 
     selected: list[tuple[str, str]] = []
     normalized = sorted(
-        {
-            tuple(sorted((str(pair[0]), str(pair[1]))))
-            for pair in active_contact_pairs
-        }
+        {tuple(sorted((str(pair[0]), str(pair[1])))) for pair in active_contact_pairs}
     )
     for left, right in normalized:
         if left not in parent or right not in parent:
@@ -1245,9 +1194,7 @@ def _multi_seed_symmetry_order(
     polymer_units_per_copy: int,
     topological_cycle_rank: int,
 ) -> tuple[str, ...]:
-    explicitly_requested = (
-        symmetry_ids is not None or intent.goal.symmetry != "auto"
-    )
+    explicitly_requested = symmetry_ids is not None or intent.goal.symmetry != "auto"
     requested = (
         tuple(symmetry_ids)
         if symmetry_ids is not None
@@ -1266,9 +1213,7 @@ def _multi_seed_symmetry_order(
             order = symmetry_group_action_count(symmetry_id)
             generators = minimal_group_relations(symmetry_id)
         except ValueError as error:
-            reasons.append(
-                f"finite-group connectivity is unavailable: {error}"
-            )
+            reasons.append(f"finite-group connectivity is unavailable: {error}")
         else:
             if len(generators) > topological_cycle_rank:
                 reasons.append(
@@ -1285,13 +1230,10 @@ def _multi_seed_symmetry_order(
                         "physical instances"
                     )
             physical_polymer_units = polymer_units_per_copy * order
-            if (
-                intent.goal.subunits is not None
-                and not (
-                    intent.goal.subunits.minimum
-                    <= physical_polymer_units
-                    <= intent.goal.subunits.maximum
-                )
+            if intent.goal.subunits is not None and not (
+                intent.goal.subunits.minimum
+                <= physical_polymer_units
+                <= intent.goal.subunits.maximum
             ):
                 reasons.append(
                     f"{polymer_units_per_copy} polymer units per copy x "
@@ -1311,8 +1253,7 @@ def _multi_seed_symmetry_order(
         )
     if not accepted:
         raise ValueError(
-            "No requested symmetry satisfies the multi-seed "
-            f"contract: {rejected}"
+            "No requested symmetry satisfies the multi-seed " f"contract: {rejected}"
         )
     return tuple(accepted)
 
@@ -1342,9 +1283,7 @@ def _connection_relation_plans(
     if link_count < 1:
         raise ValueError("At least one polymer link is required")
     if fixed_relations is not None and len(fixed_relations) != link_count:
-        raise ValueError(
-            "fixed polymer copy relations must match the link count"
-        )
+        raise ValueError("fixed polymer copy relations must match the link count")
     if fixed_relations is not None and any(
         relation is not None for relation in fixed_relations
     ):
@@ -1363,8 +1302,7 @@ def _connection_relation_plans(
                     + ("plus1" if offset > 0 else "minus1")
                 ),
                 "relations": tuple(
-                    offset if index == seam_index else 0
-                    for index in range(link_count)
+                    offset if index == seam_index else 0 for index in range(link_count)
                 ),
                 "primary_index": seam_index,
                 "primary_relation": offset,
@@ -1436,9 +1374,7 @@ def _complete_declared_connection_relations(
         if relation is not None
     )
     open_indices = tuple(
-        index
-        for index, relation in enumerate(fixed_relations)
-        if relation is None
+        index for index, relation in enumerate(fixed_relations) if relation is None
     )
 
     def generates(relations: tuple[str, ...]) -> bool:
@@ -1454,8 +1390,7 @@ def _complete_declared_connection_relations(
         candidates = tuple(
             transform_id
             for transform_id in registry.transform_ids
-            if transform_id != identity
-            and transform_id not in fixed_transform_ids
+            if transform_id != identity and transform_id not in fixed_transform_ids
         )
         for size in range(1, len(open_indices) + 1):
             for completion in combinations(candidates, size):
@@ -1465,8 +1400,7 @@ def _complete_declared_connection_relations(
                 break
     if not completions:
         rendered = [
-            relation if relation is not None else "auto"
-            for relation in fixed_relations
+            relation if relation is not None else "auto" for relation in fixed_relations
         ]
         raise ValueError(
             f"Declared polymer copy relations {rendered} cannot generate "
@@ -1478,14 +1412,11 @@ def _complete_declared_connection_relations(
     seen: set[tuple[int | str, ...]] = set()
     for completion in completions:
         position_orders = (
-            permutations(open_indices, len(completion))
-            if completion
-            else ((),)
+            permutations(open_indices, len(completion)) if completion else ((),)
         )
         for positions in position_orders:
             relations: list[int | str] = [
-                relation if relation is not None else 0
-                for relation in fixed_relations
+                relation if relation is not None else 0 for relation in fixed_relations
             ]
             for position, transform_id in zip(
                 positions,
@@ -1553,9 +1484,7 @@ def _source_chain_ownership_failures(
 
     sides_by_chain: dict[str, list[str]] = {}
     for side_id, (_, _, selector) in side_records.items():
-        chain_ids = {
-            segment.chain_id for segment in parse_public_selector(selector)
-        }
+        chain_ids = {segment.chain_id for segment in parse_public_selector(selector)}
         if len(chain_ids) != 1:
             raise ValueError(
                 "Ordinary source-chain ownership requires each supplied "
@@ -1563,9 +1492,7 @@ def _source_chain_ownership_failures(
             )
         sides_by_chain.setdefault(next(iter(chain_ids)), []).append(side_id)
 
-    adjacency: dict[str, set[str]] = {
-        side_id: set() for side_id in side_records
-    }
+    adjacency: dict[str, set[str]] = {side_id: set() for side_id in side_records}
     for source_side, target_side in directed_links:
         adjacency[source_side].add(target_side)
         adjacency[target_side].add(source_side)
@@ -1590,9 +1517,7 @@ def _source_chain_ownership_failures(
     for chain_id, side_ids in sorted(sides_by_chain.items()):
         if len(side_ids) < 2:
             continue
-        path_components = {
-            component_by_side[side_id] for side_id in side_ids
-        }
+        path_components = {component_by_side[side_id] for side_id in side_ids}
         if len(path_components) != 1:
             failures.append(
                 f"source chain {chain_id!r} is split across different "
@@ -1658,9 +1583,7 @@ def _declared_polymer_path_cover(
         current = starts[0]
         while True:
             if current in path:
-                raise ValueError(
-                    "user-declared polymer connections contain a cycle"
-                )
+                raise ValueError("user-declared polymer connections contain a cycle")
             path.append(current)
             if current not in outgoing:
                 break
@@ -1773,14 +1696,9 @@ def _enumerate_multi_seed_candidates(
     # sides can be distributed across polymer units.  It never invents an
     # interface not present in ``interface_seeds``.
     all_binary = all(len(seed.side_ids) == 2 for seed in topology_seeds)
-    multi_face_frontend = (
-        len(topology_seeds) >= 3
-        and intent.goal.symmetry == "auto"
-    )
+    multi_face_frontend = len(topology_seeds) >= 3 and intent.goal.symmetry == "auto"
     if declared_connections:
-        path_covers = (
-            _declared_polymer_path_cover(intent, side_records),
-        )
+        path_covers = (_declared_polymer_path_cover(intent, side_records),)
         multi_face_frontend = any(
             len(path) > 2 for path in path_covers[0].ordered_paths
         )
@@ -1851,26 +1769,19 @@ def _enumerate_multi_seed_candidates(
 
     total_side_count = sum(len(seed.side_ids) for seed in topology_seeds)
     cover_unit_counts = {
-        id(hypothesis): (
-            getattr(hypothesis, "unit_count", total_side_count // 2)
-        )
+        id(hypothesis): (getattr(hypothesis, "unit_count", total_side_count // 2))
         for hypothesis in path_covers
     }
     symmetry_by_unit_count: dict[int, tuple[str, ...]] = {}
     for polymer_unit_count in sorted(set(cover_unit_counts.values())):
         topological_cycle_rank = (
-            total_side_count
-            - len(topology_seeds)
-            - polymer_unit_count
-            + 1
+            total_side_count - len(topology_seeds) - polymer_unit_count + 1
         )
-        symmetry_by_unit_count[polymer_unit_count] = (
-            _multi_seed_symmetry_order(
-                intent,
-                symmetry_ids,
-                polymer_units_per_copy=polymer_unit_count,
-                topological_cycle_rank=topological_cycle_rank,
-            )
+        symmetry_by_unit_count[polymer_unit_count] = _multi_seed_symmetry_order(
+            intent,
+            symmetry_ids,
+            polymer_units_per_copy=polymer_unit_count,
+            topological_cycle_rank=topological_cycle_rank,
         )
     symmetry_order = tuple(
         dict.fromkeys(
@@ -1885,13 +1796,10 @@ def _enumerate_multi_seed_candidates(
         polymer_unit_count = cover_unit_counts[id(hypothesis)]
         link_count = len(hypothesis.ordered_links)
         for symmetry_id in symmetry_by_unit_count[polymer_unit_count]:
-            total_candidate_count += (
-                direction_count
-                * len(
-                    _connection_relation_plans(
-                        symmetry_id,
-                        link_count,
-                    )
+            total_candidate_count += direction_count * len(
+                _connection_relation_plans(
+                    symmetry_id,
+                    link_count,
                 )
             )
     topology_budget_truncated = False
@@ -1902,12 +1810,9 @@ def _enumerate_multi_seed_candidates(
             polymer_unit_count = cover_unit_counts[id(hypothesis)]
             link_count = len(hypothesis.ordered_links)
             hypothesis_cost = sum(
-                direction_count * len(
-                    _connection_relation_plans(symmetry_id, link_count)
-                )
-                for symmetry_id in symmetry_by_unit_count[
-                    polymer_unit_count
-                ]
+                direction_count
+                * len(_connection_relation_plans(symmetry_id, link_count))
+                for symmetry_id in symmetry_by_unit_count[polymer_unit_count]
             )
             if selected_candidate_count + hypothesis_cost > max_candidates:
                 continue
@@ -1934,17 +1839,13 @@ def _enumerate_multi_seed_candidates(
     ports: dict[str, dict[str, Any]] = {}
     interfaces: list[dict[str, Any]] = []
     hyperedge_members: dict[str, list[str]] = {}
-    participant_fragments: dict[
-        tuple[str, str], tuple[str, ...]
-    ] = {}
+    participant_fragments: dict[tuple[str, str], tuple[str, ...]] = {}
     internal_connection_payloads: list[dict[str, Any]] = []
     for interface_id, seed in seeds:
         component_id = f"seed__{interface_id}"
         component_selectors: list[str] = []
         for participant in seed.participants:
-            fragments = _ordered_fragment_selectors(
-                seed.selectors[participant]
-            )
+            fragments = _ordered_fragment_selectors(seed.selectors[participant])
             participant_fragments[(interface_id, participant)] = fragments
             component_selectors.extend(fragments)
         components[component_id] = {
@@ -1986,9 +1887,7 @@ def _enumerate_multi_seed_candidates(
                         "copy_relation": {"orbit_offset": 0},
                     }
                 )
-        participant_ports = dict(
-            zip(seed.participants, interface_ports, strict=True)
-        )
+        participant_ports = dict(zip(seed.participants, interface_ports, strict=True))
         evidence = _validated_input_evidence(intent, interface_id, seed)
         tree = _contact_spanning_tree(
             seed.participants,
@@ -2029,10 +1928,7 @@ def _enumerate_multi_seed_candidates(
         hyperedge_members[interface_id] = member_ids
 
     supplied_interface_ids = tuple(sorted(hyperedge_members))
-    emitted_hyperedge_ids = {
-        str(interface["hyperedge_id"])
-        for interface in interfaces
-    }
+    emitted_hyperedge_ids = {str(interface["hyperedge_id"]) for interface in interfaces}
     if emitted_hyperedge_ids != set(supplied_interface_ids):
         raise RuntimeError(
             "Ordinary resolver interface-identity invariant failed: emitted "
@@ -2046,10 +1942,7 @@ def _enumerate_multi_seed_candidates(
         order = symmetry_group_action_count(symmetry_id)
         for path_index, hypothesis in enumerate(path_covers):
             polymer_units_per_copy = cover_unit_counts[id(hypothesis)]
-            if (
-                symmetry_id
-                not in symmetry_by_unit_count[polymer_units_per_copy]
-            ):
+            if symmetry_id not in symmetry_by_unit_count[polymer_units_per_copy]:
                 continue
             canonical_links = tuple(
                 (link.source_side_id, link.target_side_id)
@@ -2060,8 +1953,7 @@ def _enumerate_multi_seed_candidates(
                 len(canonical_links),
                 fixed_relations=(
                     tuple(
-                        declared_connection_by_link[link][0]
-                        for link in canonical_links
+                        declared_connection_by_link[link][0] for link in canonical_links
                     )
                     if declared_connections
                     else None
@@ -2077,240 +1969,214 @@ def _enumerate_multi_seed_candidates(
             )
             for direction_label, directed_links in directions:
                 for relation_plan in relation_plans:
-                        if len(candidates) >= max_candidates:
-                            raise ValueError(
-                                "Ordinary multi-seed resolution exceeds "
-                                f"max_candidates={max_candidates}; narrow "
-                                "the seed or symmetry choices"
-                            )
-                        candidate_index = len(candidates)
-                        candidate_id = f"candidate_{candidate_index:06d}"
-                        topology_id = (
-                            f"{symmetry_id.lower()}__path_{path_index:04d}__"
-                            f"{direction_label}__{relation_plan['label']}"
+                    if len(candidates) >= max_candidates:
+                        raise ValueError(
+                            "Ordinary multi-seed resolution exceeds "
+                            f"max_candidates={max_candidates}; narrow "
+                            "the seed or symmetry choices"
                         )
-                        connection_payloads: list[dict[str, Any]] = [
-                            dict(connection)
-                            for connection in internal_connection_payloads
+                    candidate_index = len(candidates)
+                    candidate_id = f"candidate_{candidate_index:06d}"
+                    topology_id = (
+                        f"{symmetry_id.lower()}__path_{path_index:04d}__"
+                        f"{direction_label}__{relation_plan['label']}"
+                    )
+                    connection_payloads: list[dict[str, Any]] = [
+                        dict(connection) for connection in internal_connection_payloads
+                    ]
+                    recorded_links: list[tuple[str, str, int | str]] = []
+                    for link_index, (
+                        source_side,
+                        target_side,
+                    ) in enumerate(directed_links):
+                        source_interface, source_participant, _ = side_records[
+                            source_side
                         ]
-                        recorded_links: list[
-                            tuple[str, str, int | str]
-                        ] = []
-                        for link_index, (
-                            source_side,
-                            target_side,
-                        ) in enumerate(directed_links):
-                            source_interface, source_participant, _ = side_records[
-                                source_side
-                            ]
-                            target_interface, target_participant, _ = side_records[
-                                target_side
-                            ]
-                            source_selector = participant_fragments[
-                                (source_interface, source_participant)
-                            ][-1]
-                            target_selector = participant_fragments[
-                                (target_interface, target_participant)
-                            ][0]
-                            if source_interface == target_interface:
-                                raise RuntimeError(
-                                    "Path-cover invariant violated: a "
-                                    "polymer edge joins the two sides of "
-                                    "one supplied interface seed"
-                                )
-                            relation = relation_plan["relations"][link_index]
-                            copy_relation = (
-                                {"orbit_offset": relation}
-                                if isinstance(relation, int)
-                                else {"transform": relation}
-                            )
-                            declared_connection_id = (
-                                declared_connection_by_link[
-                                    (source_side, target_side)
-                                ][1]
-                                if declared_connections
-                                else None
-                            )
-                            connection_payloads.append(
-                                {
-                                    "id": (
-                                        declared_connection_id
-                                        or f"polymer_link_"
-                                        f"{link_index + 1:03d}"
-                                    ),
-                                    "from": {
-                                        "component": (
-                                            f"seed__{source_interface}"
-                                        ),
-                                        "selector": source_selector,
-                                        "terminus": "c",
-                                    },
-                                    "to": {
-                                        "component": (
-                                            f"seed__{target_interface}"
-                                        ),
-                                        "selector": target_selector,
-                                        "terminus": "n",
-                                    },
-                                    "length": intent.generation.length,
-                                    "copy_relation": copy_relation,
-                                }
-                            )
-                            recorded_links.append(
-                                (source_side, target_side, relation)
-                            )
-                        payload: dict[str, Any] = {
-                            "schema_version": 1,
-                            "task": "preserve_supplied_geometry",
-                            "name": (
-                                f"{intent.name}-{symmetry_id.lower()}-"
-                                f"{candidate_index:04d}"
-                            ),
-                            "input": str(intent.input),
-                            "symmetry": symmetry_id,
-                            "components": components,
-                            "ports": ports,
-                            "interfaces": interfaces,
-                            "connections": connection_payloads,
-                            "sampling": {
-                                "timesteps": timesteps,
-                                "seed": seed_start + candidate_index,
-                                "preset": "exact_mosaic",
-                                "low_memory_mode": False,
-                                "execution_backend": "explicit_all_copy",
-                            },
-                            "resources": intent.resources.model_dump(
-                                mode="json",
-                                exclude_none=True,
-                            ),
-                            "preferences": intent.preferences.model_dump(
-                                mode="json",
-                                exclude_none=True,
-                            ),
-                            "assembly_shape": _assembly_shape_payload(intent),
-                        }
-                        if intent.output is not None:
-                            payload["output"] = intent.output.model_dump(
-                                mode="json",
-                                exclude_none=True,
-                            )
-                        design = UserDesignSpec.model_validate(payload)
-                        lowered = lower_user_design(design)
-                        topology = analyze_interleaved_interface_seed_topology(
-                            expand_symmetry_instances(lowered.specification)
-                        )
-                        topology_valid = (
-                            topology.is_valid_interface_unit_graph
-                            if declared_connections
-                            or hyperedge_frontend
-                            or multi_face_frontend
-                            else topology.is_closed_alternating_cycle
-                        )
-                        if not topology_valid:
-                            if _CYCLIC.fullmatch(symmetry_id):
-                                raise RuntimeError(
-                                    "Generated multi-seed candidate violates "
-                                    "the connected interface/unit graph "
-                                    "contract: "
-                                    + "; ".join(topology.violations)
-                                )
-                            # A finite-group voltage assignment is only a
-                            # hypothesis until the fully expanded incidence
-                            # graph proves that its cycle holonomies generate
-                            # one connected lift.  Reject this assignment and
-                            # continue enumerating the remaining placements.
-                            continue
-                        expected_unit_count = polymer_units_per_copy * order
-                        observed_unit_count = len(topology.polymer_units)
-                        if observed_unit_count != expected_unit_count:
+                        target_interface, target_participant, _ = side_records[
+                            target_side
+                        ]
+                        source_selector = participant_fragments[
+                            (source_interface, source_participant)
+                        ][-1]
+                        target_selector = participant_fragments[
+                            (target_interface, target_participant)
+                        ][0]
+                        if source_interface == target_interface:
                             raise RuntimeError(
-                                "Generated multi-seed candidate produced "
-                                f"{observed_unit_count} physical polymer "
-                                f"units; expected {expected_unit_count}"
+                                "Path-cover invariant violated: a "
+                                "polymer edge joins the two sides of "
+                                "one supplied interface seed"
                             )
-                        primary_index = int(
-                            relation_plan["primary_index"]
+                        relation = relation_plan["relations"][link_index]
+                        copy_relation = (
+                            {"orbit_offset": relation}
+                            if isinstance(relation, int)
+                            else {"transform": relation}
                         )
-                        seam_source, seam_target, primary_relation = (
-                            recorded_links[primary_index]
+                        declared_connection_id = (
+                            declared_connection_by_link[(source_side, target_side)][1]
+                            if declared_connections
+                            else None
                         )
-                        preflight_failures = (
-                            _source_chain_ownership_failures(
-                                directed_links,
-                                side_records,
+                        connection_payloads.append(
+                            {
+                                "id": (
+                                    declared_connection_id
+                                    or f"polymer_link_" f"{link_index + 1:03d}"
+                                ),
+                                "from": {
+                                    "component": (f"seed__{source_interface}"),
+                                    "selector": source_selector,
+                                    "terminus": "c",
+                                },
+                                "to": {
+                                    "component": (f"seed__{target_interface}"),
+                                    "selector": target_selector,
+                                    "terminus": "n",
+                                },
+                                "length": intent.generation.length,
+                                "copy_relation": copy_relation,
+                            }
+                        )
+                        recorded_links.append((source_side, target_side, relation))
+                    payload: dict[str, Any] = {
+                        "schema_version": 1,
+                        "task": "preserve_supplied_geometry",
+                        "name": (
+                            f"{intent.name}-{symmetry_id.lower()}-"
+                            f"{candidate_index:04d}"
+                        ),
+                        "input": str(intent.input),
+                        "symmetry": symmetry_id,
+                        "components": components,
+                        "ports": ports,
+                        "interfaces": interfaces,
+                        "connections": connection_payloads,
+                        "sampling": {
+                            "timesteps": timesteps,
+                            "seed": seed_start + candidate_index,
+                            "preset": "exact_mosaic",
+                            "low_memory_mode": False,
+                            "execution_backend": "explicit_all_copy",
+                        },
+                        "resources": intent.resources.model_dump(
+                            mode="json",
+                            exclude_none=True,
+                        ),
+                        "preferences": intent.preferences.model_dump(
+                            mode="json",
+                            exclude_none=True,
+                        ),
+                        "assembly_shape": _assembly_shape_payload(intent),
+                    }
+                    if intent.output is not None:
+                        payload["output"] = intent.output.model_dump(
+                            mode="json",
+                            exclude_none=True,
+                        )
+                    design = UserDesignSpec.model_validate(payload)
+                    lowered = lower_user_design(design)
+                    topology = analyze_interleaved_interface_seed_topology(
+                        expand_symmetry_instances(lowered.specification)
+                    )
+                    topology_valid = (
+                        topology.is_valid_interface_unit_graph
+                        if declared_connections
+                        or hyperedge_frontend
+                        or multi_face_frontend
+                        else topology.is_closed_alternating_cycle
+                    )
+                    if not topology_valid:
+                        if _CYCLIC.fullmatch(symmetry_id):
+                            raise RuntimeError(
+                                "Generated multi-seed candidate violates "
+                                "the connected interface/unit graph "
+                                "contract: " + "; ".join(topology.violations)
                             )
+                        # A finite-group voltage assignment is only a
+                        # hypothesis until the fully expanded incidence
+                        # graph proves that its cycle holonomies generate
+                        # one connected lift.  Reject this assignment and
+                        # continue enumerating the remaining placements.
+                        continue
+                    expected_unit_count = polymer_units_per_copy * order
+                    observed_unit_count = len(topology.polymer_units)
+                    if observed_unit_count != expected_unit_count:
+                        raise RuntimeError(
+                            "Generated multi-seed candidate produced "
+                            f"{observed_unit_count} physical polymer "
+                            f"units; expected {expected_unit_count}"
                         )
-                        candidates.append(
-                            SimpleDesignCandidate(
-                                candidate_id=candidate_id,
-                                symmetry=symmetry_id,
-                                topology_id=topology_id,
-                                design=design,
-                                connection_order=(
-                                    seam_source,
-                                    seam_target,
-                                ),
-                                connection_orbit_offset=(
-                                    primary_relation
-                                    if isinstance(primary_relation, int)
-                                    else 0
-                                ),
-                                connection_group_relation=(
-                                    primary_relation
-                                    if isinstance(primary_relation, str)
-                                    else None
-                                ),
-                                resolution_frontend=(
-                                    "user_declared_polymer_paths_v1"
-                                    if declared_connections
-                                    else "multi_face_polymer_unit_v1"
-                                    if multi_face_frontend
+                    primary_index = int(relation_plan["primary_index"])
+                    seam_source, seam_target, primary_relation = recorded_links[
+                        primary_index
+                    ]
+                    preflight_failures = _source_chain_ownership_failures(
+                        directed_links,
+                        side_records,
+                    )
+                    candidates.append(
+                        SimpleDesignCandidate(
+                            candidate_id=candidate_id,
+                            symmetry=symmetry_id,
+                            topology_id=topology_id,
+                            design=design,
+                            connection_order=(
+                                seam_source,
+                                seam_target,
+                            ),
+                            connection_orbit_offset=(
+                                primary_relation
+                                if isinstance(primary_relation, int)
+                                else 0
+                            ),
+                            connection_group_relation=(
+                                primary_relation
+                                if isinstance(primary_relation, str)
+                                else None
+                            ),
+                            resolution_frontend=(
+                                "user_declared_polymer_paths_v1"
+                                if declared_connections
+                                else "multi_face_polymer_unit_v1"
+                                if multi_face_frontend
+                                else (
+                                    "prepositioned_multi_interface_" "hyperedge_v1"
+                                    if hyperedge_frontend
                                     else (
-                                        "prepositioned_multi_interface_"
-                                        "hyperedge_v1"
-                                        if hyperedge_frontend
-                                    else (
-                                        "prepositioned_multi_binary_cn_"
-                                        "experimental"
+                                        "prepositioned_multi_binary_cn_" "experimental"
                                         if _CYCLIC.fullmatch(symmetry_id)
-                                        else
-                                        "prepositioned_multi_interface_"
+                                        else "prepositioned_multi_interface_"
                                         "finite_group_v1"
                                     )
-                                    )
-                                ),
-                                polymer_links=tuple(recorded_links),
-                                polymer_units_per_copy=(
-                                    polymer_units_per_copy
-                                ),
-                                physical_polymer_unit_count=(
-                                    observed_unit_count
-                                ),
-                                expanded_topology_status=topology.status,
-                                preflight_failures=preflight_failures,
-                                unresolved_variables=(),
-                                interface_hyperedges=tuple(
-                                    (
-                                        interface_id,
-                                        tuple(member_ids),
-                                    )
-                                    for interface_id, member_ids in sorted(
-                                        hyperedge_members.items()
-                                    )
-                                ),
-                                topology_search_complete=(
-                                    not topology_budget_truncated
-                                    and getattr(
-                                        hypothesis,
-                                        "search_complete",
-                                        True,
-                                    )
-                                ),
-                                supplied_interface_ids=(
-                                    supplied_interface_ids
-                                ),
-                            )
+                                )
+                            ),
+                            polymer_links=tuple(recorded_links),
+                            polymer_units_per_copy=(polymer_units_per_copy),
+                            physical_polymer_unit_count=(observed_unit_count),
+                            expanded_topology_status=topology.status,
+                            preflight_failures=preflight_failures,
+                            unresolved_variables=(),
+                            interface_hyperedges=tuple(
+                                (
+                                    interface_id,
+                                    tuple(member_ids),
+                                )
+                                for interface_id, member_ids in sorted(
+                                    hyperedge_members.items()
+                                )
+                            ),
+                            topology_search_complete=(
+                                not topology_budget_truncated
+                                and getattr(
+                                    hypothesis,
+                                    "search_complete",
+                                    True,
+                                )
+                            ),
+                            supplied_interface_ids=(supplied_interface_ids),
                         )
+                    )
     if not candidates:
         raise ValueError(
             "No connected finite-group multi-seed hypothesis remains after "
@@ -2348,9 +2214,7 @@ def _enumerate_multi_seed_candidates(
                 sample_count=pose_samples,
                 diameter_range=diameter_range,
             )
-            sampling = design.sampling.model_copy(
-                update={"seed": seed_start + index}
-            )
+            sampling = design.sampling.model_copy(update={"seed": seed_start + index})
             design = design.model_copy(
                 update={
                     "name": f"{candidate.design.name}-p{pose_sample_index:03d}",
@@ -2362,8 +2226,7 @@ def _enumerate_multi_seed_candidates(
                     candidate,
                     candidate_id=f"candidate_{index:06d}",
                     topology_id=(
-                        f"{candidate.topology_id}__pose_"
-                        f"{pose_sample_index:03d}"
+                        f"{candidate.topology_id}__pose_" f"{pose_sample_index:03d}"
                     ),
                     design=design,
                     pose_sample_index=pose_sample_index,
@@ -2374,8 +2237,7 @@ def _enumerate_multi_seed_candidates(
                         else (
                             "independent_multi_binary_cn_global_pose_v1"
                             if _CYCLIC.fullmatch(candidate.symmetry)
-                            else
-                            "independent_multi_interface_"
+                            else "independent_multi_interface_"
                             "finite_group_global_pose_v1"
                         )
                     ),
@@ -2474,9 +2336,7 @@ def enumerate_simple_design_candidates(
         for from_participant, to_participant in directions:
             for offset in offsets:
                 candidate_index = len(candidates)
-                direction_label = (
-                    f"{from_participant}_to_{to_participant}"
-                )
+                direction_label = f"{from_participant}_to_{to_participant}"
                 offset_label = "plus1" if offset > 0 else "minus1"
                 topology_id = f"{direction_label}__{offset_label}"
                 candidate_id = f"candidate_{candidate_index:06d}"
@@ -2487,8 +2347,7 @@ def enumerate_simple_design_candidates(
                     "schema_version": 1,
                     "task": "preserve_supplied_geometry",
                     "name": (
-                        f"{intent.name}-{symmetry_id.lower()}-"
-                        f"{candidate_index:04d}"
+                        f"{intent.name}-{symmetry_id.lower()}-" f"{candidate_index:04d}"
                     ),
                     "input": str(intent.input),
                     "symmetry": (
@@ -2532,16 +2391,12 @@ def enumerate_simple_design_candidates(
                             "copy_relation": {"orbit_offset": 0},
                             "relation": {
                                 "mode": "preserve_input",
-                                "cutoff": (
-                                    intent.inspection.contact_cutoff
-                                ),
+                                "cutoff": (intent.inspection.contact_cutoff),
                                 "minimum_heavy_atom_contacts": (
                                     intent.inspection.minimum_atom_contacts
                                 ),
                             },
-                            "use": seed.use.model_dump(
-                                mode="json", exclude_none=True
-                            ),
+                            "use": seed.use.model_dump(mode="json", exclude_none=True),
                             "required": True,
                         }
                     ],
@@ -2644,10 +2499,7 @@ def resolve_simple_intent(
         output / "_inputs",
     )
     working_intent = materialized.intent
-    if (
-        pose_samples not in (None, 1)
-        and not materialized.independent_frames
-    ):
+    if pose_samples not in (None, 1) and not materialized.independent_frames:
         raise NotImplementedError(
             "The first ordinary resolver keeps the supplied seed pose. "
             "Multiple global pose starts apply only to independently "
@@ -2666,10 +2518,7 @@ def resolve_simple_intent(
         else 1
     )
     seed_records = _supported_binary_seeds(working_intent)
-    emit(
-        "validating "
-        f"{len(seed_records)} supplied interface geometries and termini"
-    )
+    emit("validating " f"{len(seed_records)} supplied interface geometries and termini")
     evidence_records = [
         _validated_input_evidence(working_intent, interface_id, seed)
         for interface_id, seed in seed_records
@@ -2695,9 +2544,8 @@ def resolve_simple_intent(
         for candidate in candidates
     )
     pose_optimization_applied = (
-        (optimize_poses or materialized.independent_frames)
-        and len(seed_records) > 1
-    )
+        optimize_poses or materialized.independent_frames
+    ) and len(seed_records) > 1
     if pose_optimization_applied:
         emit(
             "optimizing complete-seed SE(3) poses for the best "
@@ -2734,30 +2582,21 @@ def resolve_simple_intent(
         encoding="utf-8",
     )
     source = (
-        Path(source_path).expanduser().resolve()
-        if source_path is not None
-        else None
+        Path(source_path).expanduser().resolve() if source_path is not None else None
     )
     for item in ranked["ranking"]:
         resolved = item.get("resolved_design")
         if resolved:
             item["resolved_design_sha256"] = _sha256(Path(resolved))
     recommended = next(
-        (
-            item
-            for item in ranked["ranking"]
-            if item.get("resolved_design")
-        ),
+        (item for item in ranked["ranking"] if item.get("resolved_design")),
         None,
     )
     multi_seed = len(seed_records) > 1
-    mixed_component_incidence = (
-        len(seed_records) == 1
-        and _requires_mixed_component_incidence(seed_records[0][1])
-    )
-    hyperedge_seed = any(
-        len(seed.participants) > 2 for _, seed in seed_records
-    )
+    mixed_component_incidence = len(
+        seed_records
+    ) == 1 and _requires_mixed_component_incidence(seed_records[0][1])
+    hyperedge_seed = any(len(seed.participants) > 2 for _, seed in seed_records)
     manifest = {
         "schema_version": 1,
         "resolver": (
@@ -2770,9 +2609,7 @@ def resolve_simple_intent(
             else "rfd3_mosaic.user_declared_polymer_replay_v1"
             if multi_seed and working_intent.polymer_connections
             else "rfd3_mosaic.independent_multi_interface_finite_group_v1"
-            if multi_seed
-            and materialized.independent_frames
-            and hyperedge_seed
+            if multi_seed and materialized.independent_frames and hyperedge_seed
             else "rfd3_mosaic.independent_multi_seed_global_cn_v1"
             if multi_seed and materialized.independent_frames
             else "rfd3_mosaic.prepositioned_multi_interface_finite_group_v1"
@@ -2785,9 +2622,7 @@ def resolve_simple_intent(
         ),
         "source_intent": str(source) if source is not None else None,
         "source_intent_sha256": (
-            _sha256(source)
-            if source is not None and source.is_file()
-            else None
+            _sha256(source) if source is not None and source.is_file() else None
         ),
         "normalized_intent": str(normalized_intent_path),
         "normalized_intent_sha256": _sha256(normalized_intent_path),
@@ -2797,23 +2632,13 @@ def resolve_simple_intent(
         "seed_layout": {
             "requested": working_intent.seed_layout,
             "relative_pose": (
-                "solve"
-                if materialized.independent_frames
-                else "preserve_input"
+                "solve" if materialized.independent_frames else "preserve_input"
             ),
-            "input_file_frames_ignored": (
-                materialized.independent_frames
-            ),
+            "input_file_frames_ignored": (materialized.independent_frames),
         },
-        "input_evidence": (
-            evidence_records
-            if multi_seed
-            else evidence_records[0]
-        ),
+        "input_evidence": (evidence_records if multi_seed else evidence_records[0]),
         "authoring_mode": "ordinary",
-        "execution_path": (
-            "UserDesignSpec -> AssemblySpecification -> Mosaic-RFD3"
-        ),
+        "execution_path": ("UserDesignSpec -> AssemblySpecification -> Mosaic-RFD3"),
         # A CPU score is a recommendation for inspection, never authority to
         # execute a topology or protein-unit arrangement on the user's
         # behalf.  This remains false even when only one replayable YAML is
@@ -2824,35 +2649,25 @@ def resolve_simple_intent(
             "best_cpu_feasible_topology_and_initial_pose_before_diffusion"
         ),
         "recommended_design": (
-            recommended.get("resolved_design")
-            if recommended is not None
-            else None
+            recommended.get("resolved_design") if recommended is not None else None
         ),
         "recommended_candidate_id": (
-            recommended.get("candidate_id")
-            if recommended is not None
-            else None
+            recommended.get("candidate_id") if recommended is not None else None
         ),
         "resolved_component_incidence": (
             {
-                "physical_interface_count": recommended.get(
-                    "physical_interface_count"
-                ),
+                "physical_interface_count": recommended.get("physical_interface_count"),
                 "component_orbit_multiplicities": recommended.get(
                     "component_orbit_multiplicities", {}
                 ),
-                "stabilizer_evidence": recommended.get(
-                    "stabilizer_evidence"
-                ),
+                "stabilizer_evidence": recommended.get("stabilizer_evidence"),
             }
             if mixed_component_incidence and recommended is not None
             else None
         ),
         "continuous_pose_optimization": {
             "requested": optimize_poses,
-            "required_by_independent_seed_library": (
-                materialized.independent_frames
-            ),
+            "required_by_independent_seed_library": (materialized.independent_frames),
             "enabled": pose_optimization_applied,
             "reason": (
                 "multi_seed_joint_pose_search"
@@ -2861,21 +2676,13 @@ def resolve_simple_intent(
                 if optimize_poses
                 else "disabled_by_user"
             ),
-            "shortlist_size": (
-                pose_optimize_top if pose_optimization_applied else 0
-            ),
-            "levels": (
-                pose_optimization_levels if pose_optimization_applied else 0
-            ),
+            "shortlist_size": (pose_optimize_top if pose_optimization_applied else 0),
+            "levels": (pose_optimization_levels if pose_optimization_applied else 0),
             "maximum_translation": (
-                pose_maximum_translation
-                if pose_optimization_applied
-                else None
+                pose_maximum_translation if pose_optimization_applied else None
             ),
             "maximum_rotation_deg": (
-                pose_maximum_rotation_deg
-                if pose_optimization_applied
-                else None
+                pose_maximum_rotation_deg if pose_optimization_applied else None
             ),
             "global_initialization": materialized.independent_frames,
             "global_pose_samples": effective_pose_samples,

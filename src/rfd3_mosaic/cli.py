@@ -287,11 +287,25 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
     initialize.add_argument("--force", action="store_true")
-    primary_options(initialize, {
-        "input", "symmetry", "profile", "motif_selector", "side_a", "side_b",
-        "interface_scaffold", "n_length", "c_length", "linker_minimum",
-        "linker_maximum", "designs", "component_motion", "force",
-    })
+    primary_options(
+        initialize,
+        {
+            "input",
+            "symmetry",
+            "profile",
+            "motif_selector",
+            "side_a",
+            "side_b",
+            "interface_scaffold",
+            "n_length",
+            "c_length",
+            "linker_minimum",
+            "linker_maximum",
+            "designs",
+            "component_motion",
+            "force",
+        },
+    )
 
     prepare = commands.add_parser(
         "prepare-poses",
@@ -299,14 +313,30 @@ def _parser() -> argparse.ArgumentParser:
     )
     prepare.add_argument("config", type=Path)
     prepare.add_argument("--output-dir", required=True, type=Path)
-    prepare.add_argument("--method", choices=("hoyeung", "geometry"), default="hoyeung",
-                         help="Ho-Yeung LHD101/C3 draws (default), or generic geometry ranking.")
-    prepare.add_argument("--count", type=int, default=None,
-                         help="Number of poses: default 1000 for hoyeung, 4 for geometry.")
-    prepare.add_argument("--candidates", type=int, default=None,
-                         help="Geometry method only: candidate budget (default 1000).")
-    prepare.add_argument("--minimum-separation", type=float, default=None,
-                         help="Geometry method only: pose separation in angstroms (default 1).")
+    prepare.add_argument(
+        "--method",
+        choices=("hoyeung", "geometry"),
+        default="hoyeung",
+        help="Ho-Yeung LHD101/C3 draws (default), or generic geometry ranking.",
+    )
+    prepare.add_argument(
+        "--count",
+        type=int,
+        default=None,
+        help="Number of poses: default 1000 for hoyeung, 4 for geometry.",
+    )
+    prepare.add_argument(
+        "--candidates",
+        type=int,
+        default=None,
+        help="Geometry method only: candidate budget (default 1000).",
+    )
+    prepare.add_argument(
+        "--minimum-separation",
+        type=float,
+        default=None,
+        help="Geometry method only: pose separation in angstroms (default 1).",
+    )
     prepare.add_argument("--seed", type=int, default=0)
 
     scaffold = commands.add_parser(
@@ -475,7 +505,8 @@ def _parser() -> argparse.ArgumentParser:
     plan.add_argument("--profile")
     _add_memory_argument(plan)
     plan.add_argument(
-        "--details", action="store_true",
+        "--details",
+        action="store_true",
         help="Include compiler constraints, resolved guidance and capability details.",
     )
     plan.add_argument(
@@ -631,7 +662,9 @@ def _parser() -> argparse.ArgumentParser:
             action="store_true",
             help="Render but do not call sbatch.",
         )
-        primary_options(submit, {"profile", "run_root", "campaign", "dry_run", "low_memory"})
+        primary_options(
+            submit, {"profile", "run_root", "campaign", "dry_run", "low_memory"}
+        )
 
     status = commands.add_parser(
         "status",
@@ -764,10 +797,20 @@ def _parser() -> argparse.ArgumentParser:
     interface.add_argument("--length", type=int)
     interface.add_argument("--campaign", default="interface-seed")
     _add_quick_runtime_arguments(interface)
-    primary_commands(commands, {
-        "init", "run", "status", "report", "plan", "validate", "doctor",
-        "examples", "profiles",
-    })
+    primary_commands(
+        commands,
+        {
+            "init",
+            "run",
+            "status",
+            "report",
+            "plan",
+            "validate",
+            "doctor",
+            "examples",
+            "profiles",
+        },
+    )
     return parser
 
 
@@ -1000,8 +1043,11 @@ def _print_execution_plan(plan: dict, *, output_format: str) -> None:
     print(f"preset:     {sampling['preset']}")
     print(f"backend:    {sampling['execution_backend']}")
     print(f"memory:     {'low-memory' if sampling['low_memory_mode'] else 'standard'}")
-    cache_enabled = (sampling.get("cache_static_atom_pair_bias", False)
-                     and not sampling["low_memory_mode"] and sampling["preset"] != "official_rfd3")
+    cache_enabled = (
+        sampling.get("cache_static_atom_pair_bias", False)
+        and not sampling["low_memory_mode"]
+        and sampling["preset"] != "official_rfd3"
+    )
     print(f"pair cache: {'on' if cache_enabled else 'off'}")
     print(f"profile:    {execution['profile']}")
     print(f"executor:   {execution['executor']}")
@@ -1547,13 +1593,22 @@ def _print_public_design_summary(
     }.get(payload["task"], "explicit user constraints and connections")
     print(f"task:       {task}")
     print(f"designs:    {design.sampling.designs} (one shared initial pose)")
-    print(f"memory:     {'low-memory' if design.sampling.low_memory_mode else 'standard'}")
-    cache_enabled = design.sampling.cache_static_atom_pair_bias and not design.sampling.low_memory_mode
+    print(
+        f"memory:     {'low-memory' if design.sampling.low_memory_mode else 'standard'}"
+    )
+    cache_enabled = (
+        design.sampling.cache_static_atom_pair_bias
+        and not design.sampling.low_memory_mode
+    )
     print(f"pair cache: {'on' if cache_enabled else 'off'}")
     if "complete_scaffold" in payload:
-        print(f"initial pose: declared reference scaffold ({design.sampling.scaffold_artifact})")
+        print(
+            f"initial pose: declared reference scaffold ({design.sampling.scaffold_artifact})"
+        )
     elif design.sampling.initial_pose is not None or design.sampling.initial_poses:
-        print("initial pose: declared placement, realized once and shared by all designs")
+        print(
+            "initial pose: declared placement, realized once and shared by all designs"
+        )
     elif payload["automatic_initializations"]:
         print("initial pose: planned from the supplied geometry, shared by all designs")
     else:
@@ -1561,7 +1616,8 @@ def _print_public_design_summary(
     for component in payload["rigid_components"]:
         pose = component["pose"]
         mobility = (
-            "locked" if pose["mode"] == "fixed"
+            "locked"
+            if pose["mode"] == "fixed"
             else "bounded movement of the whole component; final pose may differ per design"
         )
         print(
@@ -1572,27 +1628,41 @@ def _print_public_design_summary(
     print("generated connections:")
     for region in design.generation:
         length = region.length
-        length_text = str(length) if isinstance(length, int) else f"{length.minimum}-{length.maximum}"
+        length_text = (
+            str(length)
+            if isinstance(length, int)
+            else f"{length.minimum}-{length.maximum}"
+        )
         if region.kind == "between":
             print(
                 f"  {region.from_selector} -> {region.to_selector}; "
                 f"copy relation={region.orbit_offset}; {length_text} residues"
             )
         else:
-            print(f"  {region.anchor} {region.terminus} terminus; {length_text} residues")
+            print(
+                f"  {region.anchor} {region.terminus} terminus; {length_text} residues"
+            )
     for connection in payload["connections"]:
         print("  " + json.dumps(connection, sort_keys=True, separators=(",", ":")))
     if not design.generation and not design.connections:
         print("  none declared")
     if design.interfaces:
-        print(f"declared interfaces: {len(design.interfaces)} (see --details for relations)")
+        print(
+            f"declared interfaces: {len(design.interfaces)} (see --details for relations)"
+        )
     print(f"execution profile: {profile or design.resources.profile}")
-    print(f"output:     {design.output.root if design.output else 'not configured; supply --run-root'}")
+    print(
+        f"output:     {design.output.root if design.output else 'not configured; supply --run-root'}"
+    )
     print(f"assembly lowering: {payload['assembly_lowering']['status']}")
     if payload["assembly_lowering"]["status"] == "blocked":
         print(f"  reason: {payload['assembly_lowering']['reason']}")
-    print("run performs preflight and freezes the task before inference; plan does not run preflight.")
-    print("details: plan --details or --format json; decision rules: docs/rfd3_mosaic/DECISION_RULES.zh-CN.md")
+    print(
+        "run performs preflight and freezes the task before inference; plan does not run preflight."
+    )
+    print(
+        "details: plan --details or --format json; decision rules: docs/rfd3_mosaic/DECISION_RULES.zh-CN.md"
+    )
 
 
 def _print_public_design_plan(
@@ -1736,8 +1806,12 @@ def _print_public_design_plan(
     if "complete_scaffold" in payload:
         scaffold = payload["complete_scaffold"]
         print(f"complete scaffold: {scaffold['artifact']}")
-        print(f"initialization: shared full scaffold; partial_t={scaffold['partial_t_angstrom']} A")
-        print("route/packing criteria: explicit reference shape + same-chain block support + segment separation")
+        print(
+            f"initialization: shared full scaffold; partial_t={scaffold['partial_t_angstrom']} A"
+        )
+        print(
+            "route/packing criteria: explicit reference shape + same-chain block support + segment separation"
+        )
         print("scaffold limits: " + json.dumps(scaffold["limits"], sort_keys=True))
     print(
         "parameter evidence: resolved_preferences now; "
@@ -1993,13 +2067,20 @@ def main(argv: Sequence[str] | None = None) -> None:
 
         try:
             result = prepare_scaffold_task(
-                arguments.config, arguments.blueprint, arguments.output_dir, progress=print,
+                arguments.config,
+                arguments.blueprint,
+                arguments.output_dir,
+                progress=print,
             )
         except ScaffoldConstructionUnresolved as error:
             arguments.output_dir.mkdir(parents=True, exist_ok=False)
             evidence = arguments.output_dir / "preparation_report.json"
-            evidence.write_text(json.dumps(error.report, indent=2, allow_nan=False)+"\n")
-            raise SystemExit(f"{error}\nNo runnable task created. Evidence: {evidence}") from error
+            evidence.write_text(
+                json.dumps(error.report, indent=2, allow_nan=False) + "\n"
+            )
+            raise SystemExit(
+                f"{error}\nNo runnable task created. Evidence: {evidence}"
+            ) from error
         except (OSError, ValueError, NotImplementedError) as error:
             raise SystemExit(str(error)) from error
         print(f"Prepared complete-scaffold task: {result['task']}")
@@ -2012,30 +2093,43 @@ def main(argv: Sequence[str] | None = None) -> None:
 
             try:
                 result = prepare_pose_tasks(
-                    arguments.config, arguments.output_dir,
+                    arguments.config,
+                    arguments.output_dir,
                     count=4 if arguments.count is None else arguments.count,
-                    candidates=1000 if arguments.candidates is None else arguments.candidates,
+                    candidates=1000
+                    if arguments.candidates is None
+                    else arguments.candidates,
                     seed=arguments.seed,
-                    minimum_separation=1.0 if arguments.minimum_separation is None else arguments.minimum_separation,
+                    minimum_separation=1.0
+                    if arguments.minimum_separation is None
+                    else arguments.minimum_separation,
                     progress=print,
                 )
             except (OSError, ValueError, NotImplementedError) as error:
                 raise SystemExit(str(error)) from error
-            print(f"Prepared {result['selected_tasks']}/{result['requested_tasks']} pose tasks")
+            print(
+                f"Prepared {result['selected_tasks']}/{result['requested_tasks']} pose tasks"
+            )
             for task in result["tasks"]:
                 print(f"rfd3-mosaic run {task['task']}")
             print(f"Evidence: {arguments.output_dir / 'pose_tasks.json'}")
             if result["selected_tasks"] < result["requested_tasks"]:
-                print("Insufficient distinct feasible poses; requested separation was preserved.")
+                print(
+                    "Insufficient distinct feasible poses; requested separation was preserved."
+                )
             return
         if arguments.candidates is not None or arguments.minimum_separation is not None:
-            raise SystemExit("--candidates and --minimum-separation require --method geometry; Ho-Yeung retains every draw")
+            raise SystemExit(
+                "--candidates and --minimum-separation require --method geometry; Ho-Yeung retains every draw"
+            )
         from rfd3_mosaic.hoyeung_initialization import prepare_hoyeung_poses
 
         try:
             result = prepare_hoyeung_poses(
-                arguments.config, arguments.output_dir,
-                count=1000 if arguments.count is None else arguments.count, seed=arguments.seed,
+                arguments.config,
+                arguments.output_dir,
+                count=1000 if arguments.count is None else arguments.count,
+                seed=arguments.seed,
             )
         except (OSError, ValueError) as error:
             raise SystemExit(str(error)) from error
@@ -2123,7 +2217,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         print("RFD3-Mosaic design created")
         print(f"config:   {path}")
         print(f"next:     rfd3-mosaic run {path}")
-        print("run automatically validates, freezes the task and uses the configured executor.")
+        print(
+            "run automatically validates, freezes the task and uses the configured executor."
+        )
         print(f"optional plan:     rfd3-mosaic plan {path}")
         print(f"optional validate: rfd3-mosaic validate {path}")
         return
@@ -2605,11 +2701,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     if public_design is not None:
         low_memory = getattr(arguments, "low_memory", None)
         if low_memory is not None:
-            public_design = public_design.model_copy(update={
-                "sampling": public_design.sampling.model_copy(
-                    update={"low_memory_mode": low_memory}
-                ),
-            })
+            public_design = public_design.model_copy(
+                update={
+                    "sampling": public_design.sampling.model_copy(
+                        update={"low_memory_mode": low_memory}
+                    ),
+                }
+            )
         if arguments.command == "resolve":
             parser.error(
                 "resolve expects kind: simple_cage_intent; this file is "

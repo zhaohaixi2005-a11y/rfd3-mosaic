@@ -76,9 +76,7 @@ class SimpleInterfaceSeedSpec(StrictModel):
         validation_alias=AliasChoices("participants", "between_chains"),
     )
     selectors: dict[str, Annotated[str, Field(min_length=1)]]
-    use: UserInterfaceUsageSpec = Field(
-        default_factory=UserInterfaceUsageSpec
-    )
+    use: UserInterfaceUsageSpec = Field(default_factory=UserInterfaceUsageSpec)
     # A supplied natural interface is one atomic rigid hyperedge.  Ordinary
     # mode may move that complete seed while solving the cage, but it never
     # deforms the geometry between its participants.  Component-level
@@ -91,8 +89,7 @@ class SimpleInterfaceSeedSpec(StrictModel):
             raise ValueError("interface seed participants must be unique")
         if set(self.selectors) != set(self.participants):
             raise ValueError(
-                "interface seed selectors must contain exactly its "
-                "participants"
+                "interface seed selectors must contain exactly its " "participants"
             )
         return self
 
@@ -114,9 +111,7 @@ class SimplePolymerEndpointSpec(StrictModel):
             return value
         interface_id, separator, participant = value.rpartition(".")
         if not separator or not interface_id or not participant:
-            raise ValueError(
-                "Compact polymer endpoints must use interface.participant"
-            )
+            raise ValueError("Compact polymer endpoints must use interface.participant")
         return {
             "interface": interface_id,
             "participant": participant,
@@ -158,12 +153,8 @@ class SimpleCageIntentSpec(StrictModel):
     interface_seeds: dict[Identifier, SimpleInterfaceSeedSpec]
     polymer_connections: tuple[SimplePolymerConnectionSpec, ...] = ()
     generation: SimpleGenerationIntentSpec
-    preferences: UserDesignPreferences = Field(
-        default_factory=UserDesignPreferences
-    )
-    inspection: SimpleInspectionSpec = Field(
-        default_factory=SimpleInspectionSpec
-    )
+    preferences: UserDesignPreferences = Field(default_factory=UserDesignPreferences)
+    inspection: SimpleInspectionSpec = Field(default_factory=SimpleInspectionSpec)
     resources: UserResourceSpec = Field(default_factory=UserResourceSpec)
     output: UserOutputSpec | None = None
 
@@ -200,9 +191,7 @@ class SimpleCageIntentSpec(StrictModel):
     @model_validator(mode="after")
     def require_interfaces(self) -> "SimpleCageIntentSpec":
         if not self.interface_seeds:
-            raise ValueError(
-                "simple cage intent requires at least one interface seed"
-            )
+            raise ValueError("simple cage intent requires at least one interface seed")
         if self.seed_layout == "solve" and len(self.interface_seeds) < 2:
             raise ValueError(
                 "seed_layout=solve requires at least two supplied interface "

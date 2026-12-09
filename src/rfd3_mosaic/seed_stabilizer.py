@@ -64,25 +64,19 @@ def _selected_backbone_atoms(
         if atom.atom_name.upper() in _BACKBONE
         and any(
             atom.chain_id == segment.chain_id
-            and segment.residue_start
-            <= atom.residue_number
-            <= segment.residue_end
+            and segment.residue_start <= atom.residue_number <= segment.residue_end
             for segment in segments
         )
     )
     if not selected:
-        raise ValueError(
-            f"Stabilizer selector {selector!r} matched no backbone atoms"
-        )
+        raise ValueError(f"Stabilizer selector {selector!r} matched no backbone atoms")
     return selected
 
 
 def _ordered_coordinates(
     atoms: tuple[AtomRecord, ...],
 ) -> tuple[tuple[tuple[int, str, str], ...], np.ndarray]:
-    residue_ids = sorted(
-        {(atom.residue_number, atom.insertion_code) for atom in atoms}
-    )
+    residue_ids = sorted({(atom.residue_number, atom.insertion_code) for atom in atoms})
     residue_offsets = {
         residue_id: offset for offset, residue_id in enumerate(residue_ids)
     }
@@ -158,8 +152,7 @@ def _fitted_multiplication_table(
         for right in transforms:
             composed = _compose(left, right)
             errors = tuple(
-                _transform_error(composed, candidate)
-                for candidate in transforms
+                _transform_error(composed, candidate) for candidate in transforms
             )
             best = min(
                 range(len(errors)),
@@ -192,10 +185,7 @@ def _canonical_subgroup_table(
     ids = hypothesis.stabilizer_transform_ids
     indices = {transform_id: index for index, transform_id in enumerate(ids)}
     return tuple(
-        tuple(
-            indices[registry.compose_ids(left_id, right_id)]
-            for right_id in ids
-        )
+        tuple(indices[registry.compose_ids(left_id, right_id)] for right_id in ids)
         for left_id in ids
     )
 
@@ -219,8 +209,7 @@ def _group_isomorphism(
     for remainder in permutations(range(1, size)):
         mapping = (0, *remainder)
         if any(
-            abs(canonical_angles[index] - fitted_angles[mapping[index]])
-            > 1.0
+            abs(canonical_angles[index] - fitted_angles[mapping[index]]) > 1.0
             for index in range(size)
         ):
             continue
@@ -299,9 +288,7 @@ def _conjugating_frame(
 ) -> np.ndarray:
     registry = build_transform_registry(finite_symmetry_spec(symmetry))
     pairs = []
-    for canonical_index, transform_id in enumerate(
-        hypothesis.stabilizer_transform_ids
-    ):
+    for canonical_index, transform_id in enumerate(hypothesis.stabilizer_transform_ids):
         if canonical_index == 0:
             continue
         canonical_axis, canonical_angle = _rotation_axis(
@@ -310,9 +297,7 @@ def _conjugating_frame(
         fitted_axis, fitted_angle = _rotation_axis(
             fitted_rotations[mapping[canonical_index]]
         )
-        pairs.append(
-            (canonical_axis, fitted_axis, canonical_angle, fitted_angle)
-        )
+        pairs.append((canonical_axis, fitted_axis, canonical_angle, fitted_angle))
     candidates: list[np.ndarray] = []
     for left_index, left in enumerate(pairs):
         for right in pairs[left_index + 1 :]:
@@ -331,23 +316,18 @@ def _conjugating_frame(
         canonical_axis, fitted_axis, _, fitted_angle = pairs[0]
         signs = (-1.0, 1.0) if abs(fitted_angle - math.pi) < 1e-5 else (1.0,)
         candidates.extend(
-            _align_vectors(canonical_axis, sign * fitted_axis)
-            for sign in signs
+            _align_vectors(canonical_axis, sign * fitted_axis) for sign in signs
         )
 
     def residual(frame: np.ndarray) -> float:
         return max(
             float(
                 np.linalg.norm(
-                    frame
-                    @ registry.transform(transform_id)[:3, :3]
-                    @ frame.T
+                    frame @ registry.transform(transform_id)[:3, :3] @ frame.T
                     - fitted_rotations[mapping[index]]
                 )
             )
-            for index, transform_id in enumerate(
-                hypothesis.stabilizer_transform_ids
-            )
+            for index, transform_id in enumerate(hypothesis.stabilizer_transform_ids)
         )
 
     frame = min(candidates, key=residual)
@@ -423,12 +403,10 @@ def resolve_seed_stabilizer(
         fitted.append((rotation, translation))
         fit_rmsds.append(rmsd)
     fitted_transforms = tuple(fitted)
-    fitted_table, closure_rotation, closure_translation = (
-        _fitted_multiplication_table(
-            fitted_transforms,
-            rotation_tolerance_deg=rotation_tolerance_deg,
-            translation_tolerance=translation_tolerance,
-        )
+    fitted_table, closure_rotation, closure_translation = _fitted_multiplication_table(
+        fitted_transforms,
+        rotation_tolerance_deg=rotation_tolerance_deg,
+        translation_tolerance=translation_tolerance,
     )
     seed_center = np.concatenate(coordinates, axis=0).mean(axis=0)
     center, center_residual = _common_center(fitted_transforms, seed_center)
@@ -467,16 +445,10 @@ def resolve_seed_stabilizer(
             closure_translation_error=closure_translation,
             common_center_residual=center_residual,
             symmetry_axis=tuple(float(value) for value in axis),
-            symmetry_secondary_axis=tuple(
-                float(value) for value in secondary
-            ),
+            symmetry_secondary_axis=tuple(float(value) for value in secondary),
             symmetry_center=tuple(float(value) for value in center),
-            stabilizer_transform_ids=(
-                hypothesis.stabilizer_transform_ids
-            ),
-            coset_representative_ids=(
-                hypothesis.coset_representative_ids
-            ),
+            stabilizer_transform_ids=(hypothesis.stabilizer_transform_ids),
+            coset_representative_ids=(hypothesis.coset_representative_ids),
             transform_to_coset_representative=(
                 hypothesis.transform_to_coset_representative
             ),

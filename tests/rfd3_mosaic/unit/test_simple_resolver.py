@@ -59,17 +59,13 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
                         "geometry": "preserve_exact",
                     }
                 },
-                "generation": {
-                    "length": {"minimum": 20, "maximum": 60}
-                },
+                "generation": {"length": {"minimum": 20, "maximum": 60}},
             }
         )
 
     def test_ordinary_supplied_interface_cannot_be_deformed(self) -> None:
         payload = self._intent().model_dump(mode="python")
-        payload["interface_seeds"]["supplied_interface"]["geometry"] = (
-            "bounded"
-        )
+        payload["interface_seeds"]["supplied_interface"]["geometry"] = "bounded"
 
         with self.assertRaisesRegex(ValidationError, "preserve_exact"):
             SimpleCageIntentSpec.model_validate(payload)
@@ -138,9 +134,7 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
         )
 
     def test_size_goal_is_carried_into_executable_candidates(self) -> None:
-        payload = self._intent(symmetries=("C3",)).model_dump(
-            mode="json"
-        )
+        payload = self._intent(symmetries=("C3",)).model_dump(mode="json")
         payload["goal"]["diameter_angstrom"] = {
             "minimum": 40.0,
             "maximum": 100.0,
@@ -301,8 +295,7 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
         message = str(context.exception).lower()
         self.assertTrue(
             any(
-                word in message
-                for word in ("multi-participant", "hyperedge", "binary")
+                word in message for word in ("multi-participant", "hyperedge", "binary")
             ),
             message,
         )
@@ -394,10 +387,7 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
             3,
         )
         self.assertEqual(
-            {
-                edge.hyperedge_id
-                for edge in lowered.specification.interfaces.values()
-            },
+            {edge.hyperedge_id for edge in lowered.specification.interfaces.values()},
             {"cooperative_site"},
         )
         instances = expand_symmetry_instances(lowered.specification)
@@ -424,10 +414,7 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
         self.assertEqual(candidate.symmetry, "C3")
         self.assertIsNotNone(candidate.design.finite_orbit_action)
         self.assertEqual(
-            set(
-                candidate.design.finite_orbit_action
-                .stabilizer_path_transform_ids
-            ),
+            set(candidate.design.finite_orbit_action.stabilizer_path_transform_ids),
             {
                 "participant__A__link_01",
                 "participant__B__link_01",
@@ -436,8 +423,7 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
         )
         self.assertEqual(
             set(
-                candidate.design.finite_orbit_action
-                .stabilizer_path_transform_ids.values()
+                candidate.design.finite_orbit_action.stabilizer_path_transform_ids.values()
             ),
             {"C3:e", "C3:r1", "C3:r2"},
         )
@@ -468,9 +454,7 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
         self.assertTrue(
             any("materializing" in message for message in progress_messages)
         )
-        self.assertTrue(
-            any("enumerated 1" in message for message in progress_messages)
-        )
+        self.assertTrue(any("enumerated 1" in message for message in progress_messages))
         self.assertTrue(
             any("strict replay finished" in message for message in progress_messages)
         )
@@ -490,15 +474,9 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
             manifest["ranking"],
         )
         self.assertTrue(manifest["recommended_design"])
-        self.assertTrue(
-            manifest["ranking"][0]["rfd3_adapter_validated"]
-        )
-        self.assertTrue(
-            manifest["ranking"][0]["rfd3_adapter_prevalidated"]
-        )
-        adapter_input = Path(
-            manifest["ranking"][0]["rfd3_adapter_input"]
-        )
+        self.assertTrue(manifest["ranking"][0]["rfd3_adapter_validated"])
+        self.assertTrue(manifest["ranking"][0]["rfd3_adapter_prevalidated"])
+        adapter_input = Path(manifest["ranking"][0]["rfd3_adapter_input"])
         prevalidation = prevalidate_rfd3_input(adapter_input)
         self.assertEqual(prevalidation["expected_multiplicity"], 3)
         self.assertEqual(prevalidation["chain_count"], 3)
@@ -550,16 +528,17 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
             "accepted_count": 4,
             "selected_count": 4,
             "ranking": [],
-            "manifest_path": str(
-                output_directory / "resolution_manifest.json"
-            ),
+            "manifest_path": str(output_directory / "resolution_manifest.json"),
         }
         stdout = StringIO()
 
-        with patch(
-            "rfd3_mosaic.cli.resolve_simple_intent",
-            return_value=expected,
-        ) as resolver, redirect_stdout(stdout):
+        with (
+            patch(
+                "rfd3_mosaic.cli.resolve_simple_intent",
+                return_value=expected,
+            ) as resolver,
+            redirect_stdout(stdout),
+        ):
             main(
                 [
                     "resolve",
@@ -608,15 +587,16 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
             "accepted_count": 1,
             "selected_count": 1,
             "ranking": [],
-            "manifest_path": str(
-                output_directory / "resolution_manifest.json"
-            ),
+            "manifest_path": str(output_directory / "resolution_manifest.json"),
         }
 
-        with patch(
-            "rfd3_mosaic.cli.resolve_simple_intent",
-            return_value=expected,
-        ) as resolver, redirect_stdout(StringIO()):
+        with (
+            patch(
+                "rfd3_mosaic.cli.resolve_simple_intent",
+                return_value=expected,
+            ) as resolver,
+            redirect_stdout(StringIO()),
+        ):
             main(
                 [
                     "resolve",
@@ -671,16 +651,17 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
                     },
                 }
             ],
-            "manifest_path": str(
-                output_directory / "resolution_manifest.json"
-            ),
+            "manifest_path": str(output_directory / "resolution_manifest.json"),
         }
         stdout = StringIO()
 
-        with patch(
-            "rfd3_mosaic.cli.resolve_simple_intent",
-            return_value=expected,
-        ), redirect_stdout(stdout):
+        with (
+            patch(
+                "rfd3_mosaic.cli.resolve_simple_intent",
+                return_value=expected,
+            ),
+            redirect_stdout(stdout),
+        ):
             main(
                 [
                     "resolve",
@@ -693,8 +674,7 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
             )
 
         self.assertIn(
-            "restored linker lengths: polymer_link_002=34 "
-            "(tie=unit_length)",
+            "restored linker lengths: polymer_link_002=34 " "(tie=unit_length)",
             stdout.getvalue(),
         )
 
@@ -717,18 +697,18 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
         selected.write_text("schema_version: 1\n", encoding="utf-8")
         result = {
             "recommended_design": str(selected),
-            "manifest_path": str(
-                resolution_directory / "resolution_manifest.json"
-            ),
+            "manifest_path": str(resolution_directory / "resolution_manifest.json"),
         }
         stdout = StringIO()
 
-        with patch(
-            "rfd3_mosaic.cli.resolve_simple_intent",
-            return_value=result,
-        ) as resolver, patch(
-            "rfd3_mosaic.cli._dispatch_replayed_design"
-        ) as dispatch, redirect_stdout(stdout):
+        with (
+            patch(
+                "rfd3_mosaic.cli.resolve_simple_intent",
+                return_value=result,
+            ) as resolver,
+            patch("rfd3_mosaic.cli._dispatch_replayed_design") as dispatch,
+            redirect_stdout(stdout),
+        ):
             main(
                 [
                     "run",
@@ -786,15 +766,18 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
         manifest = resolution_directory / "resolution_manifest.json"
         stderr = StringIO()
 
-        with patch(
-            "rfd3_mosaic.cli.resolve_simple_intent",
-            return_value={
-                "recommended_design": None,
-                "manifest_path": str(manifest),
-            },
-        ), patch(
-            "rfd3_mosaic.cli._dispatch_replayed_design"
-        ) as dispatch, redirect_stderr(stderr), self.assertRaises(SystemExit):
+        with (
+            patch(
+                "rfd3_mosaic.cli.resolve_simple_intent",
+                return_value={
+                    "recommended_design": None,
+                    "manifest_path": str(manifest),
+                },
+            ),
+            patch("rfd3_mosaic.cli._dispatch_replayed_design") as dispatch,
+            redirect_stderr(stderr),
+            self.assertRaises(SystemExit),
+        ):
             main(
                 [
                     "run",
@@ -825,9 +808,11 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
         )
         stderr = StringIO()
 
-        with patch(
-            "rfd3_mosaic.cli.resolve_simple_intent"
-        ) as resolver, redirect_stderr(stderr), self.assertRaises(SystemExit):
+        with (
+            patch("rfd3_mosaic.cli.resolve_simple_intent") as resolver,
+            redirect_stderr(stderr),
+            self.assertRaises(SystemExit),
+        ):
             main(
                 [
                     "resolve",

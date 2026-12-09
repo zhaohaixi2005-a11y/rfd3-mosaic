@@ -58,15 +58,20 @@ class PosthocAuditTestCase(unittest.TestCase):
         )
 
     def _bind_cached_reports(self) -> None:
-        reports = tuple(self.run / name for name in (
-            "constraint_orbit_audit.json", "scaffold_validity_audit.json",
-        ))
+        reports = tuple(
+            self.run / name
+            for name in (
+                "constraint_orbit_audit.json",
+                "scaffold_validity_audit.json",
+            )
+        )
         evidence = audit_evidence(
             compiled_input=self.input,
             result_json=find_result_json(self.run),
             reports=reports,
             semantic_audits=infer_existing_run_audits(
-                run_directory=self.run, rfd3_input=self.input,
+                run_directory=self.run,
+                rfd3_input=self.input,
                 resolved_config={"topology": {"kind": "user_design"}},
             ),
         )
@@ -306,19 +311,17 @@ class PosthocAuditTestCase(unittest.TestCase):
         self.assertEqual(summary["recommended_designs"], 0)
         self.assertEqual(summary["review_designs"], 1)
         self.assertTrue(summary["design_results"][0]["contract_met"])
-        self.assertEqual(summary["design_results"][0]["chemical_status"], "not_evaluated")
+        self.assertEqual(
+            summary["design_results"][0]["chemical_status"], "not_evaluated"
+        )
         self.assertEqual(
             summary["design_results"][0]["task_and_chemical_status"],
             "not_evaluated",
         )
-        self.assertIsNone(
-            summary["design_results"][0]["task_and_chemical_passed"]
-        )
+        self.assertIsNone(summary["design_results"][0]["task_and_chemical_passed"])
         self.assertEqual(summary["independent_chemical_pass_designs"], 0)
         self.assertEqual(summary["joint_task_and_chemical_pass_designs"], 0)
-        self.assertEqual(
-            summary["joint_task_and_chemical_not_evaluated_designs"], 1
-        )
+        self.assertEqual(summary["joint_task_and_chemical_not_evaluated_designs"], 1)
         self.assertEqual(
             summary["design_results"][0]["recommendation"],
             "review_chemical_geometry",
@@ -566,7 +569,9 @@ class PosthocAuditTestCase(unittest.TestCase):
         self._write_compiled_input({"symmetry_multiplicity": 3})
         names = self._frozen_assignments(1)
         self.result.rename(self.run / f"input_{names[0]}_0_model_0.json")
-        self.result.with_suffix(".cif").rename(self.run / f"input_{names[0]}_0_model_0.cif")
+        self.result.with_suffix(".cif").rename(
+            self.run / f"input_{names[0]}_0_model_0.cif"
+        )
         (self.run / "experiment_summary.json").write_text(
             json.dumps(
                 {
@@ -622,7 +627,9 @@ class PosthocAuditTestCase(unittest.TestCase):
         summary = json.loads((self.run / "experiment_summary.json").read_text())
         self.assertFalse(outcome.passed)
         self.assertEqual(summary["status"], "partial")
-        self.assertIn(self.result.name, summary["generation_completeness"]["artifact_errors"])
+        self.assertIn(
+            self.result.name, summary["generation_completeness"]["artifact_errors"]
+        )
 
     def test_generation_process_failure_cannot_be_erased_by_complete_file_set(
         self,
@@ -685,8 +692,10 @@ class PosthocAuditTestCase(unittest.TestCase):
         report.write_text(original)
         with self.assertRaisesRegex(RuntimeError, "did not write"):
             run_result_audits(
-                run_directory=self.run, rfd3_input=self.input,
-                result_json=self.result, semantic_audits=(),
+                run_directory=self.run,
+                rfd3_input=self.input,
+                result_json=self.result,
+                semantic_audits=(),
                 command_runner=lambda command: None,
             )
         self.assertEqual(report.read_text(), original)
@@ -695,18 +704,24 @@ class PosthocAuditTestCase(unittest.TestCase):
         self._write_compiled_input({"symmetry_multiplicity": 3})
         audit = CompiledAudit(
             module="rfd3_mosaic.rfd3_constraint_orbit_audit",
-            report_name="constraint_orbit_audit.json", input_arguments=(),
+            report_name="constraint_orbit_audit.json",
+            input_arguments=(),
         )
         previous = self.run / audit.report_name
         previous.write_text('{"passed": true, "previous": true}')
+
         def run(command):
             if "rfd3_mosaic.rfd3_scaffold_audit" in command:
                 raise RuntimeError("second audit interrupted")
             Path(command[command.index("--output") + 1]).write_text('{"passed": false}')
+
         with self.assertRaisesRegex(RuntimeError, "interrupted"):
             run_result_audits(
-                run_directory=self.run, rfd3_input=self.input,
-                result_json=self.result, semantic_audits=(audit,), command_runner=run,
+                run_directory=self.run,
+                rfd3_input=self.input,
+                result_json=self.result,
+                semantic_audits=(audit,),
+                command_runner=run,
             )
         self.assertTrue(json.loads(previous.read_text())["passed"])
 
@@ -733,11 +748,18 @@ class PosthocAuditTestCase(unittest.TestCase):
     def test_corrupt_or_empty_gzip_cannot_count_as_complete_generation(self):
         self._write_compiled_input({"symmetry_multiplicity": 3})
         self.result.with_suffix(".cif").unlink()
-        for content in (b"not gzip", gzip.compress(b""), gzip.compress(b"data_test\n")[:-5]):
+        for content in (
+            b"not gzip",
+            gzip.compress(b""),
+            gzip.compress(b"data_test\n")[:-5],
+        ):
             with self.subTest(content=content):
                 self.result.with_suffix(".cif.gz").write_bytes(content)
                 result = generation_completeness(
-                    self.run, (self.result,), resolved_config={}, previous_summary={},
+                    self.run,
+                    (self.result,),
+                    resolved_config={},
+                    previous_summary={},
                 )
                 self.assertFalse(result["complete"])
                 self.assertIn(self.result.name, result["artifact_errors"])
@@ -749,7 +771,10 @@ class PosthocAuditTestCase(unittest.TestCase):
         config["sampling"] = {"designs": 2}
         config_path.write_text(yaml.safe_dump(config))
         with (
-            patch("rfd3_mosaic.posthoc_audit.run_result_audits", side_effect=RuntimeError("audit interrupted")),
+            patch(
+                "rfd3_mosaic.posthoc_audit.run_result_audits",
+                side_effect=RuntimeError("audit interrupted"),
+            ),
             patch("rfd3_mosaic.posthoc_audit._update_index"),
         ):
             outcome = audit_existing_run(self.run)
@@ -760,13 +785,17 @@ class PosthocAuditTestCase(unittest.TestCase):
 
     def test_inputs_changed_during_audit_cannot_be_certified(self):
         self._write_compiled_input({"symmetry_multiplicity": 3})
+
         def changing_audit(command):
             Path(command[command.index("--output") + 1]).write_text('{"passed": true}')
             self.result.with_suffix(".cif").write_text("data_new\n")
+
         with self.assertRaisesRegex(RuntimeError, "changed while"):
             run_result_audits(
-                run_directory=self.run, rfd3_input=self.input,
-                result_json=self.result, semantic_audits=(),
+                run_directory=self.run,
+                rfd3_input=self.input,
+                result_json=self.result,
+                semantic_audits=(),
                 command_runner=changing_audit,
             )
         self.assertFalse((self.run / BINDING_NAME).exists())

@@ -186,9 +186,7 @@ class ObjectiveScoringTestCase(unittest.TestCase):
             4.0,
         )
         self.assertEqual(
-            metrics[
-                "scaffolds.maximum_terminal_tangent_to_chord_angle_deg"
-            ],
+            metrics["scaffolds.maximum_terminal_tangent_to_chord_angle_deg"],
             40.0,
         )
         self.assertEqual(
@@ -196,9 +194,7 @@ class ObjectiveScoringTestCase(unittest.TestCase):
             4.0,
         )
         self.assertEqual(
-            metrics[
-                "scaffolds.minimum_interior_chord_fixed_atom_clearance"
-            ],
+            metrics["scaffolds.minimum_interior_chord_fixed_atom_clearance"],
             6.0,
         )
 

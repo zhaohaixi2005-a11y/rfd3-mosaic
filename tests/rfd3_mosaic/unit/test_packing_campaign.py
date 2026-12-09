@@ -121,9 +121,7 @@ class PackingCampaignTestCase(unittest.TestCase):
             finally:
                 sys.argv = previous
             manifest = json.loads(
-                (output / "campaign_manifest.json").read_text(
-                    encoding="utf-8"
-                )
+                (output / "campaign_manifest.json").read_text(encoding="utf-8")
             )
 
         self.assertEqual(commands[0][3], "plan")

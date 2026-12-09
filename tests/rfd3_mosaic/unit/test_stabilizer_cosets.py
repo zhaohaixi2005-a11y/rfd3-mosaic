@@ -25,9 +25,7 @@ class StabilizerCosetTestCase(unittest.TestCase):
         hypotheses = stabilizer_coset_hypotheses("D3", 3)
 
         self.assertTrue(hypotheses)
-        self.assertTrue(
-            all(item.stabilizer_order == 2 for item in hypotheses)
-        )
+        self.assertTrue(all(item.stabilizer_order == 2 for item in hypotheses))
 
     def test_full_orbit_uses_identity_stabilizer(self):
         hypothesis = stabilizer_coset_hypotheses("I", 60)

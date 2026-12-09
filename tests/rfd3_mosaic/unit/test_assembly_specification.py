@@ -15,8 +15,7 @@ from rfd3_mosaic.compile import expand_symmetry_instances
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 REFERENCE_CONFIG = (
-    REPOSITORY_ROOT
-    / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
+    REPOSITORY_ROOT / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
 )
 
 
@@ -40,9 +39,7 @@ def _central_motif_payload() -> dict:
             }
         },
         "symmetry": {
-            "transform_sets": {
-                "ring": {"type": "cyclic", "order": 3}
-            },
+            "transform_sets": {"ring": {"type": "cyclic", "order": 3}},
             "orbits": {
                 "motif_orbit": {
                     "transform_set": "ring",
@@ -68,9 +65,7 @@ class AssemblySpecificationTestCase(unittest.TestCase):
         self.assertIs(InterfaceSeedSpec, AssemblySpecification)
 
     def test_central_motif_uses_the_same_assembly_schema(self) -> None:
-        spec = AssemblySpecification.model_validate(
-            _central_motif_payload()
-        )
+        spec = AssemblySpecification.model_validate(_central_motif_payload())
 
         self.assertEqual(spec.mode, "constraint_assembly")
         self.assertEqual(set(spec.generated_segments), {"n_flank", "c_flank"})
@@ -161,9 +156,9 @@ class AssemblySpecificationTestCase(unittest.TestCase):
             AssemblySpecification.model_validate(payload)
 
     def test_loader_accepts_new_assembly_wrapper_and_legacy_api(self) -> None:
-        reference = yaml.safe_load(
-            REFERENCE_CONFIG.read_text(encoding="utf-8")
-        )["interface_seed"]
+        reference = yaml.safe_load(REFERENCE_CONFIG.read_text(encoding="utf-8"))[
+            "interface_seed"
+        ]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "assembly.yaml"
             path.write_text(

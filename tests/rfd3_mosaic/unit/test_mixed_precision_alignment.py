@@ -21,9 +21,7 @@ class MixedPrecisionAlignmentTestCase(unittest.TestCase):
         )
         translation = torch.tensor([3.0, -2.0, 5.0])
         coordinates = coordinates_float.to(torch.bfloat16)
-        moved = (
-            coordinates_float @ rotation.T + translation
-        ).to(torch.bfloat16)
+        moved = (coordinates_float @ rotation.T + translation).to(torch.bfloat16)
 
         with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
             aligned = weighted_rigid_align(coordinates, moved)

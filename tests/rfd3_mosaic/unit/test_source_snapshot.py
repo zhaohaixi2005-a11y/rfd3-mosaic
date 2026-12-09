@@ -107,7 +107,8 @@ class SourceSnapshotTestCase(unittest.TestCase):
         (extracted / "src" / "test_package" / "new_module.py").write_text("value = 2\n")
         with self.assertRaisesRegex(RuntimeError, "inventory changed"):
             verify_source_snapshot_tree(
-                extracted, expected_manifest_sha256=identity["manifest_sha256"],
+                extracted,
+                expected_manifest_sha256=identity["manifest_sha256"],
             )
 
 

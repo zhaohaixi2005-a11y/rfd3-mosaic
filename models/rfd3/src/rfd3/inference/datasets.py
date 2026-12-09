@@ -170,9 +170,7 @@ class ContigJsonDataset(MolecularDataset):
             else spec.get("extra", {})
         )
         mosaic_seed = (
-            extra.get("mosaic_diffusion_seed")
-            if isinstance(extra, dict)
-            else None
+            extra.get("mosaic_diffusion_seed") if isinstance(extra, dict) else None
         )
         if mosaic_seed is not None:
             seed_everything(int(mosaic_seed), workers=True, verbose=False)

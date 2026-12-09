@@ -28,10 +28,9 @@ class EngineTrajectoryLabelsTestCase(unittest.TestCase):
             for step in range(3)
         ]
         noisy = [
-            torch.stack([
-                base * (step + 2.0) + 100.0 + 30.0 * design
-                for design in range(2)
-            ])
+            torch.stack(
+                [base * (step + 2.0) + 100.0 + 30.0 * design for design in range(2)]
+            )
             for step in range(3)
         ]
         output = {
@@ -66,8 +65,12 @@ class EngineTrajectoryLabelsTestCase(unittest.TestCase):
             for design, result in enumerate(results):
                 expected_noisy = torch.stack(noisy)[:, design].flip(0).numpy()
                 expected_denoised = torch.stack(denoised)[:, design].flip(0).numpy()
-                np.testing.assert_array_equal(result.noisy_trajectory_stack.coord, expected_noisy)
-                np.testing.assert_array_equal(result.denoised_trajectory_stack.coord, expected_denoised)
+                np.testing.assert_array_equal(
+                    result.noisy_trajectory_stack.coord, expected_noisy
+                )
+                np.testing.assert_array_equal(
+                    result.denoised_trajectory_stack.coord, expected_denoised
+                )
                 with patch("rfd3.engine.to_cif_file") as write_cif:
                     result.dump(temporary, verbose=False)
                 exported = {
@@ -78,7 +81,8 @@ class EngineTrajectoryLabelsTestCase(unittest.TestCase):
                     exported[f"trajectory_probe_noisy_model_{design}"], expected_noisy
                 )
                 np.testing.assert_array_equal(
-                    exported[f"trajectory_probe_denoised_model_{design}"], expected_denoised
+                    exported[f"trajectory_probe_denoised_model_{design}"],
+                    expected_denoised,
                 )
 
     def test_optional_alignment_preserves_noisy_trajectory_coordinates(self):
@@ -103,7 +107,11 @@ class EngineTrajectoryLabelsTestCase(unittest.TestCase):
                 "assembly_model_noisy_model_123",
             ),
             ("custom", "custom_denoised", "custom_noisy"),
-            ("custom_model_final", "custom_model_final_denoised", "custom_model_final_noisy"),
+            (
+                "custom_model_final",
+                "custom_model_final_denoised",
+                "custom_model_final_noisy",
+            ),
         )
         with tempfile.TemporaryDirectory() as temporary:
             output_directory = Path(temporary) / "parent_model_55"
@@ -115,10 +123,19 @@ class EngineTrajectoryLabelsTestCase(unittest.TestCase):
                     paths = [Path(call.args[1]) for call in write_cif.call_args_list]
                     self.assertEqual(
                         paths,
-                        [output_directory / name for name in (example_id, denoised_name, noisy_name)],
+                        [
+                            output_directory / name
+                            for name in (example_id, denoised_name, noisy_name)
+                        ],
                     )
-                    self.assertIs(write_cif.call_args_list[1].args[0], result.denoised_trajectory_stack)
-                    self.assertIs(write_cif.call_args_list[2].args[0], result.noisy_trajectory_stack)
+                    self.assertIs(
+                        write_cif.call_args_list[1].args[0],
+                        result.denoised_trajectory_stack,
+                    )
+                    self.assertIs(
+                        write_cif.call_args_list[2].args[0],
+                        result.noisy_trajectory_stack,
+                    )
 
 
 if __name__ == "__main__":

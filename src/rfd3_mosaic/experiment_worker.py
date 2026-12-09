@@ -500,18 +500,28 @@ def _sampler_dispatch_overrides(
         **sampling["sampler"],
         **({"num_timesteps": sampling["timesteps"]} if "timesteps" in sampling else {}),
         "symmetry_execution_backend": sampling["execution_backend"],
-        "representative_hidden_policy": sampling.get("representative_hidden_policy", "independent"),
+        "representative_hidden_policy": sampling.get(
+            "representative_hidden_policy", "independent"
+        ),
         "cache_static_atom_pair_bias": bool(
             sampling.get("cache_static_atom_pair_bias", False)
             and not sampling.get("low_memory_mode", False)
             and sampling.get("preset") != "official_rfd3"
         ),
-        **({"symmetry_neighbour_radius": sampling["neighbour_radius"]} if "neighbour_radius" in sampling else {}),
+        **(
+            {"symmetry_neighbour_radius": sampling["neighbour_radius"]}
+            if "neighbour_radius" in sampling
+            else {}
+        ),
         "enable_orbit_rigid_motif_mobility": mobility_enabled,
         "motif_mobility_proposal_source": proposal,
         "motif_mobility_apply_updates": True,
-        "enable_graph_interface_guidance": _graph_interface_guidance_runtime(rfd3_input),
-        "enable_symmetric_scaffold_packing": _symmetric_scaffold_packing_runtime(rfd3_input),
+        "enable_graph_interface_guidance": _graph_interface_guidance_runtime(
+            rfd3_input
+        ),
+        "enable_symmetric_scaffold_packing": _symmetric_scaffold_packing_runtime(
+            rfd3_input
+        ),
     }
     exact = (
         sampler["symmetry_state_mode"] == "orbit_average"
@@ -524,15 +534,28 @@ def _sampler_dispatch_overrides(
     sampler["enable_generated_polymer_continuity_guidance"] = continuity is not None
     sampler["enable_generated_cross_chain_topology_guidance"] = topology is not None
     if continuity is not None:
-        sampler.update({
-            "generated_polymer_continuity_target_ca_distance": continuity.get("target_ca_distance", 3.8),
-            "generated_polymer_continuity_tolerance": continuity.get("tolerance", 0.5),
-            "generated_polymer_continuity_iterations": continuity.get("projection_iterations", 64),
-        })
+        sampler.update(
+            {
+                "generated_polymer_continuity_target_ca_distance": continuity.get(
+                    "target_ca_distance", 3.8
+                ),
+                "generated_polymer_continuity_tolerance": continuity.get(
+                    "tolerance", 0.5
+                ),
+                "generated_polymer_continuity_iterations": continuity.get(
+                    "projection_iterations", 64
+                ),
+            }
+        )
     if topology is not None:
-        sampler["generated_routing_ownership_weight"] = topology.get("routing_ownership_weight", 1.0)
-        for name, default in (("routing_clearance", 3.2), ("routing_anchor_taper_residues", 2.0),
-                              ("routing_tolerance", 1e-3)):
+        sampler["generated_routing_ownership_weight"] = topology.get(
+            "routing_ownership_weight", 1.0
+        )
+        for name, default in (
+            ("routing_clearance", 3.2),
+            ("routing_anchor_taper_residues", 2.0),
+            ("routing_tolerance", 1e-3),
+        ):
             sampler["generated_" + name] = topology.get(name, default)
     for argument in _resolved_guidance_overrides(rfd3_input):
         name, value = argument.removeprefix("++inference_sampler.").split("=", 1)
@@ -542,7 +565,9 @@ def _sampler_dispatch_overrides(
         raise ValueError("sampling.geometry_postprocess must be check_only or repair")
     repair = postprocess == "repair"
     if not repair and sampler.get("enable_final_covalent_graph_refinement", False):
-        raise ValueError("Final covalent refinement requires geometry_postprocess=repair")
+        raise ValueError(
+            "Final covalent refinement requires geometry_postprocess=repair"
+        )
     sampler["enable_generated_peptide_geometry_repair"] = repair
     sampler["enable_generated_covalent_geometry_repair"] = repair
     if not repair:
@@ -550,11 +575,16 @@ def _sampler_dispatch_overrides(
     return sampler
 
 
-def _sampler_inference_arguments(sampling: dict[str, Any], rfd3_input: Path) -> list[str]:
+def _sampler_inference_arguments(
+    sampling: dict[str, Any], rfd3_input: Path
+) -> list[str]:
     """Serialize the already-prevalidated mapping using native Hydra syntax."""
     existing = {"kind", "num_timesteps", "allow_realignment"}
     return [
-        ("" if name in existing else "++") + "inference_sampler." + name + "="
+        ("" if name in existing else "++")
+        + "inference_sampler."
+        + name
+        + "="
         + ("null" if value is None else str(value))
         for name, value in _sampler_dispatch_overrides(sampling, rfd3_input).items()
     ]
@@ -1045,8 +1075,7 @@ def execute(
         for record in design_results
     )
     chemical_pass_count = sum(
-        record["chemical_geometry"].get("passed") is True
-        for record in design_results
+        record["chemical_geometry"].get("passed") is True for record in design_results
     )
     joint_pass_count = sum(
         record["task_and_chemical_passed"] is True for record in design_results

@@ -38,10 +38,7 @@ def _multiplication_table(
 ) -> tuple[tuple[str, ...], tuple[tuple[int, ...], ...]]:
     registry = build_transform_registry(finite_symmetry_spec(symmetry_id))
     transform_ids = registry.transform_ids
-    indices = {
-        transform_id: index
-        for index, transform_id in enumerate(transform_ids)
-    }
+    indices = {transform_id: index for index, transform_id in enumerate(transform_ids)}
     table = tuple(
         tuple(
             indices[registry.compose_ids(left_id, right_id)]
@@ -127,11 +124,7 @@ def stabilizer_coset_hypotheses(
         for representative in range(group_order):
             if representative in covered:
                 continue
-            coset = tuple(
-                sorted(
-                    {table[representative][item] for item in subgroup}
-                )
-            )
+            coset = tuple(sorted({table[representative][item] for item in subgroup}))
             if len(coset) != stabilizer_order or covered.intersection(coset):
                 raise RuntimeError(
                     f"Invalid coset partition while resolving {symmetry_id}"
@@ -161,8 +154,7 @@ def stabilizer_coset_hypotheses(
                     transform_ids[index] for index in representatives
                 ),
                 cosets=tuple(
-                    tuple(transform_ids[index] for index in coset)
-                    for coset in cosets
+                    tuple(transform_ids[index] for index in coset) for coset in cosets
                 ),
                 transform_to_coset_representative=tuple(
                     (
@@ -183,10 +175,7 @@ def supported_orbit_sizes(symmetry_id: str) -> tuple[int, ...]:
     group_order = len(transform_ids)
     return tuple(
         sorted(
-            {
-                group_order // len(subgroup)
-                for subgroup in subgroup_indices(symmetry_id)
-            }
+            {group_order // len(subgroup) for subgroup in subgroup_indices(symmetry_id)}
         )
     )
 

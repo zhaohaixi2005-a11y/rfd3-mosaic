@@ -10,8 +10,8 @@ from typing import Any
 
 import numpy as np
 
-from rfd3_mosaic.structure import read_structure_atoms
 from rfd3_mosaic.fixed_atom_contract import source_atom_is_fixed
+from rfd3_mosaic.structure import read_structure_atoms
 
 _SELECTOR = re.compile(r"^([^0-9,+-]+)([0-9]+)(?:-([0-9]+))?$")
 
@@ -72,9 +72,7 @@ def _chain_ids_in_encounter_order(atoms) -> list[str]:
     """
 
     return list(
-        dict.fromkeys(
-            atom.chain_id for atom in atoms if atom.record_type == "ATOM"
-        )
+        dict.fromkeys(atom.chain_id for atom in atoms if atom.record_type == "ATOM")
     )
 
 
@@ -94,9 +92,7 @@ def _runtime_action_index(
         try:
             index = int(str(value))
         except (TypeError, ValueError) as error:
-            raise ValueError(
-                f"Unknown runtime symmetry action {value!r}"
-            ) from error
+            raise ValueError(f"Unknown runtime symmetry action {value!r}") from error
     if not 0 <= index < len(registry_order):
         raise ValueError(
             f"Runtime symmetry action {index} is outside the declared "
@@ -117,9 +113,7 @@ def _kabsch_align(moving: np.ndarray, reference: np.ndarray) -> np.ndarray:
     reference_zero = reference - reference_center
     left, _, right_t = np.linalg.svd(moving_zero.T @ reference_zero)
     correction = np.eye(3)
-    correction[-1, -1] = (
-        -1.0 if np.linalg.det(left @ right_t) < 0.0 else 1.0
-    )
+    correction[-1, -1] = -1.0 if np.linalg.det(left @ right_t) < 0.0 else 1.0
     rotation = left @ correction @ right_t
     return moving_zero @ rotation + reference_center
 
@@ -154,12 +148,8 @@ def _audit_mobile_pose_bounds(
         "measurement": "final_coordinates_relative_to_compiled_joint_groups",
         "scope": "translation_norm_and_proper_rotation_angle",
         "directional_subspace_measured": False,
-        "translation_tolerance_angstrom": (
-            _MOBILE_TRANSLATION_SERIALIZATION_TOLERANCE
-        ),
-        "rotation_tolerance_degrees": (
-            _MOBILE_ROTATION_SERIALIZATION_TOLERANCE_DEG
-        ),
+        "translation_tolerance_angstrom": (_MOBILE_TRANSLATION_SERIALIZATION_TOLERANCE),
+        "rotation_tolerance_degrees": (_MOBILE_ROTATION_SERIALIZATION_TOLERANCE_DEG),
         "copies": [],
     }
     declarations = [
@@ -233,10 +223,13 @@ def _audit_mobile_pose_bounds(
         observed_zero = observed - observed_center
         # Three noncollinear corresponding points determine a proper rotation;
         # one point or a collinear motif leaves a rotation unobservable.
-        if min(
-            np.linalg.matrix_rank(expected_zero, tol=1e-8),
-            np.linalg.matrix_rank(observed_zero, tol=1e-8),
-        ) < 2:
+        if (
+            min(
+                np.linalg.matrix_rank(expected_zero, tol=1e-8),
+                np.linalg.matrix_rank(observed_zero, tol=1e-8),
+            )
+            < 2
+        ):
             copy["failure"] = "rotation is underdetermined by collinear coordinates"
             continue
         left, _, right_t = np.linalg.svd(expected_zero.T @ observed_zero)
@@ -244,18 +237,20 @@ def _audit_mobile_pose_bounds(
         correction[-1, -1] = -1.0 if np.linalg.det(left @ right_t) < 0 else 1.0
         row_rotation = left @ correction @ right_t
         translation = float(np.linalg.norm(observed_center - expected_center))
-        rotation = float(np.degrees(np.arccos(np.clip(
-            (np.trace(row_rotation) - 1.0) / 2.0, -1.0, 1.0
-        ))))
+        rotation = float(
+            np.degrees(
+                np.arccos(np.clip((np.trace(row_rotation) - 1.0) / 2.0, -1.0, 1.0))
+            )
+        )
         copy.update(
             translation_norm_angstrom=translation,
             rotation_degrees=rotation,
             proper_fit_rmsd=_rmsd(expected_zero @ row_rotation, observed_zero),
             passed=bool(
-                translation <= maximum_translation
-                + _MOBILE_TRANSLATION_SERIALIZATION_TOLERANCE
-                and rotation <= maximum_rotation
-                + _MOBILE_ROTATION_SERIALIZATION_TOLERANCE_DEG
+                translation
+                <= maximum_translation + _MOBILE_TRANSLATION_SERIALIZATION_TOLERANCE
+                and rotation
+                <= maximum_rotation + _MOBILE_ROTATION_SERIALIZATION_TOLERANCE_DEG
             ),
         )
     report["passed"] = all(copy["passed"] for copy in report["copies"])
@@ -282,13 +277,9 @@ def _pairwise_distance_matrix_rmsd(
     expected = np.asarray(expected, dtype=float)
     observed = np.asarray(observed, dtype=float)
     if expected.shape != observed.shape:
-        raise ValueError(
-            "Pairwise distance RMSD requires matching coordinate shapes"
-        )
+        raise ValueError("Pairwise distance RMSD requires matching coordinate shapes")
     if expected.ndim != 2 or expected.shape[1] != 3 or not len(expected):
-        raise ValueError(
-            "Pairwise distance RMSD requires a non-empty N x 3 array"
-        )
+        raise ValueError("Pairwise distance RMSD requires a non-empty N x 3 array")
     if block_size < 1:
         raise ValueError("block_size must be positive")
 
@@ -357,9 +348,7 @@ def _constraint_components(
         raise ValueError("Explicit constraint orbit metadata is malformed")
     preexpanded = isinstance(preexpanded_layout, list)
     if preexpanded and not orbits:
-        source_chains = list(
-            dict.fromkeys(key[0] for key in source_lookup)
-        )
+        source_chains = list(dict.fromkeys(key[0] for key in source_lookup))
         if len(source_chains) != len(preexpanded_layout):
             raise ValueError(
                 "Preexpanded source-chain count does not match the declared "
@@ -376,9 +365,7 @@ def _constraint_components(
         return [
             (
                 orbit_id,
-                sorted(
-                    key for key in source_lookup if key[0] in chain_ids
-                ),
+                sorted(key for key in source_lookup if key[0] in chain_ids),
                 "fixed",
                 None,
             )
@@ -386,12 +373,8 @@ def _constraint_components(
         ]
 
     if not isinstance(orbits, list) or not orbits:
-        return [
-            ("fixed_component_001", sorted(source_lookup), "fixed", None)
-        ]
-    components: list[
-        tuple[str, list[tuple[str, int, str]], str, str | None]
-    ] = []
+        return [("fixed_component_001", sorted(source_lookup), "fixed", None)]
+    components: list[tuple[str, list[tuple[str, int, str]], str, str | None]] = []
     assigned: set[tuple[str, int, str]] = set()
     for index, orbit in enumerate(orbits, start=1):
         source_components = orbit["source_components"]
@@ -405,13 +388,12 @@ def _constraint_components(
             if not groups:
                 raise ValueError("Preexpanded constraint orbit lacks physical groups")
             source_components = [
-                value for group in groups for member in group.get("members", [])
+                value
+                for group in groups
+                for member in group.get("members", [])
                 for value in member.get("src_components", [])
             ]
-        residue_ids = {
-            _component(str(value))
-            for value in source_components
-        }
+        residue_ids = {_component(str(value)) for value in source_components}
         missing_residues = residue_ids - {key[:2] for key in source_lookup}
         if missing_residues:
             raise ValueError(
@@ -419,9 +401,7 @@ def _constraint_components(
                 f"source residues: {sorted(missing_residues)}"
             )
         atom_keys = sorted(
-            key
-            for key in source_lookup
-            if (key[0], key[1]) in residue_ids
+            key for key in source_lookup if (key[0], key[1]) in residue_ids
         )
         if not atom_keys:
             raise ValueError(
@@ -475,8 +455,7 @@ def _declared_constraint_groups(
         group
         for group in groups
         if isinstance(group, dict)
-        and str(group.get("constraint_orbit_id", ""))
-        == constraint_orbit_id
+        and str(group.get("constraint_orbit_id", "")) == constraint_orbit_id
     ]
     if not selected:
         return []
@@ -487,8 +466,7 @@ def _declared_constraint_groups(
             item
             for item in orbits or []
             if isinstance(item, dict)
-            and str(item.get("constraint_orbit_id", ""))
-            == constraint_orbit_id
+            and str(item.get("constraint_orbit_id", "")) == constraint_orbit_id
         ),
         None,
     )
@@ -531,9 +509,7 @@ def _mapped_output_coordinate(
     except ValueError:
         return None
     if preexpanded:
-        return output_lookup.get(
-            (master_chain, output_residue, atom_name)
-        )
+        return output_lookup.get((master_chain, output_residue, atom_name))
     asu_chain_index = master_position % asu_chain_count
     output_index = action_index * asu_chain_count + asu_chain_index
     if not 0 <= output_index < len(ordered_output_chains):
@@ -597,16 +573,21 @@ def _component_runtime_copies(
                 covered.update(keys)
                 key_groups.append(keys)
             if covered != component_key_set:
-                raise ValueError("Preexpanded physical groups leave fixed atoms uncovered")
+                raise ValueError(
+                    "Preexpanded physical groups leave fixed atoms uncovered"
+                )
         for keys in key_groups:
             expected = [source_lookup[key] for key in keys]
             observed = []
             for key in keys:
                 coordinate = _mapped_output_coordinate(
-                    source_key=key, action_index=0, index_map=index_map,
+                    source_key=key,
+                    action_index=0,
+                    index_map=index_map,
                     output_lookup=output_lookup,
                     ordered_output_chains=ordered_output_chains,
-                    asu_chain_count=asu_chain_count, preexpanded=True,
+                    asu_chain_count=asu_chain_count,
+                    preexpanded=True,
                 )
                 if coordinate is not None:
                     observed.append(coordinate)
@@ -652,9 +633,7 @@ def _component_runtime_copies(
                     "Runtime motif group member declares no source components"
                 )
             residue_ids = {_component(str(value)) for value in components}
-            member_keys = [
-                key for key in atom_keys if (key[0], key[1]) in residue_ids
-            ]
+            member_keys = [key for key in atom_keys if (key[0], key[1]) in residue_ids]
             if not member_keys:
                 raise ValueError(
                     "Runtime motif group member matched no selected source "
@@ -677,9 +656,7 @@ def _component_runtime_copies(
             )
             for key in member_keys:
                 source_coordinate = source_lookup[key]
-                expected.append(
-                    source_coordinate @ matrix[:3, :3].T + matrix[:3, 3]
-                )
+                expected.append(source_coordinate @ matrix[:3, :3].T + matrix[:3, 3])
                 coordinate = _mapped_output_coordinate(
                     source_key=key,
                     action_index=action_index,
@@ -724,18 +701,14 @@ def audit_constraint_orbit(
     example = _single_example(input_path)
     result = _load_json(result_json_path)
     extra = example.get("extra") or {}
-    quotient_action = (
-        extra.get("symmetry_action_kind") == "stabilizer_quotient"
-    )
+    quotient_action = extra.get("symmetry_action_kind") == "stabilizer_quotient"
     runtime_diagnostics = result.get("constraint_runtime_diagnostics")
     runtime_fixed_target_rmsd: float | None = None
     runtime_fixed_target_maximum: float | None = None
     runtime_fixed_target_contract_valid = False
     if isinstance(runtime_diagnostics, dict):
         raw_rmsd = runtime_diagnostics.get("final_fixed_target_rmsd")
-        raw_maximum = runtime_diagnostics.get(
-            "final_fixed_target_maximum_error"
-        )
+        raw_maximum = runtime_diagnostics.get("final_fixed_target_maximum_error")
         if raw_rmsd is not None and raw_maximum is not None:
             runtime_fixed_target_rmsd = float(raw_rmsd)
             runtime_fixed_target_maximum = float(raw_maximum)
@@ -791,9 +764,13 @@ def audit_constraint_orbit(
         "source_protein_center_subtracted": source_center.tolist(),
         "expanded_origin_subtracted": [0.0, 0.0, 0.0],
     }
-    subset_selection = has_mobile and isinstance(example.get("select_fixed_atoms"), dict) and any(
-        str(selection).upper() != "ALL"
-        for selection in (example.get("select_fixed_atoms") or {}).values()
+    subset_selection = (
+        has_mobile
+        and isinstance(example.get("select_fixed_atoms"), dict)
+        and any(
+            str(selection).upper() != "ALL"
+            for selection in (example.get("select_fixed_atoms") or {}).values()
+        )
     )
     if has_mobile and subset_selection:
         # Native virtual slots contribute to the runtime rotation center;
@@ -814,9 +791,7 @@ def audit_constraint_orbit(
         if any(atom.residue_name not in protein_names for atom in heavy_source):
             frame_failure = "independent centering requires a standard protein source"
         else:
-            source_center = np.mean(
-                [atom.coordinate for atom in heavy_source], axis=0
-            )
+            source_center = np.mean([atom.coordinate for atom in heavy_source], axis=0)
             frame_report.update(
                 measurement="native_symmetric_protein_source_centering",
                 source_protein_center_subtracted=source_center.tolist(),
@@ -909,8 +884,7 @@ def audit_constraint_orbit(
                 f"layout_count={len(preexpanded_layout)}"
             )
         asu_chain_count = sum(
-            bool(record.get("is_asu", False))
-            for record in preexpanded_layout
+            bool(record.get("is_asu", False)) for record in preexpanded_layout
         )
     elif (
         len(order) != multiplicity
@@ -955,11 +929,13 @@ def audit_constraint_orbit(
             frame_failure = "independent origin-strategy reconstruction is unavailable"
             origin = np.zeros(3)
         else:
-            origin = np.concatenate([
-                coordinates
-                for _, copies in component_inputs
-                for coordinates in copies[0]
-            ]).mean(axis=0)
+            origin = np.concatenate(
+                [
+                    coordinates
+                    for _, copies in component_inputs
+                    for coordinates in copies[0]
+                ]
+            ).mean(axis=0)
         frame_report["expanded_origin_subtracted"] = origin.tolist()
         for _, copies in component_inputs:
             for coordinates in copies[0]:
@@ -976,12 +952,12 @@ def audit_constraint_orbit(
         frame_report["failure"] = frame_failure
 
     component_reports = []
-    for ((
+    for (
         component_id,
         atom_keys,
         mobility_mode,
         constraint_orbit_id,
-    ), copies) in component_inputs:
+    ), copies in component_inputs:
         if mobility_mode not in {"fixed", "orbit_rigid"}:
             raise ValueError(
                 f"Unsupported fixed-component mobility mode {mobility_mode!r}"
@@ -1012,9 +988,7 @@ def audit_constraint_orbit(
             expected_joint = np.concatenate(expected_copies, axis=0)
             observed_joint = np.concatenate(observed_copies, axis=0)
             aligned_joint = _kabsch_align(observed_joint, expected_joint)
-            deviations = np.linalg.norm(
-                aligned_joint - expected_joint, axis=-1
-            )
+            deviations = np.linalg.norm(aligned_joint - expected_joint, axis=-1)
             joint_rmsd = _rmsd(aligned_joint, expected_joint)
             joint_maximum = float(np.max(deviations))
             distance_matrix_rmsd = _pairwise_distance_matrix_rmsd(
@@ -1023,9 +997,7 @@ def audit_constraint_orbit(
             )
             per_copy_rmsd = [
                 _rmsd(_kabsch_align(observed, expected), expected)
-                for observed, expected in zip(
-                    observed_copies, expected_copies
-                )
+                for observed, expected in zip(observed_copies, expected_copies)
             ]
         geometry_contract = (
             "complete_orbit_joint_rigid"
@@ -1056,11 +1028,7 @@ def audit_constraint_orbit(
             joint_maximum = float(runtime_fixed_target_maximum)
             distance_matrix_rmsd = 0.0
             acceptance_reference = "runtime_fixed_target"
-        acceptance_rmsd = (
-            joint_rmsd
-            if mobility_mode == "fixed"
-            else max(per_copy_rmsd)
-        )
+        acceptance_rmsd = joint_rmsd if mobility_mode == "fixed" else max(per_copy_rmsd)
         mobile_pose_bounds = (
             _audit_mobile_pose_bounds(
                 example=example,
@@ -1098,9 +1066,7 @@ def audit_constraint_orbit(
                 "per_copy_internal_rmsd": per_copy_rmsd,
                 "acceptance_rmsd": acceptance_rmsd,
                 "acceptance_reference": acceptance_reference,
-                "legacy_reference_joint_orbit_rmsd": (
-                    legacy_reference_joint_rmsd
-                ),
+                "legacy_reference_joint_orbit_rmsd": (legacy_reference_joint_rmsd),
                 "legacy_reference_joint_orbit_maximum_error": (
                     legacy_reference_joint_maximum
                 ),
@@ -1114,12 +1080,10 @@ def audit_constraint_orbit(
         component["passed"] for component in component_reports
     )
     expected_count = sum(
-        int(component["expected_heavy_atoms"])
-        for component in component_reports
+        int(component["expected_heavy_atoms"]) for component in component_reports
     )
     matched = sum(
-        int(component["matched_heavy_atoms"])
-        for component in component_reports
+        int(component["matched_heavy_atoms"]) for component in component_reports
     )
     completeness = matched / expected_count if expected_count else 0.0
 
@@ -1166,20 +1130,14 @@ def audit_constraint_orbit(
                 runtime_fixed_target_contract_valid
             ),
             "runtime_fixed_target_rmsd": runtime_fixed_target_rmsd,
-            "runtime_fixed_target_maximum_error": (
-                runtime_fixed_target_maximum
-            ),
+            "runtime_fixed_target_maximum_error": (runtime_fixed_target_maximum),
             "expected_heavy_atoms": expected_count,
             "matched_heavy_atoms": matched,
             "atom_completeness": completeness,
             "joint_orbit_rmsd": maximum("joint_orbit_rmsd"),
             "maximum_acceptance_rmsd": maximum("acceptance_rmsd"),
-            "joint_orbit_maximum_error": maximum(
-                "joint_orbit_maximum_error"
-            ),
-            "orbit_distance_matrix_rmsd": maximum(
-                "orbit_distance_matrix_rmsd"
-            ),
+            "joint_orbit_maximum_error": maximum("joint_orbit_maximum_error"),
+            "orbit_distance_matrix_rmsd": maximum("orbit_distance_matrix_rmsd"),
             "maximum_per_copy_internal_rmsd": max(per_copy_rmsd),
             "per_copy_internal_rmsd": per_copy_rmsd,
             "constraint_components": component_reports,
@@ -1190,8 +1148,7 @@ def audit_constraint_orbit(
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=(
-            "Audit fixed components modulo one common rigid transform per "
-            "component."
+            "Audit fixed components modulo one common rigid transform per " "component."
         )
     )
     parser.add_argument("--compiled-input", required=True, type=Path)
@@ -1215,13 +1172,9 @@ def main() -> None:
     )
     summary = report["summary"]
     print(f"Constraint orbit audit: {'PASSED' if report['passed'] else 'FAILED'}")
+    print("maximum contract RMSD: " f"{summary['maximum_acceptance_rmsd']:.6f} A")
     print(
-        "maximum contract RMSD: "
-        f"{summary['maximum_acceptance_rmsd']:.6f} A"
-    )
-    print(
-        "orbit distance-matrix RMSD: "
-        f"{summary['orbit_distance_matrix_rmsd']:.6f} A"
+        "orbit distance-matrix RMSD: " f"{summary['orbit_distance_matrix_rmsd']:.6f} A"
     )
     print(f"report: {arguments.output.resolve()}")
     if not report["passed"] and not arguments.report_only:

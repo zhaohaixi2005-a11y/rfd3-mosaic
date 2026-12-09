@@ -78,9 +78,7 @@ def analyze_simple_architectures(
             intent.goal.subunits is not None
             and intent.goal.composition == "homomer"
             and not (
-                intent.goal.subunits.minimum
-                <= count
-                <= intent.goal.subunits.maximum
+                intent.goal.subunits.minimum <= count <= intent.goal.subunits.maximum
             )
         ):
             reasons.append(
@@ -123,12 +121,8 @@ def analyze_simple_architectures(
             orbit_actions[interface_id] = {
                 "orbit_size": orbit_size,
                 "stabilizer_order": canonical.stabilizer_order,
-                "stabilizer_transform_ids": list(
-                    canonical.stabilizer_transform_ids
-                ),
-                "coset_representative_ids": list(
-                    canonical.coset_representative_ids
-                ),
+                "stabilizer_transform_ids": list(canonical.stabilizer_transform_ids),
+                "coset_representative_ids": list(canonical.coset_representative_ids),
                 "subgroup_hypothesis_count": len(hypotheses),
                 "requires_geometric_stabilizer_validation": (
                     canonical.stabilizer_order > 1
@@ -142,37 +136,26 @@ def analyze_simple_architectures(
         ]
         if intent.goal.composition == "heteromer":
             unresolved.append("heteromeric asymmetric-unit composition")
-        elif (
-            intent.goal.composition == "auto"
-            and intent.goal.subunits is not None
-        ):
+        elif intent.goal.composition == "auto" and intent.goal.subunits is not None:
             unresolved.append(
                 "physical subunit count depends on unresolved polymer-unit "
                 "ownership/composition"
             )
         if intent.goal.diameter_angstrom is not None:
-            unresolved.append(
-                "continuous pose satisfying requested assembly diameter"
-            )
+            unresolved.append("continuous pose satisfying requested assembly diameter")
         if intent.goal.cavity_diameter_angstrom is not None:
-            unresolved.append(
-                "continuous pose satisfying requested cavity diameter"
-            )
+            unresolved.append("continuous pose satisfying requested cavity diameter")
         usage_descriptions = {
-            item.use.description
-            for item in intent.interface_seeds.values()
+            item.use.description for item in intent.interface_seeds.values()
         }
         if len(usage_descriptions) > 1:
-            unresolved.append(
-                "joint compatibility of mixed interface orbit actions"
-            )
+            unresolved.append("joint compatibility of mixed interface orbit actions")
         if any(
             action["requires_geometric_stabilizer_validation"]
             for action in orbit_actions.values()
         ):
             unresolved.append(
-                "geometric invariance of supplied seeds under selected "
-                "stabilizers"
+                "geometric invariance of supplied seeds under selected " "stabilizers"
             )
         results.append(
             SimpleArchitectureHypothesis(

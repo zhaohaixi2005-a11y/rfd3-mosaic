@@ -170,8 +170,13 @@ def calculate_hbond_stats(
         input_atom_array = input_atom_array.copy()
         for annotation in ("active_donor", "active_acceptor"):
             if annotation not in input_atom_array.get_annotation_categories():
-                input_atom_array.set_annotation(annotation, np.zeros(len(input_atom_array), dtype=bool))
-        if not (np.any(input_atom_array.active_donor) or np.any(input_atom_array.active_acceptor)):
+                input_atom_array.set_annotation(
+                    annotation, np.zeros(len(input_atom_array), dtype=bool)
+                )
+        if not (
+            np.any(input_atom_array.active_donor)
+            or np.any(input_atom_array.active_acceptor)
+        ):
             continue
 
         # Select possible donors and acceptors for the model output

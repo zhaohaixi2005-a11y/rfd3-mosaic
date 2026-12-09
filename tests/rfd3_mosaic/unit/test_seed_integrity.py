@@ -43,12 +43,8 @@ class SeedIntegrityTestCase(unittest.TestCase):
             ),
         }
         self.placements = {
-            "left": FragmentPlacement(
-                "left", "X", {10: 10, 11: 11, 12: 12}
-            ),
-            "right": FragmentPlacement(
-                "right", "X", {20: 1, 21: 2, 22: 3}
-            ),
+            "left": FragmentPlacement("left", "X", {10: 10, 11: 11, 12: 12}),
+            "right": FragmentPlacement("right", "X", {20: 1, 21: 2, 22: 3}),
         }
 
     def _cyclic_output(self, perturb: float = 0.0):
@@ -106,16 +102,10 @@ class SeedIntegrityTestCase(unittest.TestCase):
                 },
             ]
         }
-        placements = infer_fragment_placements(
-            mapping, {"B1": "A1", "C1": "A10"}
-        )
+        placements = infer_fragment_placements(mapping, {"B1": "A1", "C1": "A10"})
 
-        self.assertEqual(
-            placements["right"].output_residues_by_source, {20: 1}
-        )
-        self.assertEqual(
-            placements["left"].output_residues_by_source, {10: 10}
-        )
+        self.assertEqual(placements["right"].output_residues_by_source, {20: 1})
+        self.assertEqual(placements["left"].output_residues_by_source, {10: 10})
 
     def test_infers_more_than_two_indexed_fragments(self):
         mapping = {
@@ -178,9 +168,7 @@ class SeedIntegrityTestCase(unittest.TestCase):
 
         self.assertFalse(report["passed"])
         failed = next(
-            pair
-            for pair in report["seed_pairs"]
-            if pair["right_chain"] == "B"
+            pair for pair in report["seed_pairs"] if pair["right_chain"] == "B"
         )
         self.assertIn("ca_rmsd", failed["failed_checks"])
 
@@ -210,9 +198,7 @@ class SeedIntegrityTestCase(unittest.TestCase):
         )
 
         self.assertTrue(report["passed"])
-        self.assertEqual(
-            report["audit"], "rfd3_mosaic.multi_interface_seed_integrity"
-        )
+        self.assertEqual(report["audit"], "rfd3_mosaic.multi_interface_seed_integrity")
         self.assertEqual(report["summary"]["interface_seeds"], 2)
         self.assertEqual(report["summary"]["passed_interface_seeds"], 2)
         self.assertEqual(report["summary"]["seed_pairs"], 6)

@@ -153,9 +153,7 @@ def enumerate_cyclic_relation_compatibility(
     space = search_space or CyclicRelationSearchSpace()
     measured_angle = _principal_rotation_angle(transform[:3, :3])
     if measured_angle <= 1e-8:
-        raise ValueError(
-            "Identity-like relations do not determine a cyclic subgroup"
-        )
+        raise ValueError("Identity-like relations do not determine a cyclic subgroup")
     axis, axis_point, screw, fit_residual = _rotation_axis_line(transform)
     hypotheses: list[RelationCompatibilityHypothesis] = []
     evaluated = 0
@@ -168,9 +166,7 @@ def enumerate_cyclic_relation_compatibility(
             seen_classes.add(offset_class)
             evaluated += 1
             expected_angle = _expected_principal_angle(order, offset)
-            angle_error_deg = float(
-                np.degrees(abs(measured_angle - expected_angle))
-            )
+            angle_error_deg = float(np.degrees(abs(measured_angle - expected_angle)))
             subgroup_order = order // gcd(order, offset)
             subgroup_index = order // subgroup_order
             closure = np.linalg.matrix_power(transform, subgroup_order)
@@ -212,12 +208,8 @@ def enumerate_cyclic_relation_compatibility(
                     relation_generates_complete_group=subgroup_index == 1,
                     axis=tuple(float(value) for value in axis),
                     axis_point=tuple(float(value) for value in axis_point),
-                    measured_principal_angle_deg=float(
-                        np.degrees(measured_angle)
-                    ),
-                    expected_principal_angle_deg=float(
-                        np.degrees(expected_angle)
-                    ),
+                    measured_principal_angle_deg=float(np.degrees(measured_angle)),
+                    expected_principal_angle_deg=float(np.degrees(expected_angle)),
                     angle_error_deg=angle_error_deg,
                     screw_translation=screw,
                     axis_line_fit_residual=fit_residual,

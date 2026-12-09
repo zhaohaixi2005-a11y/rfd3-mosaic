@@ -93,10 +93,7 @@ class CentralMotifProbeTestCase(unittest.TestCase):
                 {"fixed_motif"},
             )
             self.assertEqual(
-                [
-                    group["members"][0]["sym_transform_id"]
-                    for group in groups
-                ],
+                [group["members"][0]["sym_transform_id"] for group in groups],
                 [0, 1, 2],
             )
             orbit = example["extra"]["motif_constraint_orbits"][0]
@@ -127,13 +124,9 @@ class CentralMotifProbeTestCase(unittest.TestCase):
                 fixed_selector="B1-31",
                 use_declared_frames=False,
             )
-            example = json.loads(output_path.read_text())[
-                "central_motif_c3_probe"
-            ]
+            example = json.loads(output_path.read_text())["central_motif_c3_probe"]
 
-            self.assertFalse(
-                example["symmetry"]["use_declared_frames"]
-            )
+            self.assertFalse(example["symmetry"]["use_declared_frames"])
 
     def test_rejects_invalid_lengths_and_selector(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

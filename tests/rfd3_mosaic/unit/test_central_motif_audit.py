@@ -37,12 +37,16 @@ class CentralMotifAuditTestCase(unittest.TestCase):
     def test_enumerated_fixed_residues_preserve_gaps_and_audit_selected_atoms(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / "source.cif").write_text(MMCIF_HEADER + "\n".join(
-                f"ATOM C CA ALA A {i} {i} A {float(i)} 0.0 0.0 1"
-                for i in (1, 2, 3)
-            ) + "\n#\n")
+            (root / "source.cif").write_text(
+                MMCIF_HEADER
+                + "\n".join(
+                    f"ATOM C CA ALA A {i} {i} A {float(i)} 0.0 0.0 1" for i in (1, 2, 3)
+                )
+                + "\n#\n"
+            )
             example = {
-                "input": "source.cif", "select_fixed_atoms": {"A1,A3": "ALL"},
+                "input": "source.cif",
+                "select_fixed_atoms": {"A1,A3": "ALL"},
                 "extra": {
                     "symmetry_multiplicity": 2,
                     "registry_transform_order": ["C2:e", "C2:r1"],
@@ -53,16 +57,22 @@ class CentralMotifAuditTestCase(unittest.TestCase):
                 },
             }
             (root / "input.json").write_text(json.dumps({"case": example}))
-            (root / "result.json").write_text(json.dumps({
-                "diffused_index_map": {f"A{i}": f"A{i}" for i in (1, 2, 3)}
-            }))
+            (root / "result.json").write_text(
+                json.dumps(
+                    {"diffused_index_map": {f"A{i}": f"A{i}" for i in (1, 2, 3)}}
+                )
+            )
             lines = [
                 f"ATOM C CA ALA {chain} {i} {i} {chain} {sign * (20 if i == 2 else i)} 0.0 0.0 1"
-                for chain, sign in (("A", 1), ("B", -1)) for i in (1, 2, 3)
+                for chain, sign in (("A", 1), ("B", -1))
+                for i in (1, 2, 3)
             ]
             structure = root / "result.cif"
             structure.write_text(MMCIF_HEADER + "\n".join(lines) + "\n#\n")
-            arguments = {"compiled_input": root / "input.json", "result_json": root / "result.json"}
+            arguments = {
+                "compiled_input": root / "input.json",
+                "result_json": root / "result.json",
+            }
             report = audit_constraint_orbit(**arguments)
             self.assertTrue(report["passed"])
             self.assertEqual(report["summary"]["matched_heavy_atoms"], 4)
@@ -72,9 +82,9 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             self.assertFalse(audit_constraint_orbit(**arguments)["passed"])
             # A truncated source must not reduce the denominator and pass.
             source = root / "source.cif"
-            source.write_text(source.read_text().replace(
-                "ATOM C CA ALA A 1 1 A 1.0 0.0 0.0 1\n", ""
-            ))
+            source.write_text(
+                source.read_text().replace("ATOM C CA ALA A 1 1 A 1.0 0.0 0.0 1\n", "")
+            )
             with self.assertRaisesRegex(ValueError, "missing from source"):
                 audit_constraint_orbit(**arguments)
 
@@ -89,41 +99,71 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             coordinates = {"A1": (1, 0), "A3": (3, -1), "B1": (-1, 0), "B3": (-3, 1)}
 
             def write_structure(path, points):
-                path.write_text(MMCIF_HEADER + "\n".join(
-                    f"ATOM {element} {name} ALA {key[0]} {key[1:]} {key[1:]} {key[0]} {x + dx} {y + dy} {dz} 1"
-                    for key, (x, y) in points.items()
-                    for name, element, dx, dy, dz in (
-                        ("CA", "C", 0.0, 0.0, 0.0),
-                        ("N", "N", 0.2, 0.3, 0.4),
+                path.write_text(
+                    MMCIF_HEADER
+                    + "\n".join(
+                        f"ATOM {element} {name} ALA {key[0]} {key[1:]} {key[1:]} {key[0]} {x + dx} {y + dy} {dz} 1"
+                        for key, (x, y) in points.items()
+                        for name, element, dx, dy, dz in (
+                            ("CA", "C", 0.0, 0.0, 0.0),
+                            ("N", "N", 0.2, 0.3, 0.4),
+                        )
                     )
-                ) + "\n#\n")
+                    + "\n#\n"
+                )
 
             write_structure(root / "source.cif", coordinates)
             groups = [
-                {"group_id": "g0", "constraint_orbit_id": "interface", "members": [
-                    {"src_components": ["A1"], "sym_transform_id": 0},
-                    {"src_components": ["B3"], "sym_transform_id": 1},
-                ]},
-                {"group_id": "g1", "constraint_orbit_id": "interface", "members": [
-                    {"src_components": ["B1"], "sym_transform_id": 1},
-                    {"src_components": ["A3"], "sym_transform_id": 0},
-                ]},
+                {
+                    "group_id": "g0",
+                    "constraint_orbit_id": "interface",
+                    "members": [
+                        {"src_components": ["A1"], "sym_transform_id": 0},
+                        {"src_components": ["B3"], "sym_transform_id": 1},
+                    ],
+                },
+                {
+                    "group_id": "g1",
+                    "constraint_orbit_id": "interface",
+                    "members": [
+                        {"src_components": ["B1"], "sym_transform_id": 1},
+                        {"src_components": ["A3"], "sym_transform_id": 0},
+                    ],
+                },
             ]
-            orbit = {"constraint_orbit_id": "interface", "source_components": ["A1", "A3"],
-                     "group_ids": ["g0", "g1"], "mobility_mode": "orbit_rigid",
-                     "max_translation": 3.0, "max_rotation_deg": 10.0}
-            example = {"input": "source.cif", "select_fixed_atoms": {"A1,A3": "ALL", "B1,B3": "ALL"},
-                       "extra": {"symmetry_multiplicity": 2,
-                                 "preexpanded_chain_layout": [{"is_asu": True}, {"is_asu": False}],
-                                 "registry_transform_order": ["e", "r"],
-                                 "registry_transform_matrices": {"e": np.eye(4).tolist(), "r": np.diag([-1., -1., 1., 1.]).tolist()},
-                                 "motif_constraint_groups": groups, "motif_constraint_orbits": [orbit]}}
+            orbit = {
+                "constraint_orbit_id": "interface",
+                "source_components": ["A1", "A3"],
+                "group_ids": ["g0", "g1"],
+                "mobility_mode": "orbit_rigid",
+                "max_translation": 3.0,
+                "max_rotation_deg": 10.0,
+            }
+            example = {
+                "input": "source.cif",
+                "select_fixed_atoms": {"A1,A3": "ALL", "B1,B3": "ALL"},
+                "extra": {
+                    "symmetry_multiplicity": 2,
+                    "preexpanded_chain_layout": [{"is_asu": True}, {"is_asu": False}],
+                    "registry_transform_order": ["e", "r"],
+                    "registry_transform_matrices": {
+                        "e": np.eye(4).tolist(),
+                        "r": np.diag([-1.0, -1.0, 1.0, 1.0]).tolist(),
+                    },
+                    "motif_constraint_groups": groups,
+                    "motif_constraint_orbits": [orbit],
+                },
+            }
             compiled = root / "input.json"
             compiled.write_text(json.dumps({"case": example}))
             result = root / "result.json"
-            result.write_text(json.dumps({"diffused_index_map": {key: key for key in coordinates}}))
-            moved = {key: (x + (2 if key in {"A1", "B3"} else -2), y)
-                     for key, (x, y) in coordinates.items()}
+            result.write_text(
+                json.dumps({"diffused_index_map": {key: key for key in coordinates}})
+            )
+            moved = {
+                key: (x + (2 if key in {"A1", "B3"} else -2), y)
+                for key, (x, y) in coordinates.items()
+            }
             write_structure(root / "result.cif", moved)
             arguments = {"compiled_input": compiled, "result_json": result}
             report = audit_constraint_orbit(**arguments)
@@ -152,9 +192,7 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             observed[:, None, :] - observed[None, :, :],
             axis=-1,
         )
-        dense = float(
-            np.sqrt(np.mean((observed_distances - expected_distances) ** 2))
-        )
+        dense = float(np.sqrt(np.mean((observed_distances - expected_distances) ** 2)))
 
         blockwise = _pairwise_distance_matrix_rmsd(
             expected,
@@ -198,8 +236,7 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             root = Path(temporary)
             source = root / "source.cif"
             source.write_text(
-                MMCIF_HEADER
-                + "ATOM C CA ALA B 1 211 B 1.0 0.0 0.0 1\n#\n",
+                MMCIF_HEADER + "ATOM C CA ALA B 1 211 B 1.0 0.0 0.0 1\n#\n",
                 encoding="utf-8",
             )
             probe = root / "rfd3_input.json"
@@ -257,9 +294,7 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             self.assertTrue(report["passed"])
             self.assertEqual(report["summary"]["matched_heavy_atoms"], 2)
             self.assertEqual(report["summary"]["joint_orbit_rmsd"], 0.0)
-            self.assertNotIn(
-                "joint_coordinate_maximum_error", report["summary"]
-            )
+            self.assertNotIn("joint_coordinate_maximum_error", report["summary"])
 
             generic = audit_constraint_orbit(
                 compiled_input=probe,
@@ -329,9 +364,7 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             )
             result_json = root / "result.json"
             result_json.write_text(
-                json.dumps(
-                    {"diffused_index_map": {"B1": "A2", "C1": "A3"}}
-                ),
+                json.dumps({"diffused_index_map": {"B1": "A2", "C1": "A3"}}),
                 encoding="utf-8",
             )
             result_structure = root / "result.cif"
@@ -452,9 +485,7 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             )
             result_json = root / "result.json"
             result_json.write_text(
-                json.dumps(
-                    {"diffused_index_map": {"A1": "E2", "F1": "F3"}}
-                ),
+                json.dumps({"diffused_index_map": {"A1": "E2", "F1": "F3"}}),
                 encoding="utf-8",
             )
             result_structure = root / "result.cif"
@@ -500,8 +531,7 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             root = Path(temporary)
             source = root / "source.cif"
             source.write_text(
-                MMCIF_HEADER
-                + "ATOM C CA ALA A 1 1 A 1.0 0.0 0.0 1\n#\n",
+                MMCIF_HEADER + "ATOM C CA ALA A 1 1 A 1.0 0.0 0.0 1\n#\n",
                 encoding="utf-8",
             )
             identity = [
@@ -667,9 +697,7 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             probe.write_text(json.dumps(payload), encoding="utf-8")
             result_json = root / "result.json"
             result_json.write_text(
-                json.dumps(
-                    {"diffused_index_map": {"B1": "A2", "C1": "A3"}}
-                ),
+                json.dumps({"diffused_index_map": {"B1": "A2", "C1": "A3"}}),
                 encoding="utf-8",
             )
             result_structure = root / "result.cif"
@@ -696,9 +724,7 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             self.assertEqual(
                 [
                     item["joint_orbit_rmsd"]
-                    for item in independent["summary"][
-                        "constraint_components"
-                    ]
+                    for item in independent["summary"]["constraint_components"]
                 ],
                 [0.0, 0.0],
             )
@@ -764,9 +790,7 @@ class CentralMotifAuditTestCase(unittest.TestCase):
             probe.write_text(json.dumps(payload), encoding="utf-8")
             result_json = root / "result.json"
             result_json.write_text(
-                json.dumps(
-                    {"diffused_index_map": {"B1": "A2", "B2": "A3"}}
-                ),
+                json.dumps({"diffused_index_map": {"B1": "A2", "B2": "A3"}}),
                 encoding="utf-8",
             )
             result_structure = root / "result.cif"
@@ -819,25 +843,32 @@ class IndependentMobilePoseBoundsTestCase(unittest.TestCase):
             ):
                 points[(chain, residue, atom)] = np.asarray(
                     (sign * xyz[0], sign * xyz[1], xyz[2])
-                    if not collinear else (sign * xyz[0], 0.0, 0.0)
+                    if not collinear
+                    else (sign * xyz[0], 0.0, 0.0)
                 )
         groups = (("A1", "B3"), ("B1", "A3"))
 
         def write(path, coordinates):
-            path.write_text(MMCIF_HEADER + "\n".join(
-                f"ATOM {atom[0]} {atom} ALA {chain} {residue} {residue} "
-                f"{chain} {xyz[0]:.9f} {xyz[1]:.9f} {xyz[2]:.9f} 1"
-                for (chain, residue, atom), xyz in coordinates.items()
-            ) + "\n#\n")
+            path.write_text(
+                MMCIF_HEADER
+                + "\n".join(
+                    f"ATOM {atom[0]} {atom} ALA {chain} {residue} {residue} "
+                    f"{chain} {xyz[0]:.9f} {xyz[1]:.9f} {xyz[2]:.9f} 1"
+                    for (chain, residue, atom), xyz in coordinates.items()
+                )
+                + "\n#\n"
+            )
 
         write(root / "source.cif", points)
         moved = dict(points)
         angle = np.radians(rotation)
-        matrix = np.asarray([
-            [np.cos(angle), -np.sin(angle), 0.0],
-            [np.sin(angle), np.cos(angle), 0.0],
-            [0.0, 0.0, 1.0],
-        ])
+        matrix = np.asarray(
+            [
+                [np.cos(angle), -np.sin(angle), 0.0],
+                [np.sin(angle), np.cos(angle), 0.0],
+                [0.0, 0.0, 1.0],
+            ]
+        )
         for index, residues in enumerate(groups):
             keys = [key for key in points if f"{key[0]}{key[1]}" in residues]
             center = np.asarray([points[key] for key in keys]).mean(axis=0)
@@ -846,10 +877,14 @@ class IndependentMobilePoseBoundsTestCase(unittest.TestCase):
                 moved[key] = (points[key] - center) @ matrix.T + center + shift
         write(root / "result.cif", moved)
         orbit = {
-            "constraint_orbit_id": "joint", "coupling_group_id": "seed",
-            "source_components": ["A1", "A3"], "group_ids": ["g0", "g1"],
-            "mobility_mode": "orbit_rigid", "mobility_subspace": "bounded_se3",
-            "max_translation": 3.0, "max_rotation_deg": 10.0,
+            "constraint_orbit_id": "joint",
+            "coupling_group_id": "seed",
+            "source_components": ["A1", "A3"],
+            "group_ids": ["g0", "g1"],
+            "mobility_mode": "orbit_rigid",
+            "mobility_subspace": "bounded_se3",
+            "max_translation": 3.0,
+            "max_rotation_deg": 10.0,
         }
         example = {
             "input": "source.cif",
@@ -860,14 +895,21 @@ class IndependentMobilePoseBoundsTestCase(unittest.TestCase):
                 "registry_transform_order": ["C2:e", "C2:r1"],
                 "registry_transform_matrices": {
                     "C2:e": np.eye(4).tolist(),
-                    "C2:r1": np.diag([-1., -1., 1., 1.]).tolist(),
+                    "C2:r1": np.diag([-1.0, -1.0, 1.0, 1.0]).tolist(),
                 },
                 "motif_constraint_orbits": [orbit],
                 "motif_constraint_groups": [
-                    {"group_id": f"g{index}", "constraint_orbit_id": "joint",
-                     "members": [{"src_components": [residue],
-                                  "sym_transform_id": int(residue[0] == "B")}
-                                 for residue in residues]}
+                    {
+                        "group_id": f"g{index}",
+                        "constraint_orbit_id": "joint",
+                        "members": [
+                            {
+                                "src_components": [residue],
+                                "sym_transform_id": int(residue[0] == "B"),
+                            }
+                            for residue in residues
+                        ],
+                    }
                     for index, residues in enumerate(groups)
                 ],
             },
@@ -875,12 +917,21 @@ class IndependentMobilePoseBoundsTestCase(unittest.TestCase):
         compiled = root / "input.json"
         compiled.write_text(json.dumps({"case": example}))
         result = root / "result.json"
-        result.write_text(json.dumps({
-            "diffused_index_map": {f"{c}{r}": f"{c}{r}" for c, r, _ in points},
-            "motif_mobility_diagnostics": {"orbits": [{
-                "translation_norms": [0.0], "rotation_degrees": [0.0],
-            }]},
-        }))
+        result.write_text(
+            json.dumps(
+                {
+                    "diffused_index_map": {f"{c}{r}": f"{c}{r}" for c, r, _ in points},
+                    "motif_mobility_diagnostics": {
+                        "orbits": [
+                            {
+                                "translation_norms": [0.0],
+                                "rotation_degrees": [0.0],
+                            }
+                        ]
+                    },
+                }
+            )
+        )
         return {"compiled_input": compiled, "result_json": result}, example
 
     def test_complete_joint_translation_exceeding_bounds_rejects_stale_log(self):
@@ -915,27 +966,37 @@ class IndependentMobilePoseBoundsTestCase(unittest.TestCase):
                     ]
                     for copy in measured["copies"]:
                         self.assertLess(copy["translation_norm_angstrom"], 1e-8)
-                        self.assertAlmostEqual(copy["rotation_degrees"], angle, places=7)
+                        self.assertAlmostEqual(
+                            copy["rotation_degrees"], angle, places=7
+                        )
 
     def test_explicit_serialization_tolerances_at_both_boundaries(self):
         with tempfile.TemporaryDirectory() as temporary:
             for translation, rotation, passed in (
-                (3.0, 10.0, True), (3.0019, 10.019, True),
-                (3.0021, 10.0, False), (3.0, 10.021, False),
+                (3.0, 10.0, True),
+                (3.0019, 10.019, True),
+                (3.0021, 10.0, False),
+                (3.0, 10.021, False),
             ):
                 with self.subTest(translation=translation, rotation=rotation):
                     arguments, _ = self._case(
                         Path(temporary), translation=translation, rotation=rotation
                     )
-                    self.assertEqual(audit_constraint_orbit(**arguments)["passed"], passed)
+                    self.assertEqual(
+                        audit_constraint_orbit(**arguments)["passed"], passed
+                    )
 
     def test_missing_invalid_or_nonfinite_bounds_fail_closed(self):
         with tempfile.TemporaryDirectory() as temporary:
             for key, value in (
-                ("max_translation", "missing"), ("max_rotation_deg", "missing"),
-                ("max_translation", float("nan")), ("max_rotation_deg", float("inf")),
-                ("max_translation", True), ("max_translation", -1.0),
-                ("max_rotation_deg", 181.0), ("max_rotation_deg", None),
+                ("max_translation", "missing"),
+                ("max_rotation_deg", "missing"),
+                ("max_translation", float("nan")),
+                ("max_rotation_deg", float("inf")),
+                ("max_translation", True),
+                ("max_translation", -1.0),
+                ("max_rotation_deg", 181.0),
+                ("max_rotation_deg", None),
             ):
                 with self.subTest(key=key, value=value):
                     arguments, example = self._case(Path(temporary))
@@ -944,7 +1005,9 @@ class IndependentMobilePoseBoundsTestCase(unittest.TestCase):
                         orbit.pop(key)
                     else:
                         orbit[key] = value
-                    arguments["compiled_input"].write_text(json.dumps({"case": example}))
+                    arguments["compiled_input"].write_text(
+                        json.dumps({"case": example})
+                    )
                     self.assertFalse(audit_constraint_orbit(**arguments)["passed"])
 
     def test_explicit_null_rotation_bound_freezes_radial_rotation(self):
@@ -954,8 +1017,12 @@ class IndependentMobilePoseBoundsTestCase(unittest.TestCase):
                     arguments, example = self._case(Path(temporary), rotation=angle)
                     orbit = example["extra"]["motif_constraint_orbits"][0]
                     orbit.update(mobility_subspace="radial", max_rotation_deg=None)
-                    arguments["compiled_input"].write_text(json.dumps({"case": example}))
-                    self.assertEqual(audit_constraint_orbit(**arguments)["passed"], passed)
+                    arguments["compiled_input"].write_text(
+                        json.dumps({"case": example})
+                    )
+                    self.assertEqual(
+                        audit_constraint_orbit(**arguments)["passed"], passed
+                    )
 
     def test_collinear_joint_cannot_certify_rotation_bound(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -965,7 +1032,9 @@ class IndependentMobilePoseBoundsTestCase(unittest.TestCase):
             measured = report["summary"]["constraint_components"][0][
                 "independent_mobile_pose_bounds"
             ]
-            self.assertTrue(all("underdetermined" in c["failure"] for c in measured["copies"]))
+            self.assertTrue(
+                all("underdetermined" in c["failure"] for c in measured["copies"])
+            )
 
     def test_fullnoise_native_source_centering_and_partial_declared_frame(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -989,7 +1058,9 @@ class IndependentMobilePoseBoundsTestCase(unittest.TestCase):
                                 fields[10] = str(float(fields[10]) - 0.25)
                                 lines[index] = " ".join(fields)
                         (root / "result.cif").write_text("\n".join(lines) + "\n")
-                    arguments["compiled_input"].write_text(json.dumps({"case": example}))
+                    arguments["compiled_input"].write_text(
+                        json.dumps({"case": example})
+                    )
                     report = audit_constraint_orbit(**arguments)
                     self.assertTrue(report["passed"])
                     measured = report["summary"]["constraint_components"][0][
@@ -1033,8 +1104,12 @@ class IndependentMobilePoseBoundsTestCase(unittest.TestCase):
                         orbit.pop("source_components")
                     else:
                         orbit["source_components"] = malformed
-                    arguments["compiled_input"].write_text(json.dumps({"case": example}))
-                    with self.assertRaisesRegex(ValueError, "metadata is malformed|no source atoms"):
+                    arguments["compiled_input"].write_text(
+                        json.dumps({"case": example})
+                    )
+                    with self.assertRaisesRegex(
+                        ValueError, "metadata is malformed|no source atoms"
+                    ):
                         audit_constraint_orbit(**arguments)
 
 

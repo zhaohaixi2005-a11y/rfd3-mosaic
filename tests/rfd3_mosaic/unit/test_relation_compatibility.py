@@ -40,9 +40,7 @@ class RelationCompatibilityTestCase(unittest.TestCase):
 
         report = enumerate_cyclic_relation_compatibility(transform)
         hypothesis = next(
-            item
-            for item in report.compatible_relations
-            if item.proposed_group == "C5"
+            item for item in report.compatible_relations if item.proposed_group == "C5"
         )
 
         np.testing.assert_allclose(
@@ -60,9 +58,7 @@ class RelationCompatibilityTestCase(unittest.TestCase):
         transform = build_cyclic_registry(3).transform("C3:r1")
 
         forward = enumerate_cyclic_relation_compatibility(transform)
-        inverse = enumerate_cyclic_relation_compatibility(
-            invert_transform(transform)
-        )
+        inverse = enumerate_cyclic_relation_compatibility(invert_transform(transform))
 
         self.assertEqual(
             [item.id for item in forward.compatible_relations],

@@ -72,8 +72,7 @@ def main() -> None:
     print(f"Central motif audit: {'PASSED' if report['passed'] else 'FAILED'}")
     print(f"joint orbit RMSD: {summary['joint_orbit_rmsd']:.6f} A")
     print(
-        "orbit distance-matrix RMSD: "
-        f"{summary['orbit_distance_matrix_rmsd']:.6f} A"
+        "orbit distance-matrix RMSD: " f"{summary['orbit_distance_matrix_rmsd']:.6f} A"
     )
     print(f"report: {arguments.output.resolve()}")
     if not report["passed"] and not arguments.report_only:

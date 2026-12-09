@@ -19,12 +19,22 @@ class ExperimentWorkerMultiInputTestCase(unittest.TestCase):
     def test_dispatch_preflight_preserves_control_mode_and_compiler_mobility(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "input.json"
-            path.write_text(json.dumps({"design": {"extra": {
-                "motif_constraint_orbits": [{
-                    "mobility_mode": "orbit_rigid",
-                    "mobility_proposal": "denoiser_fit",
-                }],
-            }}}))
+            path.write_text(
+                json.dumps(
+                    {
+                        "design": {
+                            "extra": {
+                                "motif_constraint_orbits": [
+                                    {
+                                        "mobility_mode": "orbit_rigid",
+                                        "mobility_proposal": "denoiser_fit",
+                                    }
+                                ],
+                            }
+                        }
+                    }
+                )
+            )
             sampling = {
                 "execution_backend": "local_neighbourhood",
                 "sampler": {
@@ -97,9 +107,7 @@ class ExperimentWorkerMultiInputTestCase(unittest.TestCase):
                 "failure_reasons": [],
             }
             manifest.write_text(
-                json.dumps(
-                    {"validation": {"assembly_pose_feasibility": report}}
-                ),
+                json.dumps({"validation": {"assembly_pose_feasibility": report}}),
                 encoding="utf-8",
             )
 
@@ -111,9 +119,7 @@ class ExperimentWorkerMultiInputTestCase(unittest.TestCase):
             report["passed"] = False
             report["failure_reasons"] = ["bad cyclic wedge"]
             manifest.write_text(
-                json.dumps(
-                    {"validation": {"assembly_pose_feasibility": report}}
-                ),
+                json.dumps({"validation": {"assembly_pose_feasibility": report}}),
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "bad cyclic wedge"):
@@ -148,9 +154,7 @@ class ExperimentWorkerMultiInputTestCase(unittest.TestCase):
                 ],
             }
             manifest.write_text(
-                json.dumps(
-                    {"validation": {"assembly_pose_feasibility": report}}
-                ),
+                json.dumps({"validation": {"assembly_pose_feasibility": report}}),
                 encoding="utf-8",
             )
 

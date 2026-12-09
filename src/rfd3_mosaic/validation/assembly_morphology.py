@@ -69,18 +69,14 @@ def _normalize_transforms(
     for index, raw_transform in enumerate(transforms):
         transform = np.asarray(raw_transform, dtype=float)
         if transform.shape != (4, 4) or not np.isfinite(transform).all():
-            raise ValueError(
-                f"Symmetry transform {index} must be a finite 4x4 matrix"
-            )
+            raise ValueError(f"Symmetry transform {index} must be a finite 4x4 matrix")
         rotation = transform[:3, :3]
         if not np.allclose(
             rotation.T @ rotation,
             np.eye(3),
             atol=1.0e-6,
         ) or not np.isclose(np.linalg.det(rotation), 1.0, atol=1.0e-6):
-            raise ValueError(
-                f"Symmetry transform {index} is not a proper rotation"
-            )
+            raise ValueError(f"Symmetry transform {index} is not a proper rotation")
         if not np.allclose(
             transform[3],
             np.asarray((0.0, 0.0, 0.0, 1.0)),
@@ -123,13 +119,7 @@ def _common_fixed_point(
     target = np.concatenate(targets)
     center, _, rank, _ = np.linalg.lstsq(matrix, target, rcond=None)
     residuals = [
-        float(
-            np.linalg.norm(
-                transform[:3, :3] @ center
-                + transform[:3, 3]
-                - center
-            )
-        )
+        float(np.linalg.norm(transform[:3, :3] @ center + transform[:3, 3] - center))
         for transform in transforms
     ]
     maximum_residual = max(residuals, default=0.0)
@@ -189,8 +179,7 @@ def _selected_coordinates(
     selected = [
         np.asarray(atom.coordinate, dtype=float)
         for atom in atoms
-        if atom.record_type == "ATOM"
-        and atom.atom_name.upper() == atom_name.upper()
+        if atom.record_type == "ATOM" and atom.atom_name.upper() == atom_name.upper()
     ]
     if not selected:
         raise ValueError(
@@ -305,9 +294,7 @@ def audit_assembly_morphology(
     try:
         transforms = _normalize_transforms(symmetry_transforms)
         coordinates = _selected_coordinates(atoms, atom_name=atom_name)
-        center, fixed_point_rank, center_residual = _common_fixed_point(
-            transforms
-        )
+        center, fixed_point_rank, center_residual = _common_fixed_point(transforms)
         axes = _unique_rotation_axes(transforms)
         if not axes:
             raise ValueError("Declared transforms contain no rotation axes")
@@ -393,39 +380,27 @@ def audit_assembly_morphology(
             2.0 * center_distribution["maximum"] if center_is_unique else None
         ),
         "minimum_highest_fold_axis_clearance": min(
-            record["radial_clearance"]["minimum"]
-            for record in highest_fold_axes
+            record["radial_clearance"]["minimum"] for record in highest_fold_axes
         ),
         "maximum_highest_fold_axis_extent": max(
-            record["radial_clearance"]["maximum"]
-            for record in highest_fold_axes
+            record["radial_clearance"]["maximum"] for record in highest_fold_axes
         ),
         "central_pore_diameter": (
-            principal["central_pore_diameter"]
-            if principal is not None
-            else None
+            principal["central_pore_diameter"] if principal is not None else None
         ),
         "central_pore_diameter_p05": (
-            principal["central_pore_diameter_p05"]
-            if principal is not None
-            else None
+            principal["central_pore_diameter_p05"] if principal is not None else None
         ),
         "outer_radial_diameter": (
-            principal["outer_radial_diameter"]
-            if principal is not None
-            else None
+            principal["outer_radial_diameter"] if principal is not None else None
         ),
         "outer_radial_diameter_p95": (
-            principal["outer_radial_diameter_p95"]
-            if principal is not None
-            else None
+            principal["outer_radial_diameter_p95"] if principal is not None else None
         ),
         "principal_axis_direction": (
             principal["direction"] if principal is not None else None
         ),
-        "principal_axis_fold": (
-            principal["fold"] if principal is not None else None
-        ),
+        "principal_axis_fold": (principal["fold"] if principal is not None else None),
     }
     criteria = [
         _criterion(

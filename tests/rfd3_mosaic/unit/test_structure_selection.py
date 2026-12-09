@@ -166,9 +166,7 @@ class StructureSelectionTestCase(unittest.TestCase):
             read_mmcif_atoms(path)
 
     def test_cif_does_not_merge_ambiguous_residue_names(self) -> None:
-        path = self._write_cif(
-            "ATOM CA . ALA A 1 1 2 3 1\nATOM N . GLY A 1 4 5 6 1"
-        )
+        path = self._write_cif("ATOM CA . ALA A 1 1 2 3 1\nATOM N . GLY A 1 4 5 6 1")
         with self.assertRaisesRegex(ValueError, "Ambiguous residue identity"):
             read_mmcif_atoms(path)
 

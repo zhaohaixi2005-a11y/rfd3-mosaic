@@ -71,33 +71,21 @@ class PoseEnsembleTestCase(unittest.TestCase):
         self.assertEqual(summary["pose_seed"], 5)
         self.assertEqual(summary["maximum_linker_endpoint_distance"], 22.0)
         self.assertEqual(summary["minimum_axis_clearance"], 8.0)
-        self.assertIsNone(
-            summary[
-                "minimum_axis_clearance_fraction_of_sampled_radius"
-            ]
-        )
+        self.assertIsNone(summary["minimum_axis_clearance_fraction_of_sampled_radius"])
         self.assertEqual(summary["maximum_axial_span"], 20.0)
-        self.assertEqual(
-            summary["maximum_axial_to_radial_aspect_ratio"], 0.625
-        )
+        self.assertEqual(summary["maximum_axial_to_radial_aspect_ratio"], 0.625)
         self.assertEqual(summary["minimum_shape_sphericity"], 0.5)
         self.assertIn("primary_orbit", summary["morphology_by_orbit"])
         self.assertEqual(
             summary["maximum_terminal_tangent_to_chord_angle_deg"],
             40.0,
         )
-        self.assertEqual(
-            summary["minimum_scaffold_chord_axis_clearance"], 7.0
-        )
-        self.assertEqual(
-            summary["minimum_scaffold_chord_fixed_atom_clearance"], 5.0
-        )
+        self.assertEqual(summary["minimum_scaffold_chord_axis_clearance"], 7.0)
+        self.assertEqual(summary["minimum_scaffold_chord_fixed_atom_clearance"], 5.0)
 
     def test_normalizes_axis_clearance_for_one_sampled_radius(self) -> None:
         manifest = {
-            "initialization_samples": {
-                "primary_seed": {"sampled_radius": 40.0}
-            },
+            "initialization_samples": {"primary_seed": {"sampled_radius": 40.0}},
             "validation": {
                 "inter_group_clashes": {
                     "total_hard_clashes": 0,
@@ -130,9 +118,7 @@ class PoseEnsembleTestCase(unittest.TestCase):
         )
 
         self.assertEqual(
-            summary[
-                "minimum_axis_clearance_fraction_of_sampled_radius"
-            ],
+            summary["minimum_axis_clearance_fraction_of_sampled_radius"],
             0.5,
         )
 
@@ -189,9 +175,7 @@ class PoseEnsembleTestCase(unittest.TestCase):
             sample_count=8,
             random_seed=1000,
         )
-        radius_units = [
-            item["primary_seed"]["radius_unit"] for item in overrides
-        ]
+        radius_units = [item["primary_seed"]["radius_unit"] for item in overrides]
         strata = sorted(int(value * 8) for value in radius_units)
 
         self.assertEqual(strata, list(range(8)))

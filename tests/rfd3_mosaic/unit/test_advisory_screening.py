@@ -105,7 +105,9 @@ class AdvisoryScreeningTestCase(unittest.TestCase):
             "advisory.scaffold.passed_peptide_geometry",
         )
 
-    def test_cross_chain_collision_is_a_contract_failure_despite_valid_seeds(self) -> None:
+    def test_cross_chain_collision_is_a_contract_failure_despite_valid_seeds(
+        self,
+    ) -> None:
         scaffold = self.report(
             "scaffold_validity_audit.json",
             {
@@ -147,7 +149,9 @@ class AdvisoryScreeningTestCase(unittest.TestCase):
         )
         self.assertIn("backbone-only", result["interpretation"])
 
-    def test_route_region_failure_is_separate_from_clash_and_segment_collision(self) -> None:
+    def test_route_region_failure_is_separate_from_clash_and_segment_collision(
+        self,
+    ) -> None:
         scaffold = self.report(
             "scaffold_validity_audit.json",
             {
@@ -180,19 +184,24 @@ class AdvisoryScreeningTestCase(unittest.TestCase):
         self.assertTrue(design.sampling.screening.retain_all_outputs)
 
     def test_unrequested_straight_route_prior_is_advice_not_contract_failure(self):
-        scaffold = self.report("scaffold_validity_audit.json", {
-            "passed": True,
-            "summary": {
-                "passed_generated_route_ownership": False,
-                "generated_route_ownership_required": False,
-                "passed_cross_chain_topology": True,
+        scaffold = self.report(
+            "scaffold_validity_audit.json",
+            {
+                "passed": True,
+                "summary": {
+                    "passed_generated_route_ownership": False,
+                    "generated_route_ownership_required": False,
+                    "passed_cross_chain_topology": True,
+                },
             },
-        })
+        )
         result = build_advisory_screening((scaffold,))
         self.assertEqual(result["contract_status"], "met")
         self.assertEqual(result["recommendation"], "review_advisory_metrics")
-        self.assertEqual(result["advisory_flags"][0]["code"],
-                         "advisory.scaffold.passed_generated_route_ownership")
+        self.assertEqual(
+            result["advisory_flags"][0]["code"],
+            "advisory.scaffold.passed_generated_route_ownership",
+        )
 
     def test_schema_rejects_destructive_screening(self) -> None:
         with self.assertRaises(ValidationError):

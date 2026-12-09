@@ -30,8 +30,7 @@ def main() -> None:
     failed = failed_audit_paths(arguments.report)
     if failed:
         raise SystemExit(
-            "Required result audits failed: "
-            + ", ".join(path.name for path in failed)
+            "Required result audits failed: " + ", ".join(path.name for path in failed)
         )
     print(
         "Required result audits: PASSED ("

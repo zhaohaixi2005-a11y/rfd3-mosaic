@@ -28,9 +28,7 @@ def _bin_index(value: float, edges: list[float]) -> int | None:
 def _sampled_groups(candidates: Iterable[dict[str, Any]]) -> set[str]:
     groups: set[str] = set()
     for candidate in candidates:
-        for group_id, sample in candidate.get(
-            "initialization_samples", {}
-        ).items():
+        for group_id, sample in candidate.get("initialization_samples", {}).items():
             if (
                 sample.get("sampled_radius") is not None
                 and sample.get("principal_axis_tilt_deg") is not None
@@ -61,9 +59,7 @@ def stratify_candidates(
             )
         group_id = next(iter(groups))
     elif group_id not in groups:
-        raise ValueError(
-            f"Group {group_id!r} lacks radius/principal-tilt metadata"
-        )
+        raise ValueError(f"Group {group_id!r} lacks radius/principal-tilt metadata")
 
     cells: dict[tuple[int, int], list[dict[str, Any]]] = {}
     outside_count = 0
@@ -98,9 +94,7 @@ def stratify_candidates(
         )
 
     shortlist = [
-        candidate
-        for cell in sorted(cells)
-        for candidate in cells[cell][:per_cell]
+        candidate for cell in sorted(cells) for candidate in cells[cell][:per_cell]
     ]
     shortlist.sort(key=lambda candidate: candidate["ensemble_rank"])
     coverage = []
@@ -187,9 +181,7 @@ def main() -> None:
     )
 
     occupied = sum(
-        item.get("candidate_count", 0) > 0
-        for item in coverage
-        if "radius_bin" in item
+        item.get("candidate_count", 0) > 0 for item in coverage if "radius_bin" in item
     )
     total = (len(radius_edges) - 1) * (len(tilt_edges) - 1)
     print(f"occupied strata: {occupied}/{total}")

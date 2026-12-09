@@ -42,18 +42,13 @@ class StructureArchiveTestCase(unittest.TestCase):
                         handle.write(f"data_design_{index}\n")
                     mirror.scan(tolerate_incomplete_gzip=False)
                     self.assertTrue(
-                        (
-                            destination
-                            / f"design_{index:05d}_model_0.cif"
-                        ).is_file()
+                        (destination / f"design_{index:05d}_model_0.cif").is_file()
                     )
             finally:
                 produced = mirror.stop(inference_succeeded=True)
 
             self.assertEqual(len(produced), 2)
-            manifest = json.loads(
-                (destination / "manifest.json").read_text()
-            )
+            manifest = json.loads((destination / "manifest.json").read_text())
             self.assertEqual(manifest["produced_designs"], 2)
 
     def test_incremental_mirror_ignores_incomplete_gzip_until_finished(self) -> None:
@@ -69,9 +64,7 @@ class StructureArchiveTestCase(unittest.TestCase):
                 mirror.scan(tolerate_incomplete_gzip=True),
                 (),
             )
-            self.assertFalse(
-                (destination / "design_00000_model_0.cif").exists()
-            )
+            self.assertFalse((destination / "design_00000_model_0.cif").exists())
 
             with gzip.open(source, "wt") as handle:
                 handle.write("data_design_0\n")

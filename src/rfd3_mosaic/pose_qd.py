@@ -41,9 +41,7 @@ def _parse_descriptor(value: str) -> tuple[str, list[float]]:
 
     name, separator, edge_text = value.partition("=")
     if not separator or not name.strip():
-        raise ValueError(
-            "Descriptor must use NAME=EDGE,EDGE,... syntax"
-        )
+        raise ValueError("Descriptor must use NAME=EDGE,EDGE,... syntax")
     return name.strip(), _parse_edges(edge_text)
 
 
@@ -60,9 +58,7 @@ def _resolve_diversity_group(
             )
         return next(iter(groups))
     if group_id not in groups:
-        raise ValueError(
-            f"Diversity group {group_id!r} has no sampled quaternion"
-        )
+        raise ValueError(f"Diversity group {group_id!r} has no sampled quaternion")
     return group_id
 
 
@@ -92,9 +88,7 @@ def select_quality_diverse_candidates(
         if len(edges) < 2 or any(
             right <= left for left, right in zip(edges, edges[1:])
         ):
-            raise ValueError(
-                f"Descriptor {name!r} requires strictly increasing edges"
-            )
+            raise ValueError(f"Descriptor {name!r} requires strictly increasing edges")
 
     feasible_ranked = [
         (ensemble_rank, candidate)
@@ -103,9 +97,7 @@ def select_quality_diverse_candidates(
     ]
     if not feasible_ranked:
         raise ValueError("Pose ensemble contains no accepted candidates")
-    quality_pool_count = max(
-        1, ceil(len(feasible_ranked) * quality_pool_fraction)
-    )
+    quality_pool_count = max(1, ceil(len(feasible_ranked) * quality_pool_fraction))
     quality_pool = feasible_ranked[:quality_pool_count]
     feasible = [candidate for _, candidate in quality_pool]
     diversity_group = _resolve_diversity_group(feasible, group_id)
@@ -156,8 +148,7 @@ def select_quality_diverse_candidates(
             minimum_separation = min(separations) if separations else None
             if (
                 minimum_separation is not None
-                and minimum_separation
-                < minimum_orientation_separation_degrees
+                and minimum_separation < minimum_orientation_separation_degrees
             ):
                 continue
             descriptor_cell = {
@@ -169,18 +160,14 @@ def select_quality_diverse_candidates(
                         descriptor_edges[name][index + 1],
                     ],
                 }
-                for name, index in zip(
-                    descriptor_names, cell, strict=True
-                )
+                for name, index in zip(descriptor_names, cell, strict=True)
             }
             selected.append(
                 {
                     **candidate,
                     "ensemble_rank": ensemble_rank,
                     "quality_diversity_cell": descriptor_cell,
-                    "minimum_orientation_separation_deg": (
-                        minimum_separation
-                    ),
+                    "minimum_orientation_separation_deg": (minimum_separation),
                 }
             )
             selected_quaternions.append(quaternion)
@@ -194,8 +181,7 @@ def select_quality_diverse_candidates(
     selected.sort(key=lambda candidate: candidate["ensemble_rank"])
     coverage: list[dict[str, Any]] = []
     cell_dimensions = [
-        range(len(descriptor_edges[name]) - 1)
-        for name in descriptor_names
+        range(len(descriptor_edges[name]) - 1) for name in descriptor_names
     ]
     for cell in product(*cell_dimensions):
         candidates = occupied.get(cell, [])
@@ -209,9 +195,7 @@ def select_quality_diverse_candidates(
                             descriptor_edges[name][index + 1],
                         ],
                     }
-                    for name, index in zip(
-                        descriptor_names, cell, strict=True
-                    )
+                    for name, index in zip(descriptor_names, cell, strict=True)
                 },
                 "candidate_count": len(candidates),
                 "selected_count": selected_per_cell.get(cell, 0),
@@ -230,12 +214,8 @@ def select_quality_diverse_candidates(
                 "selected_count": 0,
             },
             {
-                "excluded_by_quality_pool": (
-                    len(feasible_ranked) - quality_pool_count
-                ),
-                "candidate_count": (
-                    len(feasible_ranked) - quality_pool_count
-                ),
+                "excluded_by_quality_pool": (len(feasible_ranked) - quality_pool_count),
+                "candidate_count": (len(feasible_ranked) - quality_pool_count),
                 "selected_count": 0,
             },
         ]
@@ -297,18 +277,12 @@ def main() -> None:
         ),
         group_id=arguments.diversity_group,
     )
-    output_path = arguments.output or (
-        ensemble_path.parent / "pose_qd_shortlist.json"
-    )
+    output_path = arguments.output or (ensemble_path.parent / "pose_qd_shortlist.json")
     occupied_count = sum(
-        item.get("candidate_count", 0) > 0
-        for item in coverage
-        if "cell" in item
+        item.get("candidate_count", 0) > 0 for item in coverage if "cell" in item
     )
     selected_cell_count = sum(
-        item.get("selected_count", 0) > 0
-        for item in coverage
-        if "cell" in item
+        item.get("selected_count", 0) > 0 for item in coverage if "cell" in item
     )
     payload = {
         "schema_version": 1,
@@ -316,8 +290,7 @@ def main() -> None:
         "source_ensemble": str(ensemble_path),
         "quality_source": "source ensemble static-priority ranking",
         "selection_claim": (
-            "CPU geometric admissibility and coverage; not fold-quality "
-            "prediction"
+            "CPU geometric admissibility and coverage; not fold-quality " "prediction"
         ),
         "diversity_group": group_id,
         "descriptor_edges": descriptor_edges,
@@ -343,9 +316,7 @@ def main() -> None:
     print(f"selected poses: {len(shortlist)}")
     for candidate in shortlist:
         separation = candidate["minimum_orientation_separation_deg"]
-        separation_text = (
-            "reference" if separation is None else f"{separation:.3f} deg"
-        )
+        separation_text = "reference" if separation is None else f"{separation:.3f} deg"
         print(
             f"rank={candidate['ensemble_rank']} "
             f"seed={candidate['pose_seed']} "

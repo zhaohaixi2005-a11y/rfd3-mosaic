@@ -508,7 +508,9 @@ class UserSymmetrySpec(StrictModel):
             dot = sum(
                 left * right for left, right in zip(self.axis, self.secondary_axis)
             )
-            normalized_dot = abs(dot) / (axis_squared_norm * secondary_squared_norm) ** 0.5
+            normalized_dot = (
+                abs(dot) / (axis_squared_norm * secondary_squared_norm) ** 0.5
+            )
             if normalized_dot > 1e-6:
                 raise ValueError("secondary symmetry axis must be perpendicular")
         return self
@@ -636,7 +638,9 @@ class UserSamplingSpec(StrictModel):
     preset: Literal["exact_mosaic"] = "exact_mosaic"
     low_memory_mode: bool = False
     cache_static_atom_pair_bias: bool = True
-    representative_hidden_policy: Literal["independent", "decoder_dependencies"] = "independent"
+    representative_hidden_policy: Literal["independent", "decoder_dependencies"] = (
+        "independent"
+    )
     execution_backend: Literal[
         "explicit_all_copy",
         "local_neighbourhood",
@@ -663,8 +667,13 @@ class UserSamplingSpec(StrictModel):
 
     @model_validator(mode="after")
     def reject_ambiguous_pose_declarations(self) -> "UserSamplingSpec":
-        if self.scaffold_artifact is not None and self.execution_backend != "explicit_all_copy":
-            raise ValueError("Complete-scaffold partial diffusion requires execution_backend=explicit_all_copy")
+        if (
+            self.scaffold_artifact is not None
+            and self.execution_backend != "explicit_all_copy"
+        ):
+            raise ValueError(
+                "Complete-scaffold partial diffusion requires execution_backend=explicit_all_copy"
+            )
         if self.initial_pose is not None and self.initial_poses:
             raise ValueError(
                 "sampling cannot define both initial_pose and " "initial_poses"
@@ -1140,7 +1149,10 @@ class UserDesignSpec(StrictModel):
             for component in self.components.values()
         ):
             for interface in self.interfaces:
-                if not interface.required or interface.relation.mode != "preserve_input":
+                if (
+                    not interface.required
+                    or interface.relation.mode != "preserve_input"
+                ):
                     continue
                 participants = {
                     self.ports[node].component if self.ports else node
@@ -1483,4 +1495,6 @@ def load_user_design(path: str | Path) -> UserDesignSpec:
         if not artifact.is_file():
             raise FileNotFoundError(f"Scaffold artifact does not exist: {artifact}")
         sampling = sampling.model_copy(update={"scaffold_artifact": artifact})
-    return design.model_copy(update={"input": structure, "output": output, "sampling": sampling})
+    return design.model_copy(
+        update={"input": structure, "output": output, "sampling": sampling}
+    )

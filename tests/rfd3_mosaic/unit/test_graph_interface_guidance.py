@@ -40,7 +40,9 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         fixed = torch.zeros(count, dtype=torch.bool)
         fixed[1::5] = True  # Leaves consecutive generated IDs across chain ends.
         topology = build_symmetric_scaffold_interface_topology(features, fixed)
-        xyz = torch.randn((1, count, 3), generator=torch.Generator().manual_seed(73)) * 10
+        xyz = (
+            torch.randn((1, count, 3), generator=torch.Generator().manual_seed(73)) * 10
+        )
         config = GraphInterfaceGuidanceConfig()
         assignments = resolve_graph_interface_patch_assignments(xyz, topology, config)
         for assignment in assignments.values():
@@ -49,7 +51,7 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
                 positions = features["residue_index"][list(ids)]
                 self.assertTrue(torch.all(positions[1:] == positions[:-1] + 1))
         output, _ = apply_graph_interface_guidance(
-            xyz, features, topology, progress=.5, config=config
+            xyz, features, topology, progress=0.5, config=config
         )
         self.assertTrue(torch.equal(output[:, fixed], xyz[:, fixed]))
 
@@ -113,10 +115,18 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
 
     def test_broad_capture_does_not_report_final_physical_quality(self):
         topology = self._three_by_three_topology()
-        coordinates = torch.tensor([[
-            [0.0, 0.0, 0.0], [0.0, 3.8, 0.0], [0.0, 7.6, 0.0],
-            [9.0, 0.0, 0.0], [9.0, 3.8, 0.0], [9.0, 7.6, 0.0],
-        ]])
+        coordinates = torch.tensor(
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [9.0, 0.0, 0.0],
+                    [9.0, 3.8, 0.0],
+                    [9.0, 7.6, 0.0],
+                ]
+            ]
+        )
         features = {
             "atom_to_token_map": torch.arange(6),
             "asym_id": torch.tensor([0, 0, 0, 1, 1, 1]),
@@ -125,20 +135,33 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         config = GraphInterfaceGuidanceConfig(patch_lock_fraction=0.1)
         state = GraphInterfacePatchState(assignments={})
         context = resolve_graph_interface_step_context(
-            coordinates, topology, progress=0.25, config=config, patch_state=state,
+            coordinates,
+            topology,
+            progress=0.25,
+            config=config,
+            patch_state=state,
         )
         self.assertEqual(state.assignments, {})  # Resolution is side-effect free.
         with self.assertRaises(TypeError):
-            context.patch_assignments["packing@0"] = context.patch_assignments["packing@0"]
+            context.patch_assignments["packing@0"] = context.patch_assignments[
+                "packing@0"
+            ]
         broad_energy = graph_interface_energy(
-            coordinates, topology, context.effective_config,
+            coordinates,
+            topology,
+            context.effective_config,
             target_ca_distance_override=context.target_ca_distance,
             patch_assignments=context.patch_assignments,
         )
         self.assertTrue(graph_interface_quality_satisfied(broad_energy, config=config))
         _, diagnostics = apply_graph_interface_guidance(
-            coordinates, features, topology, progress=0.25, config=config,
-            patch_state=state, step_context=context,
+            coordinates,
+            features,
+            topology,
+            progress=0.25,
+            config=config,
+            patch_state=state,
+            step_context=context,
         )
         self.assertFalse(diagnostics["quality_targets_satisfied_before"])
         self.assertFalse(diagnostics["quality_targets_satisfied"])
@@ -164,27 +187,23 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         )
 
         self.assertLess(float(close), float(far))
-        self.assertAlmostEqual(
-            rf_contact_prior_schedule_scale(0.0, config), 2.0
-        )
-        self.assertAlmostEqual(
-            rf_contact_prior_schedule_scale(0.5, config), 0.5
-        )
-        self.assertAlmostEqual(
-            rf_contact_prior_schedule_scale(1.0, config), 0.0
-        )
+        self.assertAlmostEqual(rf_contact_prior_schedule_scale(0.0, config), 2.0)
+        self.assertAlmostEqual(rf_contact_prior_schedule_scale(0.5, config), 0.5)
+        self.assertAlmostEqual(rf_contact_prior_schedule_scale(1.0, config), 0.0)
 
     def test_contact_prior_is_a_separate_broad_interface_objective(self) -> None:
         topology = self._three_by_three_topology()
         close = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [7.0, 0.0, 0.0],
-                [7.0, 3.8, 0.0],
-                [7.0, 7.6, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [7.0, 0.0, 0.0],
+                    [7.0, 3.8, 0.0],
+                    [7.0, 7.6, 0.0],
+                ]
+            ]
         )
         far = close.clone()
         far[:, 3:, 0] = 30.0
@@ -233,14 +252,10 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         features = {
             "symmetry_id": "C3",
             "atom_to_token_map": torch.arange(atom_count),
-            "asym_id": torch.repeat_interleave(
-                torch.arange(3), atoms_per_chain
-            ),
+            "asym_id": torch.repeat_interleave(torch.arange(3), atoms_per_chain),
             "is_ca": torch.ones(atom_count, dtype=torch.bool),
             "is_virtual": torch.zeros(atom_count, dtype=torch.bool),
-            "token_bonds": torch.zeros(
-                (atom_count, atom_count), dtype=torch.bool
-            ),
+            "token_bonds": torch.zeros((atom_count, atom_count), dtype=torch.bool),
             "residue_index": torch.arange(atoms_per_chain).repeat(3),
             "sym_transform_id": torch.repeat_interleave(
                 torch.arange(3), atoms_per_chain
@@ -280,9 +295,7 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             "asym_id": chain_ids,
             "is_ca": torch.ones(atom_count, dtype=torch.bool),
             "is_virtual": torch.zeros(atom_count, dtype=torch.bool),
-            "token_bonds": torch.zeros(
-                (atom_count, atom_count), dtype=torch.bool
-            ),
+            "token_bonds": torch.zeros((atom_count, atom_count), dtype=torch.bool),
             "residue_index": torch.arange(atoms_per_chain).repeat(
                 order * chains_per_copy
             ),
@@ -331,14 +344,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         topology = build_graph_interface_topology(features, fixed)
         self.assertIsNotNone(topology)
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [2.0, 0.0, 0.0],
-                [24.0, 0.0, 0.0],
-                [22.0, 0.0, 0.0],
-                [23.0, 0.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [1.0, 0.0, 0.0],
+                    [2.0, 0.0, 0.0],
+                    [24.0, 0.0, 0.0],
+                    [22.0, 0.0, 0.0],
+                    [23.0, 0.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             weight=10.0,
@@ -366,14 +381,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         topology = build_graph_interface_topology(features, fixed)
         self.assertIsNotNone(topology)
         coordinates = torch.tensor(
-            [[
-                [-10.0, 0.0, 0.0],
-                [0.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [10.0, 0.0, 0.0],
-                [0.2, 0.0, 0.0],
-                [1.2, 0.0, 0.0],
-            ]]
+            [
+                [
+                    [-10.0, 0.0, 0.0],
+                    [0.0, 0.0, 0.0],
+                    [1.0, 0.0, 0.0],
+                    [10.0, 0.0, 0.0],
+                    [0.2, 0.0, 0.0],
+                    [1.2, 0.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             weight=0.0,
@@ -407,21 +424,21 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         features["assembly_interface_minimum_contacts"] = torch.tensor([0])
         features["assembly_interface_distance_target"] = torch.tensor([6.0])
         features["assembly_interface_distance_tolerance"] = torch.tensor([0.5])
-        features["assembly_interface_has_distance_target"] = torch.tensor(
-            [True]
-        )
+        features["assembly_interface_has_distance_target"] = torch.tensor([True])
         fixed = torch.tensor([True, False, False, True, False, False])
         topology = build_graph_interface_topology(features, fixed)
         self.assertIsNotNone(topology)
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [2.0, 0.0, 0.0],
-                [24.0, 0.0, 0.0],
-                [22.0, 0.0, 0.0],
-                [23.0, 0.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [1.0, 0.0, 0.0],
+                    [2.0, 0.0, 0.0],
+                    [24.0, 0.0, 0.0],
+                    [22.0, 0.0, 0.0],
+                    [23.0, 0.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(distance_weight=1.0)
         energy = graph_interface_energy(coordinates, topology, config)
@@ -431,21 +448,21 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
     def test_auto_interface_size_uses_generated_residue_count(self) -> None:
         features = self._features()
         features["assembly_interface_minimum_contacts"] = torch.tensor([0])
-        features["assembly_interface_automatic_quality"] = torch.tensor(
-            [True]
-        )
+        features["assembly_interface_automatic_quality"] = torch.tensor([True])
         fixed = torch.tensor([True, False, False, True, False, False])
         topology = build_graph_interface_topology(features, fixed)
         self.assertIsNotNone(topology)
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [2.0, 0.0, 0.0],
-                [24.0, 0.0, 0.0],
-                [22.0, 0.0, 0.0],
-                [23.0, 0.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [1.0, 0.0, 0.0],
+                    [2.0, 0.0, 0.0],
+                    [24.0, 0.0, 0.0],
+                    [22.0, 0.0, 0.0],
+                    [23.0, 0.0, 0.0],
+                ]
+            ]
         )
 
         energy = graph_interface_energy(
@@ -467,14 +484,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         topology = build_graph_interface_topology(features, fixed)
         self.assertIsNotNone(topology)
         point_contact = torch.tensor(
-            [[
-                [-10.0, 0.0, 0.0],
-                [0.0, 0.0, 0.0],
-                [100.0, 0.0, 0.0],
-                [20.0, 0.0, 0.0],
-                [7.0, 0.0, 0.0],
-                [8.0, 0.0, 0.0],
-            ]]
+            [
+                [
+                    [-10.0, 0.0, 0.0],
+                    [0.0, 0.0, 0.0],
+                    [100.0, 0.0, 0.0],
+                    [20.0, 0.0, 0.0],
+                    [7.0, 0.0, 0.0],
+                    [8.0, 0.0, 0.0],
+                ]
+            ]
         )
         broad_contact = point_contact.clone()
         broad_contact[:, 2, 0] = 1.0
@@ -516,9 +535,7 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             ValueError,
             "maximum_tangent_normal_cosine",
         ):
-            GraphInterfaceGuidanceConfig(
-                maximum_tangent_normal_cosine=1.1
-            )
+            GraphInterfaceGuidanceConfig(maximum_tangent_normal_cosine=1.1)
         with self.assertRaisesRegex(ValueError, "backbone_ca_distance"):
             GraphInterfaceGuidanceConfig(backbone_ca_distance=0.0)
         with self.assertRaisesRegex(ValueError, "terminal_weight_floor"):
@@ -584,27 +601,32 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             ),
             0.8,
         )
+
     def test_orientation_discourages_end_on_contact_patches(self) -> None:
         topology = self._three_by_three_topology()
         end_on = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [2.0, 0.0, 0.0],
-                [8.0, 0.0, 0.0],
-                [9.0, 0.0, 0.0],
-                [10.0, 0.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [1.0, 0.0, 0.0],
+                    [2.0, 0.0, 0.0],
+                    [8.0, 0.0, 0.0],
+                    [9.0, 0.0, 0.0],
+                    [10.0, 0.0, 0.0],
+                ]
+            ]
         )
         side_on = torch.tensor(
-            [[
-                [0.0, -3.8, 0.0],
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [7.0, -3.8, 0.0],
-                [7.0, 0.0, 0.0],
-                [7.0, 3.8, 0.0],
-            ]]
+            [
+                [
+                    [0.0, -3.8, 0.0],
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [7.0, -3.8, 0.0],
+                    [7.0, 0.0, 0.0],
+                    [7.0, 3.8, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             weight=0.0,
@@ -630,14 +652,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
     def test_shape_term_prefers_uniform_contact_depth(self) -> None:
         topology = self._three_by_three_topology()
         uniform = torch.tensor(
-            [[
-                [0.0, -3.8, 0.0],
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [7.0, -3.8, 0.0],
-                [7.0, 0.0, 0.0],
-                [7.0, 3.8, 0.0],
-            ]]
+            [
+                [
+                    [0.0, -3.8, 0.0],
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [7.0, -3.8, 0.0],
+                    [7.0, 0.0, 0.0],
+                    [7.0, 3.8, 0.0],
+                ]
+            ]
         )
         corrugated = uniform.clone()
         corrugated[:, 4, 0] = 10.0
@@ -670,14 +694,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
     def test_backbone_term_rejects_local_ca_collapse(self) -> None:
         topology = self._three_by_three_topology()
         regular = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [8.0, 0.0, 0.0],
-                [8.0, 3.8, 0.0],
-                [8.0, 7.6, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [8.0, 0.0, 0.0],
+                    [8.0, 3.8, 0.0],
+                    [8.0, 7.6, 0.0],
+                ]
+            ]
         )
         collapsed = regular.clone()
         collapsed[:, 1, 1] = 1.0
@@ -725,24 +751,25 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             }
         )
         fixed = torch.tensor(
-            [True, False, False, False, False]
-            + [True, False, False, False, False]
+            [True, False, False, False, False] + [True, False, False, False, False]
         )
         topology = build_graph_interface_topology(features, fixed)
         self.assertIsNotNone(topology)
         scattered = torch.tensor(
-            [[
-                [-20.0, 0.0, 0.0],
-                [0.0, 0.0, 0.0],
-                [100.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [100.0, 0.0, 0.0],
-                [30.0, 0.0, 0.0],
-                [7.0, 0.0, 0.0],
-                [8.0, 0.0, 0.0],
-                [9.0, 0.0, 0.0],
-                [10.0, 0.0, 0.0],
-            ]]
+            [
+                [
+                    [-20.0, 0.0, 0.0],
+                    [0.0, 0.0, 0.0],
+                    [100.0, 0.0, 0.0],
+                    [1.0, 0.0, 0.0],
+                    [100.0, 0.0, 0.0],
+                    [30.0, 0.0, 0.0],
+                    [7.0, 0.0, 0.0],
+                    [8.0, 0.0, 0.0],
+                    [9.0, 0.0, 0.0],
+                    [10.0, 0.0, 0.0],
+                ]
+            ]
         )
         contiguous = scattered.clone()
         contiguous[:, 2, 0] = 1.0
@@ -807,40 +834,44 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         # interface patch.  Independent left/right nearest-neighbour windows
         # incorrectly treated this arrangement as a complete interface.
         nonreciprocal = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 40.0, 0.0],
-                [0.0, 80.0, 0.0],
-                [0.0, 120.0, 0.0],
-                [0.0, 300.0, 0.0],
-                [0.0, 340.0, 0.0],
-                [0.0, 160.0, 0.0],
-                [7.0, 0.0, 0.0],
-                [7.0, 120.0, 0.0],
-                [7.0, 160.0, 0.0],
-                [7.0, 40.0, 0.0],
-                [7.0, 400.0, 0.0],
-                [7.0, 440.0, 0.0],
-                [7.0, 80.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 40.0, 0.0],
+                    [0.0, 80.0, 0.0],
+                    [0.0, 120.0, 0.0],
+                    [0.0, 300.0, 0.0],
+                    [0.0, 340.0, 0.0],
+                    [0.0, 160.0, 0.0],
+                    [7.0, 0.0, 0.0],
+                    [7.0, 120.0, 0.0],
+                    [7.0, 160.0, 0.0],
+                    [7.0, 40.0, 0.0],
+                    [7.0, 400.0, 0.0],
+                    [7.0, 440.0, 0.0],
+                    [7.0, 80.0, 0.0],
+                ]
+            ]
         )
         coherent = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [0.0, 100.0, 0.0],
-                [0.0, 120.0, 0.0],
-                [0.0, 140.0, 0.0],
-                [0.0, 160.0, 0.0],
-                [7.0, 0.0, 0.0],
-                [7.0, 3.8, 0.0],
-                [7.0, 7.6, 0.0],
-                [50.0, 100.0, 0.0],
-                [50.0, 120.0, 0.0],
-                [50.0, 140.0, 0.0],
-                [50.0, 160.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [0.0, 100.0, 0.0],
+                    [0.0, 120.0, 0.0],
+                    [0.0, 140.0, 0.0],
+                    [0.0, 160.0, 0.0],
+                    [7.0, 0.0, 0.0],
+                    [7.0, 3.8, 0.0],
+                    [7.0, 7.6, 0.0],
+                    [50.0, 100.0, 0.0],
+                    [50.0, 120.0, 0.0],
+                    [50.0, 140.0, 0.0],
+                    [50.0, 160.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             weight=1.0,
@@ -931,18 +962,20 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         # The first two residues make the selected broad patch; the final CA
         # pair overlaps.  Clash energy must still inspect the complete edge.
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 100.0, 0.0],
-                [0.0, 140.0, 0.0],
-                [20.0, 200.0, 0.0],
-                [7.0, 0.0, 0.0],
-                [7.0, 3.8, 0.0],
-                [50.0, 100.0, 0.0],
-                [50.0, 140.0, 0.0],
-                [20.0, 200.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 100.0, 0.0],
+                    [0.0, 140.0, 0.0],
+                    [20.0, 200.0, 0.0],
+                    [7.0, 0.0, 0.0],
+                    [7.0, 3.8, 0.0],
+                    [50.0, 100.0, 0.0],
+                    [50.0, 140.0, 0.0],
+                    [20.0, 200.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             weight=1.0,
@@ -972,9 +1005,7 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             left_generated_ca_mask=left_mask,
             right_generated_ca_mask=right_mask,
             left_generated_token_ids=torch.tensor([0, 1, 3, 4, 6, 7]),
-            right_generated_token_ids=torch.tensor(
-                [10, 11, 13, 14, 16, 17]
-            ),
+            right_generated_token_ids=torch.tensor([10, 11, 13, 14, 16, 17]),
             requested_contact_count=0,
             requested_residues_per_side=3,
             requested_contiguous_residues_per_side=3,
@@ -1039,14 +1070,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         topology = build_graph_interface_topology(features, fixed)
         self.assertIsNotNone(topology)
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [2.0, 0.0, 0.0],
-                [24.0, 0.0, 0.0],
-                [22.0, 0.0, 0.0],
-                [23.0, 0.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [1.0, 0.0, 0.0],
+                    [2.0, 0.0, 0.0],
+                    [24.0, 0.0, 0.0],
+                    [22.0, 0.0, 0.0],
+                    [23.0, 0.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             weight=1e-6,
@@ -1114,14 +1147,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             generated_atom_mask=torch.ones(6, dtype=torch.bool),
         )
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [20.0, 0.0, 0.0],
-                [0.0, 10.0, 0.0],
-                [20.0, 10.0, 0.0],
-                [0.0, 20.0, 0.0],
-                [7.0, 20.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [20.0, 0.0, 0.0],
+                    [0.0, 10.0, 0.0],
+                    [20.0, 10.0, 0.0],
+                    [0.0, 20.0, 0.0],
+                    [7.0, 20.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             weight=1.0,
@@ -1174,20 +1209,24 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             generated_atom_mask=torch.ones(4, dtype=torch.bool),
         )
         imbalanced = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [20.0, 0.0, 0.0],
-                [0.0, 10.0, 0.0],
-                [8.0, 10.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [20.0, 0.0, 0.0],
+                    [0.0, 10.0, 0.0],
+                    [8.0, 10.0, 0.0],
+                ]
+            ]
         )
         balanced = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [14.0, 0.0, 0.0],
-                [0.0, 10.0, 0.0],
-                [14.0, 10.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [14.0, 0.0, 0.0],
+                    [0.0, 10.0, 0.0],
+                    [14.0, 10.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             weight=1.0,
@@ -1248,20 +1287,24 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             generated_atom_mask=torch.ones(4, dtype=torch.bool),
         )
         before_coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [20.0, 0.0, 0.0],
-                [0.0, 10.0, 0.0],
-                [8.0, 10.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [20.0, 0.0, 0.0],
+                    [0.0, 10.0, 0.0],
+                    [8.0, 10.0, 0.0],
+                ]
+            ]
         )
         after_coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [12.0, 0.0, 0.0],
-                [0.0, 10.0, 0.0],
-                [13.0, 10.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [12.0, 0.0, 0.0],
+                    [0.0, 10.0, 0.0],
+                    [13.0, 10.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             coverage_weight=0.0,
@@ -1275,17 +1318,11 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             distance_weight=0.0,
             pairs_per_edge=1,
         )
-        before = graph_interface_energy(
-            before_coordinates, topology, config
-        )
-        after = graph_interface_energy(
-            after_coordinates, topology, config
-        )
+        before = graph_interface_energy(before_coordinates, topology, config)
+        after = graph_interface_energy(after_coordinates, topology, config)
 
         self.assertLess(float(after.total), float(before.total))
-        self.assertFalse(
-            graph_interface_proposal_acceptable(before, after, config)
-        )
+        self.assertFalse(graph_interface_proposal_acceptable(before, after, config))
 
     def test_coarse_to_fine_capture_contracts_without_user_targets(
         self,
@@ -1309,14 +1346,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             generated_atom_mask=base_topology.generated_atom_mask,
         )
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [12.0, 0.0, 0.0],
-                [12.0, 3.8, 0.0],
-                [12.0, 7.6, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [12.0, 0.0, 0.0],
+                    [12.0, 3.8, 0.0],
+                    [12.0, 7.6, 0.0],
+                ]
+            ]
         )
         final_direct = graph_interface_energy(
             coordinates,
@@ -1342,14 +1381,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         topology = self._three_by_three_topology()
         config = GraphInterfaceGuidanceConfig()
         far = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [14.0, 0.0, 0.0],
-                [14.0, 3.8, 0.0],
-                [14.0, 7.6, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [14.0, 0.0, 0.0],
+                    [14.0, 3.8, 0.0],
+                    [14.0, 7.6, 0.0],
+                ]
+            ]
         )
         narrow = far.clone()
         narrow[0, 3:, 0] = 8.5
@@ -1427,14 +1468,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         # relative pose is therefore recoverable scientific search space,
         # not a reason to reject an otherwise movable interface.
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [80.0, 0.0, 0.0],
-                [80.0, 3.8, 0.0],
-                [80.0, 7.6, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [80.0, 0.0, 0.0],
+                    [80.0, 3.8, 0.0],
+                    [80.0, 7.6, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig()
         self.assertEqual(
@@ -1455,14 +1498,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             "residue_index": torch.tensor([0, 1, 2, 0, 1, 2]),
         }
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [14.0, 0.0, 0.0],
-                [14.0, 3.8, 0.0],
-                [14.0, 7.6, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [14.0, 0.0, 0.0],
+                    [14.0, 3.8, 0.0],
+                    [14.0, 7.6, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             weight=1.0,
@@ -1499,9 +1544,7 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             diagnostics["energy_before"],
         )
         self.assertLess(float(after_energy.total), float(before_energy.total))
-        self.assertTrue(
-            torch.allclose(before_internal, after_internal, atol=1e-5)
-        )
+        self.assertTrue(torch.allclose(before_internal, after_internal, atol=1e-5))
 
     def test_line_search_evaluates_projected_state_and_rolls_back(self) -> None:
         topology = self._three_by_three_topology()
@@ -1511,14 +1554,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             "residue_index": torch.tensor([0, 1, 2, 0, 1, 2]),
         }
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [14.0, 0.0, 0.0],
-                [14.0, 3.8, 0.0],
-                [14.0, 7.6, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [14.0, 0.0, 0.0],
+                    [14.0, 3.8, 0.0],
+                    [14.0, 7.6, 0.0],
+                ]
+            ]
         )
         projected_worse = coordinates.clone()
         projected_worse[:, 3:, 0] = 30.0
@@ -1574,20 +1619,22 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             "residue_index": torch.tensor(list(range(6)) * 2),
         }
         initial = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0],
-                [0.0, 2.0, 0.0],
-                [0.0, 100.0, 0.0],
-                [0.0, 101.0, 0.0],
-                [0.0, 102.0, 0.0],
-                [9.0, 0.0, 0.0],
-                [9.0, 1.0, 0.0],
-                [9.0, 2.0, 0.0],
-                [9.0, 200.0, 0.0],
-                [9.0, 201.0, 0.0],
-                [9.0, 202.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0],
+                    [0.0, 2.0, 0.0],
+                    [0.0, 100.0, 0.0],
+                    [0.0, 101.0, 0.0],
+                    [0.0, 102.0, 0.0],
+                    [9.0, 0.0, 0.0],
+                    [9.0, 1.0, 0.0],
+                    [9.0, 2.0, 0.0],
+                    [9.0, 200.0, 0.0],
+                    [9.0, 201.0, 0.0],
+                    [9.0, 202.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             orientation_weight=0.0,
@@ -1656,20 +1703,22 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             "residue_index": torch.tensor(list(range(6)) * 2),
         }
         initial = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0],
-                [0.0, 2.0, 0.0],
-                [0.0, 100.0, 0.0],
-                [0.0, 101.0, 0.0],
-                [0.0, 102.0, 0.0],
-                [9.0, 0.0, 0.0],
-                [9.0, 1.0, 0.0],
-                [9.0, 2.0, 0.0],
-                [9.0, 200.0, 0.0],
-                [9.0, 201.0, 0.0],
-                [9.0, 202.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0],
+                    [0.0, 2.0, 0.0],
+                    [0.0, 100.0, 0.0],
+                    [0.0, 101.0, 0.0],
+                    [0.0, 102.0, 0.0],
+                    [9.0, 0.0, 0.0],
+                    [9.0, 1.0, 0.0],
+                    [9.0, 2.0, 0.0],
+                    [9.0, 200.0, 0.0],
+                    [9.0, 201.0, 0.0],
+                    [9.0, 202.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             orientation_weight=0.0,
@@ -1720,14 +1769,16 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             "residue_index": torch.tensor([0, 1, 2, 0, 1, 2]),
         }
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0],
-                [0.0, 2.0, 0.0],
-                [6.0, 0.0, 0.0],
-                [6.0, 1.0, 0.0],
-                [6.0, 2.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0],
+                    [0.0, 2.0, 0.0],
+                    [6.0, 0.0, 0.0],
+                    [6.0, 1.0, 0.0],
+                    [6.0, 2.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             orientation_weight=0.0,
@@ -1845,9 +1896,7 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             config.maximum_token_step + 1e-6,
         )
         self.assertLess(float(after.orientation), float(before.orientation))
-        self.assertTrue(
-            torch.allclose(before_distances, after_distances, atol=1e-5)
-        )
+        self.assertTrue(torch.allclose(before_distances, after_distances, atol=1e-5))
 
     def test_energy_decrease_cannot_buy_a_new_global_ca_clash(self) -> None:
         left = torch.tensor([True, True, True, False, False, False, False])
@@ -1877,15 +1926,17 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             safety_exclusions=exclusions,
         )
         before_xyz = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [14.0, 0.0, 0.0],
-                [14.0, 3.8, 0.0],
-                [14.0, 7.6, 0.0],
-                [30.0, 3.8, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [14.0, 0.0, 0.0],
+                    [14.0, 3.8, 0.0],
+                    [14.0, 7.6, 0.0],
+                    [30.0, 3.8, 0.0],
+                ]
+            ]
         )
         after_xyz = before_xyz.clone()
         after_xyz[:, 3:, 0] = 7.0
@@ -1903,9 +1954,7 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         after = graph_interface_energy(after_xyz, topology, config)
 
         self.assertLess(float(after.total), float(before.total))
-        self.assertFalse(
-            graph_interface_proposal_acceptable(before, after, config)
-        )
+        self.assertFalse(graph_interface_proposal_acceptable(before, after, config))
 
     def test_global_safety_field_repels_non_target_fixed_obstacle(self) -> None:
         left = torch.tensor([True, True, True, False, False, False, False])
@@ -1932,22 +1981,22 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             generated_atom_mask=torch.tensor(
                 [True, True, True, True, True, True, False]
             ),
-            guided_ca_mask=torch.tensor(
-                [True, True, True, True, True, True, False]
-            ),
+            guided_ca_mask=torch.tensor([True, True, True, True, True, True, False]),
             safety_ca_mask=torch.ones(7, dtype=torch.bool),
             safety_exclusions=exclusions,
         )
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [8.0, 0.0, 0.0],
-                [8.0, 3.8, 0.0],
-                [8.0, 7.6, 0.0],
-                [0.2, 3.8, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [8.0, 0.0, 0.0],
+                    [8.0, 3.8, 0.0],
+                    [8.0, 7.6, 0.0],
+                    [0.2, 3.8, 0.0],
+                ]
+            ]
         )
         features = {
             "atom_to_token_map": torch.arange(7),
@@ -1997,21 +2046,20 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         self.assertIsNotNone(topology)
         self.assertEqual(topology.junction_ca_pairs.shape, (4, 2))
         self.assertEqual(
-            {
-                tuple(pair)
-                for pair in topology.junction_ca_pairs.tolist()
-            },
+            {tuple(pair) for pair in topology.junction_ca_pairs.tolist()},
             {(0, 1), (1, 2), (3, 4), (4, 5)},
         )
         regular = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [3.8, 0.0, 0.0],
-                [7.6, 0.0, 0.0],
-                [20.0, 0.0, 0.0],
-                [23.8, 0.0, 0.0],
-                [27.6, 0.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [3.8, 0.0, 0.0],
+                    [7.6, 0.0, 0.0],
+                    [20.0, 0.0, 0.0],
+                    [23.8, 0.0, 0.0],
+                    [27.6, 0.0, 0.0],
+                ]
+            ]
         )
         stretched = regular.clone()
         stretched[:, 1, 0] = 10.0
@@ -2032,19 +2080,14 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
         features = self._features()
         # Compiled fixed and generated contigs can retain disjoint source
         # numbering even though their CA tokens are consecutive in one chain.
-        features["residue_index"] = torch.tensor(
-            [12, 101, 102, 12, 201, 202]
-        )
+        features["residue_index"] = torch.tensor([12, 101, 102, 12, 201, 202])
         fixed = torch.tensor([True, False, False, True, False, False])
 
         topology = build_graph_interface_topology(features, fixed)
 
         self.assertIsNotNone(topology)
         self.assertEqual(
-            {
-                tuple(pair)
-                for pair in topology.junction_ca_pairs.tolist()
-            },
+            {tuple(pair) for pair in topology.junction_ca_pairs.tolist()},
             {(0, 1), (1, 2), (3, 4), (4, 5)},
         )
 
@@ -2079,17 +2122,19 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
             right_generated_token_ids=torch.tensor([6, 7, 8]),
         )
         coordinates = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [6.0, 0.0, 0.0],
-                [6.0, 3.8, 0.0],
-                [6.0, 7.6, 0.0],
-                [-6.0, 0.0, 0.0],
-                [-6.0, 3.8, 0.0],
-                [-6.0, 7.6, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [6.0, 0.0, 0.0],
+                    [6.0, 3.8, 0.0],
+                    [6.0, 7.6, 0.0],
+                    [-6.0, 0.0, 0.0],
+                    [-6.0, 3.8, 0.0],
+                    [-6.0, 7.6, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig()
         distinct = graph_interface_energy(
@@ -2120,24 +2165,28 @@ class GraphInterfaceGuidanceTestCase(unittest.TestCase):
     def test_terminal_quality_rejects_end_on_or_damaged_patches(self) -> None:
         topology = self._three_by_three_topology()
         packed = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [0.0, 3.8, 0.0],
-                [0.0, 7.6, 0.0],
-                [7.0, 0.0, 0.0],
-                [7.0, 3.8, 0.0],
-                [7.0, 7.6, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [0.0, 3.8, 0.0],
+                    [0.0, 7.6, 0.0],
+                    [7.0, 0.0, 0.0],
+                    [7.0, 3.8, 0.0],
+                    [7.0, 7.6, 0.0],
+                ]
+            ]
         )
         end_on = torch.tensor(
-            [[
-                [0.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [2.0, 0.0, 0.0],
-                [8.0, 0.0, 0.0],
-                [9.0, 0.0, 0.0],
-                [10.0, 0.0, 0.0],
-            ]]
+            [
+                [
+                    [0.0, 0.0, 0.0],
+                    [1.0, 0.0, 0.0],
+                    [2.0, 0.0, 0.0],
+                    [8.0, 0.0, 0.0],
+                    [9.0, 0.0, 0.0],
+                    [10.0, 0.0, 0.0],
+                ]
+            ]
         )
         config = GraphInterfaceGuidanceConfig(
             maximum_shape_loss=100.0,

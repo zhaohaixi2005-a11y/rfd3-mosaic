@@ -50,9 +50,7 @@ class InstanceProvenance(StrictModel):
             self.kind in (InstanceKind.FRAGMENT, InstanceKind.PORT)
             and self.motion_group_instance_id is None
         ):
-            raise ValueError(
-                f"{self.kind.value} records require a motion-group owner"
-            )
+            raise ValueError(f"{self.kind.value} records require a motion-group owner")
 
         if self.kind == InstanceKind.FRAGMENT:
             if self.source_path is None or self.source_selection is None:
@@ -60,9 +58,7 @@ class InstanceProvenance(StrictModel):
                     "Fragment records require source_path and source_selection"
                 )
         elif self.source_path is not None or self.source_selection is not None:
-            raise ValueError(
-                "Only fragment records may define source structure fields"
-            )
+            raise ValueError("Only fragment records may define source structure fields")
 
         return self
 
@@ -78,9 +74,7 @@ class RFD3IndexMapping(StrictModel):
     @model_validator(mode="after")
     def validate_indices(self) -> "RFD3IndexMapping":
         if not self.residue_indices and not self.atom_indices:
-            raise ValueError(
-                "At least one residue or atom index must be provided"
-            )
+            raise ValueError("At least one residue or atom index must be provided")
         if len(self.residue_indices) != len(set(self.residue_indices)):
             raise ValueError("RFD3 residue indices must be unique")
         if len(self.atom_indices) != len(set(self.atom_indices)):
@@ -98,15 +92,12 @@ class MappingRegistry(StrictModel):
     def validate_registry(self) -> "MappingRegistry":
         for instance_id, record in self.records.items():
             if instance_id != record.instance_id:
-                raise ValueError(
-                    "Provenance mapping key must match its instance ID"
-                )
+                raise ValueError("Provenance mapping key must match its instance ID")
             if record.motion_group_instance_id is not None:
                 owner = self.records.get(record.motion_group_instance_id)
                 if owner is None or owner.kind != InstanceKind.MOTION_GROUP:
                     raise ValueError(
-                        f"Record {instance_id!r} has an invalid motion-group "
-                        "owner"
+                        f"Record {instance_id!r} has an invalid motion-group " "owner"
                     )
             for member_id in record.member_instance_ids:
                 if member_id not in self.records:
@@ -119,9 +110,7 @@ class MappingRegistry(StrictModel):
         for fragment_instance_id, mapping in self.rfd3_mappings.items():
             record = self.records.get(fragment_instance_id)
             if record is None or record.kind != InstanceKind.FRAGMENT:
-                raise ValueError(
-                    "RFD3 mappings must reference a fragment instance"
-                )
+                raise ValueError("RFD3 mappings must reference a fragment instance")
             for atom_index in mapping.atom_indices:
                 previous_owner = claimed_atom_indices.get(atom_index)
                 if previous_owner is not None:
@@ -144,8 +133,7 @@ class MappingRegistry(StrictModel):
         return tuple(
             instance_id
             for instance_id, record in self.records.items()
-            if record.source_id == source_id
-            and (kind is None or record.kind == kind)
+            if record.source_id == source_id and (kind is None or record.kind == kind)
         )
 
     def instance_to_source(self, instance_id: str) -> InstanceProvenance:

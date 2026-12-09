@@ -65,8 +65,7 @@ def cyclic_ring_descriptors(
         return {
             "available": False,
             "reason": (
-                f"expected {expected_order} chains, found "
-                f"{len(ca_by_chain)}"
+                f"expected {expected_order} chains, found " f"{len(ca_by_chain)}"
             ),
         }
     if any(len(coordinates) == 0 for coordinates in ca_by_chain.values()):
@@ -113,24 +112,16 @@ def cyclic_ring_descriptors(
         "available": True,
         "center": center.tolist(),
         "axis": axis.tolist(),
-        "angular_chain_order": [
-            chain_ids[int(index)] for index in angle_order
-        ],
+        "angular_chain_order": [chain_ids[int(index)] for index in angle_order],
         "mean_chain_com_radius": mean_radius,
         "chain_com_radial_cv": (
-            float(np.std(radii) / mean_radius)
-            if mean_radius > 1e-8
-            else None
+            float(np.std(radii) / mean_radius) if mean_radius > 1e-8 else None
         ),
-        "chain_com_axial_rms": float(
-            np.sqrt(np.mean(np.square(axial)))
-        ),
+        "chain_com_axial_rms": float(np.sqrt(np.mean(np.square(axial)))),
         "angular_gap_rms_error_degrees": float(
             np.sqrt(np.mean(np.square(gap_errors_degrees)))
         ),
-        "angular_gap_max_error_degrees": float(
-            np.max(np.abs(gap_errors_degrees))
-        ),
+        "angular_gap_max_error_degrees": float(np.max(np.abs(gap_errors_degrees))),
         "minimum_ca_axis_clearance": float(np.min(ca_radial)),
         "maximum_ca_axis_extent": maximum_radial,
         "ca_radial_thickness_fraction": (
@@ -193,9 +184,7 @@ def interchain_packing_descriptors(
                 nonneighbor_contacts += contact_count
 
     mean_contacts = float(np.mean(neighbor_contacts))
-    mean_chain_length = float(
-        np.mean([len(ca_by_chain[chain]) for chain in chain_ids])
-    )
+    mean_chain_length = float(np.mean([len(ca_by_chain[chain]) for chain in chain_ids]))
     return {
         "available": True,
         "contact_distance": contact_distance,
@@ -209,13 +198,9 @@ def interchain_packing_descriptors(
             else None
         ),
         "mean_neighbor_contacts_per_chain_residue": (
-            mean_contacts / mean_chain_length
-            if mean_chain_length > 0.0
-            else None
+            mean_contacts / mean_chain_length if mean_chain_length > 0.0 else None
         ),
-        "minimum_neighbor_ca_distance": min(
-            neighbor_minimum_distances
-        ),
+        "minimum_neighbor_ca_distance": min(neighbor_minimum_distances),
         "minimum_interchain_ca_distance": global_minimum,
         "nonneighbor_ca_contacts": nonneighbor_contacts,
     }
@@ -244,8 +229,7 @@ def _declared_transforms(
         return None
     try:
         transforms = tuple(
-            np.asarray(matrices[transform_id], dtype=float)
-            for transform_id in order
+            np.asarray(matrices[transform_id], dtype=float) for transform_id in order
         )
     except (KeyError, TypeError, ValueError):
         return None
@@ -266,12 +250,8 @@ def _adapter_metadata(input_path: Path) -> dict[str, Any]:
         return {}
     return {
         "pose_seed": extra.get("pose_seed"),
-        "materialized_linker_length": extra.get(
-            "materialized_linker_length"
-        ),
-        "pose_candidate_manifest": extra.get(
-            "pose_candidate_manifest"
-        ),
+        "materialized_linker_length": extra.get("materialized_linker_length"),
+        "pose_candidate_manifest": extra.get("pose_candidate_manifest"),
     }
 
 
@@ -324,22 +304,12 @@ def _screen_one(
         if job_directory is not None
         else None
     )
-    metadata = (
-        _adapter_metadata(input_path)
-        if job_directory is not None
-        else {}
-    )
+    metadata = _adapter_metadata(input_path) if job_directory is not None else {}
     summary = scaffold["summary"]
-    seed_passed = (
-        seed_report.get("passed")
-        if seed_report is not None
-        else None
-    )
+    seed_passed = seed_report.get("passed") if seed_report is not None else None
     declared_symmetry_available = transforms is not None
     strict_passed = bool(
-        declared_symmetry_available
-        and seed_passed is True
-        and scaffold["passed"]
+        declared_symmetry_available and seed_passed is True and scaffold["passed"]
     )
     diffusion_seed = None
     if seed_report is not None:
@@ -355,9 +325,7 @@ def _screen_one(
         "diffusion_seed": diffusion_seed,
         "seed_audit_available": seed_report is not None,
         "seed_passed": seed_passed,
-        "existing_scaffold_audit_available": (
-            existing_scaffold_report is not None
-        ),
+        "existing_scaffold_audit_available": (existing_scaffold_report is not None),
         "existing_scaffold_passed": (
             existing_scaffold_report.get("passed")
             if existing_scaffold_report is not None
@@ -404,49 +372,31 @@ def _flat_record(record: dict[str, Any]) -> dict[str, Any]:
         "diffusion_seed": record.get("diffusion_seed"),
         "linker_length": record.get("materialized_linker_length"),
         "seed_passed": record["seed_passed"],
-        "existing_scaffold_passed": record[
-            "existing_scaffold_passed"
-        ],
+        "existing_scaffold_passed": record["existing_scaffold_passed"],
         "geometry_passed": record["recomputed_scaffold_passed"],
-        "declared_symmetry_available": record[
-            "declared_symmetry_available"
-        ],
+        "declared_symmetry_available": record["declared_symmetry_available"],
         "strict_passed": record["strict_passed"],
         "chain_count": summary["chain_count"],
         "chain_breaks": summary["chain_break_count"],
         "ca_clashes": summary["ca_clash_count"],
-        "max_chain_ca_rg": summary[
-            "maximum_chain_ca_radius_of_gyration"
-        ],
+        "max_chain_ca_rg": summary["maximum_chain_ca_radius_of_gyration"],
         "symmetry_max_error": (
             summary["maximum_symmetry_coordinate_error"]
             if record["declared_symmetry_available"]
             else None
         ),
-        "min_interchain_ca_distance": packing.get(
-            "minimum_interchain_ca_distance"
-        ),
-        "min_neighbor_ca_contacts": packing.get(
-            "minimum_neighbor_ca_contacts"
-        ),
-        "mean_neighbor_ca_contacts": packing.get(
-            "mean_neighbor_ca_contacts"
-        ),
+        "min_interchain_ca_distance": packing.get("minimum_interchain_ca_distance"),
+        "min_neighbor_ca_contacts": packing.get("minimum_neighbor_ca_contacts"),
+        "mean_neighbor_ca_contacts": packing.get("mean_neighbor_ca_contacts"),
         "neighbor_contacts_per_residue": packing.get(
             "mean_neighbor_contacts_per_chain_residue"
         ),
-        "nonneighbor_ca_contacts": packing.get(
-            "nonneighbor_ca_contacts"
-        ),
+        "nonneighbor_ca_contacts": packing.get("nonneighbor_ca_contacts"),
         "ring_radius": ring.get("mean_chain_com_radius"),
         "ring_radial_cv": ring.get("chain_com_radial_cv"),
         "ring_axial_rms": ring.get("chain_com_axial_rms"),
-        "angular_gap_rms_deg": ring.get(
-            "angular_gap_rms_error_degrees"
-        ),
-        "minimum_ca_axis_clearance": ring.get(
-            "minimum_ca_axis_clearance"
-        ),
+        "angular_gap_rms_deg": ring.get("angular_gap_rms_error_degrees"),
+        "minimum_ca_axis_clearance": ring.get("minimum_ca_axis_clearance"),
         "structure": record["structure"],
     }
 
@@ -461,9 +411,7 @@ def main() -> None:
 
     input_directory = arguments.input_dir.resolve()
     if not input_directory.is_dir():
-        raise ValueError(
-            f"Input directory does not exist: {input_directory}"
-        )
+        raise ValueError(f"Input directory does not exist: {input_directory}")
     if arguments.symmetry_order < 2:
         raise ValueError("--symmetry-order must be at least two")
     run_root = (
@@ -475,14 +423,10 @@ def main() -> None:
         path
         for path in input_directory.iterdir()
         if path.is_file()
-        and path.name.lower().endswith(
-            (".cif", ".cif.gz", ".pdb", ".pdb.gz")
-        )
+        and path.name.lower().endswith((".cif", ".cif.gz", ".pdb", ".pdb.gz"))
     )
     if not structures:
-        raise ValueError(
-            f"No PDB/mmCIF structures found in {input_directory}"
-        )
+        raise ValueError(f"No PDB/mmCIF structures found in {input_directory}")
 
     records = [
         _screen_one(
@@ -499,8 +443,7 @@ def main() -> None:
     prefix = (
         arguments.output_prefix.resolve()
         if arguments.output_prefix is not None
-        else input_directory
-        / f"c{arguments.symmetry_order}_batch_screen"
+        else input_directory / f"c{arguments.symmetry_order}_batch_screen"
     )
     prefix.parent.mkdir(parents=True, exist_ok=True)
     json_path = prefix.with_suffix(".json")
@@ -514,9 +457,7 @@ def main() -> None:
                 "run_root": str(run_root),
                 "expected_order": arguments.symmetry_order,
                 "structure_count": len(records),
-                "strict_pass_count": sum(
-                    record["strict_passed"] for record in records
-                ),
+                "strict_pass_count": sum(record["strict_passed"] for record in records),
                 "records": records,
             },
             indent=2,

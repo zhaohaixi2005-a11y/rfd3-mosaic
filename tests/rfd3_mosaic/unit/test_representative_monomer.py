@@ -5,7 +5,10 @@ import unittest
 from dataclasses import replace
 
 import torch
-from rfd3.inference.symmetry.representative_monomer import build_representative_monomer, decoder_query_dependencies
+from rfd3.inference.symmetry.representative_monomer import (
+    build_representative_monomer,
+    decoder_query_dependencies,
+)
 from rfd3.model.inference_sampler import SampleDiffusionWithSymmetry
 from rfd3.model.layers.attention import LocalAttentionPairBias
 from rfd3.model.layers.blocks import LocalAtomTransformer
@@ -116,14 +119,19 @@ class RepresentativeMonomerTest(unittest.TestCase):
                     torch.testing.assert_close(actual, expected)
                     with torch.no_grad():
                         rectangular_dense = layer(
-                            states, cond, pairs, indices=indices,
-                            query_indices=query, full=True,
+                            states,
+                            cond,
+                            pairs,
+                            indices=indices,
+                            query_indices=query,
+                            full=True,
                         )
                     torch.testing.assert_close(rectangular_dense, expected)
                     self.assertGreater((other - actual).abs().max().item(), 1e-5)
 
     def test_static_atom_pair_bias_cache_preserves_attention_and_invalidates(self):
         from rfd3.model.layers.representative_attention import StaticAtomPairBiasCache
+
         layer = LocalAttentionPairBias(16, 8, 4, 4).eval()
         states = torch.randn(2, 12, 16)
         cond = torch.randn(2, 12, 8)
@@ -134,22 +142,41 @@ class RepresentativeMonomerTest(unittest.TestCase):
             cache = StaticAtomPairBiasCache()
             with torch.no_grad():
                 for selection in (None, query):
-                    expected = layer(states, cond, pairs, indices=indices, query_indices=selection)
+                    expected = layer(
+                        states, cond, pairs, indices=indices, query_indices=selection
+                    )
                     for _ in range(2):
-                        actual = layer(states, cond, pairs, indices=indices, query_indices=selection, pair_bias_cache=cache)
+                        actual = layer(
+                            states,
+                            cond,
+                            pairs,
+                            indices=indices,
+                            query_indices=selection,
+                            pair_bias_cache=cache,
+                        )
                         torch.testing.assert_close(actual, expected)
                 self.assertEqual((cache.misses, cache.hits), (1, 3))
                 pairs.add_(torch.randn_like(pairs))
-                actual = layer(states, cond, pairs, indices=indices, pair_bias_cache=cache)
-                torch.testing.assert_close(actual, layer(states, cond, pairs, indices=indices))
+                actual = layer(
+                    states, cond, pairs, indices=indices, pair_bias_cache=cache
+                )
+                torch.testing.assert_close(
+                    actual, layer(states, cond, pairs, indices=indices)
+                )
                 self.assertEqual(cache.misses, 2)
                 layer.to_b.weight.add_(0.1)
-                actual = layer(states, cond, pairs, indices=indices, pair_bias_cache=cache)
-                torch.testing.assert_close(actual, layer(states, cond, pairs, indices=indices))
+                actual = layer(
+                    states, cond, pairs, indices=indices, pair_bias_cache=cache
+                )
+                torch.testing.assert_close(
+                    actual, layer(states, cond, pairs, indices=indices)
+                )
                 self.assertEqual(cache.misses, 3)
-                layer(states, cond, pairs.clone(), indices=indices, pair_bias_cache=cache)
+                layer(
+                    states, cond, pairs.clone(), indices=indices, pair_bias_cache=cache
+                )
                 self.assertEqual(cache.misses, 4)
-            with self.assertRaisesRegex(ValueError, 'no gradients'):
+            with self.assertRaisesRegex(ValueError, "no gradients"):
                 layer(states, cond, pairs, indices=indices, pair_bias_cache=cache)
 
     def test_only_master_queries_and_transitions_run(self):
@@ -196,31 +223,73 @@ class RepresentativeMonomerTest(unittest.TestCase):
         torch.testing.assert_close(full, selected_all)
 
     def test_synchronized_layers_update_neighbours_without_neighbour_queries(self):
-        net = LocalAtomTransformer(16, 8, 4, {
-            "n_head": 4, "dropout": 0.0,
-            "no_residual_connection_between_attention_and_transition": False,
-        }, 3).eval()
-        context = build_representative_monomer(features(master=2), torch.zeros(1, 12, 3))
-        states, cond, pairs = torch.randn(1, 12, 16), torch.randn(1, 12, 8), torch.randn(12, 12, 4)
+        net = LocalAtomTransformer(
+            16,
+            8,
+            4,
+            {
+                "n_head": 4,
+                "dropout": 0.0,
+                "no_residual_connection_between_attention_and_transition": False,
+            },
+            3,
+        ).eval()
+        context = build_representative_monomer(
+            features(master=2), torch.zeros(1, 12, 3)
+        )
+        states, cond, pairs = (
+            torch.randn(1, 12, 16),
+            torch.randn(1, 12, 8),
+            torch.randn(12, 12, 4),
+        )
         indices = torch.arange(12).expand(1, 12, 12)
-        for policy in ('copy', 'residual'):
+        for policy in ("copy", "residual"):
             seen = []
+
             def check(module, args, kwargs, output):
                 before = args[0]
-                seen.append(len(kwargs['query_indices']))
-                if policy == 'copy':
-                    torch.testing.assert_close(output, output[:, context.atoms][:, context.atom_copy_slots])
+                seen.append(len(kwargs["query_indices"]))
+                if policy == "copy":
+                    torch.testing.assert_close(
+                        output, output[:, context.atoms][:, context.atom_copy_slots]
+                    )
                 else:
                     delta = output - before
-                    torch.testing.assert_close(delta, delta[:, context.atoms][:, context.atom_copy_slots], atol=1e-6, rtol=1e-5)
-                self.assertGreater((output[:, :8] - before[:, :8]).abs().max().item(), 1e-5)
-            handles = [b.register_forward_hook(check, with_kwargs=True) for b in net.blocks]
+                    torch.testing.assert_close(
+                        delta,
+                        delta[:, context.atoms][:, context.atom_copy_slots],
+                        atol=1e-6,
+                        rtol=1e-5,
+                    )
+                self.assertGreater(
+                    (output[:, :8] - before[:, :8]).abs().max().item(), 1e-5
+                )
+
+            handles = [
+                b.register_forward_hook(check, with_kwargs=True) for b in net.blocks
+            ]
             q_counts, transition_counts = [], []
-            handles += [b.attention_pair_bias.to_q.register_forward_pre_hook(lambda m, a: q_counts.append(a[0].shape[1])) for b in net.blocks]
-            handles += [b.transition_block.register_forward_pre_hook(lambda m, a: transition_counts.append(a[0].shape[1])) for b in net.blocks]
+            handles += [
+                b.attention_pair_bias.to_q.register_forward_pre_hook(
+                    lambda m, a: q_counts.append(a[0].shape[1])
+                )
+                for b in net.blocks
+            ]
+            handles += [
+                b.transition_block.register_forward_pre_hook(
+                    lambda m, a: transition_counts.append(a[0].shape[1])
+                )
+                for b in net.blocks
+            ]
             with torch.no_grad():
-                net(states, cond, pairs, indices=indices, query_indices=context.atoms,
-                    **replace(context, hidden_policy=policy).sync_options())
+                net(
+                    states,
+                    cond,
+                    pairs,
+                    indices=indices,
+                    query_indices=context.atoms,
+                    **replace(context, hidden_policy=policy).sync_options(),
+                )
             self.assertEqual(seen, [4] * 3)
             self.assertEqual(q_counts, [4] * 3)
             self.assertEqual(transition_counts, [4] * 3)
@@ -228,11 +297,22 @@ class RepresentativeMonomerTest(unittest.TestCase):
                 handle.remove()
 
     def test_dependency_closure_preserves_consumed_rows_without_hidden_copy(self):
-        net = LocalAtomTransformer(16, 8, 4, {
-            "n_head": 4, "dropout": 0.0,
-            "no_residual_connection_between_attention_and_transition": False,
-        }, 3).eval()
-        states, cond, pairs = torch.randn(2, 24, 16), torch.randn(2, 24, 8), torch.randn(24, 24, 4)
+        net = LocalAtomTransformer(
+            16,
+            8,
+            4,
+            {
+                "n_head": 4,
+                "dropout": 0.0,
+                "no_residual_connection_between_attention_and_transition": False,
+            },
+            3,
+        ).eval()
+        states, cond, pairs = (
+            torch.randn(2, 24, 16),
+            torch.randn(2, 24, 8),
+            torch.randn(24, 24, 4),
+        )
         ids = torch.arange(24)
         indices = torch.stack((ids, (ids + 1) % 24), dim=-1).expand(2, -1, -1)
         master = torch.tensor([0, 1])
@@ -242,7 +322,9 @@ class RepresentativeMonomerTest(unittest.TestCase):
             expected = net(states, cond, pairs, indices=indices)
             pruned = states
             for block, query in zip(net.blocks, queries):
-                pruned = block(pruned, cond, pairs, indices=indices, query_indices=query)
+                pruned = block(
+                    pruned, cond, pairs, indices=indices, query_indices=query
+                )
         torch.testing.assert_close(pruned[:, master], expected[:, master])
         # Batch union must include neighbours from every sample, not just sample 0.
         other = indices.clone()
@@ -406,15 +488,19 @@ class RepresentativeMonomerTest(unittest.TestCase):
         )[0]
         synchronized_blocks = []
         from rfd3.model.layers.blocks import StructureLocalAtomTransformerBlock
+
         def verify_sync(module, args, kwargs, output):
             query = kwargs.get("query_indices")
             if query is not None:
                 self.assertEqual(len(query), args[0].shape[1])
                 synchronized_blocks.append(len(query))
+
         sync_handles = []
         for block in model.modules():
             if isinstance(block, StructureLocalAtomTransformerBlock):
-                sync_handles.append(block.register_forward_hook(verify_sync, with_kwargs=True))
+                sync_handles.append(
+                    block.register_forward_hook(verify_sync, with_kwargs=True)
+                )
         head_counts = []
         model.to_r_update.register_forward_pre_hook(
             lambda m, args: head_counts.append(args[0].shape[1])
@@ -454,47 +540,99 @@ class RepresentativeMonomerTest(unittest.TestCase):
         for handle in sync_handles:
             handle.remove()
         from rfd3.model.layers.representative_attention import StaticAtomPairBiasCache
+
         cache = StaticAtomPairBiasCache()
         with torch.no_grad():
             for _ in range(2):
-                cached_full = model(X_noisy_L=x, t=torch.tensor([2.0]), f=f,
-                                    P_LL=pairs, atom_pair_bias_cache=cache, **initial)
+                cached_full = model(
+                    X_noisy_L=x,
+                    t=torch.tensor([2.0]),
+                    f=f,
+                    P_LL=pairs,
+                    atom_pair_bias_cache=cache,
+                    **initial,
+                )
                 for key in ("X_L", "sequence_logits_I", "sequence_indices_I"):
-                    torch.testing.assert_close(cached_full[key], ordinary[key], atol=0, rtol=0)
+                    torch.testing.assert_close(
+                        cached_full[key], ordinary[key], atol=0, rtol=0
+                    )
             with self.assertRaisesRegex(ValueError, "standard memory"):
-                model(X_noisy_L=x, t=torch.tensor([2.0]), f=f, P_LL=None,
-                      chunked_pairwise_embedder=embedder, atom_pair_bias_cache=cache, **initial)
+                model(
+                    X_noisy_L=x,
+                    t=torch.tensor([2.0]),
+                    f=f,
+                    P_LL=None,
+                    chunked_pairwise_embedder=embedder,
+                    atom_pair_bias_cache=cache,
+                    **initial,
+                )
         self.assertGreater(cache.hits, 0)
         self.assertGreater(cache.misses, 0)
-        for policy in ('decoder_dependencies', 'decoder_cached', 'token_ffn'):
+        for policy in ("decoder_dependencies", "decoder_cached", "token_ffn"):
             counts = []
-            handles = [b.register_forward_pre_hook(
-                lambda m, args, kw: counts.append((len(kw['query_indices']) if kw.get('query_indices') is not None else args[0].shape[1], args[0].shape[1])), with_kwargs=True
-            ) for b in model.modules() if isinstance(b, StructureLocalAtomTransformerBlock)]
+            handles = [
+                b.register_forward_pre_hook(
+                    lambda m, args, kw: counts.append(
+                        (
+                            len(kw["query_indices"])
+                            if kw.get("query_indices") is not None
+                            else args[0].shape[1],
+                            args[0].shape[1],
+                        )
+                    ),
+                    with_kwargs=True,
+                )
+                for b in model.modules()
+                if isinstance(b, StructureLocalAtomTransformerBlock)
+            ]
             with torch.no_grad():
-                optimized = model(X_noisy_L=x, t=torch.tensor([2.0]), f=f, P_LL=pairs,
-                                  representative_context=replace(context, hidden_policy=policy), **initial)
-            if policy in ('decoder_dependencies', 'decoder_cached'):
-                for key in ('X_L', 'sequence_logits_I'):
-                    torch.testing.assert_close(optimized[key], dense[key], atol=1e-5, rtol=1e-5)
+                optimized = model(
+                    X_noisy_L=x,
+                    t=torch.tensor([2.0]),
+                    f=f,
+                    P_LL=pairs,
+                    representative_context=replace(context, hidden_policy=policy),
+                    **initial,
+                )
+            if policy in ("decoder_dependencies", "decoder_cached"):
+                for key in ("X_L", "sequence_logits_I"):
+                    torch.testing.assert_close(
+                        optimized[key], dense[key], atol=1e-5, rtol=1e-5
+                    )
                 self.assertEqual(counts[-1], (8, 24))
             else:
                 self.assertTrue(all(q == n for q, n in counts))
-                self.assertTrue(torch.isfinite(optimized['X_L']).all())
+                self.assertTrue(torch.isfinite(optimized["X_L"]).all())
             for handle in handles:
                 handle.remove()
-        for policy in ('copy', 'residual'):
+        for policy in ("copy", "residual"):
             queried = []
-            handles = [b.register_forward_pre_hook(
-                lambda m, args, kw: queried.append((len(kw['query_indices']), args[0].shape[1])), with_kwargs=True
-            ) for b in model.modules() if isinstance(b, StructureLocalAtomTransformerBlock)]
+            handles = [
+                b.register_forward_pre_hook(
+                    lambda m, args, kw: queried.append(
+                        (len(kw["query_indices"]), args[0].shape[1])
+                    ),
+                    with_kwargs=True,
+                )
+                for b in model.modules()
+                if isinstance(b, StructureLocalAtomTransformerBlock)
+            ]
             with torch.no_grad():
-                result = model(X_noisy_L=x, t=torch.tensor([2.0]), f=f, P_LL=pairs,
-                               representative_context=replace(context, hidden_policy=policy), **initial)
+                result = model(
+                    X_noisy_L=x,
+                    t=torch.tensor([2.0]),
+                    f=f,
+                    P_LL=pairs,
+                    representative_context=replace(context, hidden_policy=policy),
+                    **initial,
+                )
             self.assertTrue(all(q * 3 == n for q, n in queried))
             self.assertEqual(len(queried), 10)
-            self.assertTrue(torch.isfinite(result['X_L']).all())
-            torch.testing.assert_close(result['X_L'], context.expand_coordinates(result['X_L'][:, context.atoms]))
+            self.assertTrue(torch.isfinite(result["X_L"]).all())
+            torch.testing.assert_close(
+                result["X_L"],
+                context.expand_coordinates(result["X_L"][:, context.atoms]),
+            )
             for handle in handles:
                 handle.remove()
 
@@ -524,7 +662,9 @@ class RepresentativeMonomerTest(unittest.TestCase):
             )
         diagnostics = report["runtime_feature_audit"]["representative_monomer"]
         self.assertEqual(diagnostics["context_atoms"], 3 * diagnostics["output_atoms"])
-        self.assertEqual(diagnostics["context_tokens"], 3 * diagnostics["output_tokens"])
+        self.assertEqual(
+            diagnostics["context_tokens"], 3 * diagnostics["output_tokens"]
+        )
 
     def test_hoyeung_both_neighbour_directions_native_preflight(self):
         import tempfile

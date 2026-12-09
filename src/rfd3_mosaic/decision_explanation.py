@@ -62,14 +62,16 @@ def write_decision_explanation(
     for key, name in _MECHANISMS.items():
         diagnostics = metadata.get(key)
         record: dict[str, Any] = {
-            "name": name, "recorded": isinstance(diagnostics, dict),
+            "name": name,
+            "recorded": isinstance(diagnostics, dict),
             "result_json_key": key,
         }
         if isinstance(diagnostics, dict):
             # Keep all resolved settings and final evidence; reference the
             # original for potentially large per-step arrays.
             record["summary"] = {
-                field: value for field, value in diagnostics.items()
+                field: value
+                for field, value in diagnostics.items()
                 if field not in {"steps", "trajectory"}
             }
             steps = diagnostics.get("steps")
@@ -82,29 +84,48 @@ def write_decision_explanation(
         for path in reports
     ]
     payload = {
-        "schema_version": 1, "policy": DECISION_POLICY,
-        "result": evidence(result_json), "compiled_input": evidence(compiled_input),
-        "mechanisms": mechanisms, "audits": audits, "screening": dict(screening),
+        "schema_version": 1,
+        "policy": DECISION_POLICY,
+        "result": evidence(result_json),
+        "compiled_input": evidence(compiled_input),
+        "mechanisms": mechanisms,
+        "audits": audits,
+        "screening": dict(screening),
     }
-    output.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    output.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     lines = [
-        "# 本设计的判定说明", "",
+        "# 本设计的判定说明",
+        "",
         "这里只转述本次实际记录的参数和审计结论，不重新打分。",
-        "控制器默认权重和代理阈值属于工程设定；达到它们不等于可折叠或实验成功。", "",
+        "控制器默认权重和代理阈值属于工程设定；达到它们不等于可折叠或实验成功。",
+        "",
         f"- 合同状态：`{screening['contract_status']}`",
         f"- 筛选建议：`{screening['recommendation']}`",
         "- 未记录某个机制时，不能据此断言它关闭了。",
         "- 完整公式、触发条件和依据：仓库 `docs/rfd3_mosaic/DECISION_RULES.zh-CN.md`。",
         "- 本目录 `decision_explanation.json` 保存审计原文、参数摘要、证据相对路径和 SHA-256。",
         "- 逐步数值在原始结果 JSON 的各 `*_diagnostics.steps` 中；",
-        "  界面/核心步的 `line_search_trials` 记录候选步长、条件与拒绝原因。", "",
-        "## 筛选证据", "", "```json",
-        json.dumps(dict(screening), indent=2, ensure_ascii=False), "```", "",
+        "  界面/核心步的 `line_search_trials` 记录候选步长、条件与拒绝原因。",
+        "",
+        "## 筛选证据",
+        "",
+        "```json",
+        json.dumps(dict(screening), indent=2, ensure_ascii=False),
+        "```",
+        "",
     ]
     for record in mechanisms.values():
-        lines.extend([
-            "## " + record["name"], "", "```json",
-            json.dumps(record, indent=2, ensure_ascii=False), "```", "",
-        ])
+        lines.extend(
+            [
+                "## " + record["name"],
+                "",
+                "```json",
+                json.dumps(record, indent=2, ensure_ascii=False),
+                "```",
+                "",
+            ]
+        )
     output.with_suffix(".md").write_text("\n".join(lines), encoding="utf-8")
     return output

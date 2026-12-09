@@ -56,9 +56,7 @@ class RepositoryLayoutTestCase(unittest.TestCase):
         self.assertGreater(len(direct), 0)
 
     def test_release_gates_reference_only_active_experiments(self) -> None:
-        namespace = runpy.run_path(
-            str(SCRIPT_ROOT / "submit_gpu_release_gates.py")
-        )
+        namespace = runpy.run_path(str(SCRIPT_ROOT / "submit_gpu_release_gates.py"))
         gates = namespace["GATES"]
         self.assertGreater(len(gates), 0)
         for gate_name, gate in gates.items():
@@ -68,14 +66,10 @@ class RepositoryLayoutTestCase(unittest.TestCase):
                 self.assertNotIn("archive", design.parts)
 
     def test_remaining_closure_gates_record_acceptance_contracts(self) -> None:
-        namespace = runpy.run_path(
-            str(SCRIPT_ROOT / "submit_gpu_release_gates.py")
-        )
+        namespace = runpy.run_path(str(SCRIPT_ROOT / "submit_gpu_release_gates.py"))
         gates = namespace["GATES"]
         closure = {
-            name: gate
-            for name, gate in gates.items()
-            if gate["tier"] == "closure"
+            name: gate for name, gate in gates.items() if gate["tier"] == "closure"
         }
         self.assertEqual(
             set(closure),

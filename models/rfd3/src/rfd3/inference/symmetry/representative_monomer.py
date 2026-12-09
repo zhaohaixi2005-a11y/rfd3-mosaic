@@ -26,6 +26,7 @@ class RepresentativeMonomer:
     @cached_property
     def atom_pair_bias_cache(self):
         from rfd3.model.layers.representative_attention import StaticAtomPairBiasCache
+
         return StaticAtomPairBiasCache()
 
     @cached_property
@@ -37,7 +38,9 @@ class RepresentativeMonomer:
 
     @cached_property
     def token_copy_slots(self):
-        slots = torch.empty(self.token_count, device=self.tokens.device, dtype=torch.long)
+        slots = torch.empty(
+            self.token_count, device=self.tokens.device, dtype=torch.long
+        )
         for _, tokens, _, _ in self.copies:
             slots[tokens] = torch.arange(len(self.tokens), device=slots.device)
         return slots
@@ -54,11 +57,17 @@ class RepresentativeMonomer:
         if self.hidden_policy == "decoder_cached" and not tokens:
             return {"pair_bias_cache": self.atom_pair_bias_cache}
         if self.hidden_policy in {"copy", "residual"}:
-            return {"orbit_sync_slots": self.token_copy_slots if tokens else self.atom_copy_slots,
-                    "orbit_sync_policy": self.hidden_policy}
+            return {
+                "orbit_sync_slots": self.token_copy_slots
+                if tokens
+                else self.atom_copy_slots,
+                "orbit_sync_policy": self.hidden_policy,
+            }
         if self.hidden_policy == "token_ffn" and tokens:
-            return {"shared_transition_queries": self.tokens,
-                    "shared_transition_slots": self.token_copy_slots}
+            return {
+                "shared_transition_queries": self.tokens,
+                "shared_transition_slots": self.token_copy_slots,
+            }
         return {}
 
     def expand_coordinates(self, master: torch.Tensor) -> torch.Tensor:
@@ -83,17 +92,26 @@ class RepresentativeMonomer:
         return {
             "backend": "representative_monomer",
             "experimental": True,
-            "query_atoms": len(self.atoms) if self.hidden_policy in {"copy", "residual"} else self.atom_count,
+            "query_atoms": len(self.atoms)
+            if self.hidden_policy in {"copy", "residual"}
+            else self.atom_count,
             "output_atoms": len(self.atoms),
             "context_atoms": self.atom_count,
-            "query_tokens": len(self.tokens) if self.hidden_policy in {"copy", "residual"} else self.token_count,
+            "query_tokens": len(self.tokens)
+            if self.hidden_policy in {"copy", "residual"}
+            else self.token_count,
             "output_tokens": len(self.tokens),
             "context_tokens": self.token_count,
             "copy_count": len(self.copies),
-            "context_policy": "full_assembly_keys_values; " + self.hidden_policy + "_neighbour_updates_each_block",
+            "context_policy": "full_assembly_keys_values; "
+            + self.hidden_policy
+            + "_neighbour_updates_each_block",
             "hidden_policy": self.hidden_policy,
-            "decoder_dependency_pruning": self.hidden_policy in {"decoder_dependencies", "decoder_cached"},
-            "static_atom_pair_bias_cache": self.atom_pair_bias_cache.diagnostics() if self.hidden_policy == "decoder_cached" else None,
+            "decoder_dependency_pruning": self.hidden_policy
+            in {"decoder_dependencies", "decoder_cached"},
+            "static_atom_pair_bias_cache": self.atom_pair_bias_cache.diagnostics()
+            if self.hidden_policy == "decoder_cached"
+            else None,
             "token_transition_only_sharing": self.hidden_policy == "token_ffn",
             "query_counts_scope": "encoder/token counts; decoder counts vary by layer under decoder_dependencies",
             "full_key_value_projections_retained": True,
@@ -118,7 +136,9 @@ def decoder_query_dependencies(indices, output_atoms, n_blocks):
     for layer in range(n_blocks):
         result.append(required)
         if layer + 1 < n_blocks:
-            required = torch.unique(torch.cat((required, indices[:, required].reshape(-1))))
+            required = torch.unique(
+                torch.cat((required, indices[:, required].reshape(-1)))
+            )
     return tuple(reversed(result))
 
 

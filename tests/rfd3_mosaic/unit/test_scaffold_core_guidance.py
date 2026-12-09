@@ -155,7 +155,9 @@ class ScaffoldCoreGuidanceTestCase(unittest.TestCase):
             self.assertTrue(audit["summary"]["step_contract_valid"])
             self.assertFalse(audit["passed"])
 
-    def test_capture_binding_uses_polymer_endpoints_for_cyclic_and_dihedral_copies(self) -> None:
+    def test_capture_binding_uses_polymer_endpoints_for_cyclic_and_dihedral_copies(
+        self,
+    ) -> None:
         from rfd3_mosaic.geometry import build_cyclic_registry, build_dihedral_registry
 
         for builder in (build_cyclic_registry, build_dihedral_registry):
@@ -174,16 +176,27 @@ class ScaffoldCoreGuidanceTestCase(unittest.TestCase):
                         torch.tensor([True, False, False, True] * count),
                     )
                     target = [
-                        registry.transform_ids.index(registry.transform_id_for_offset(1, source_copy_index=i))
+                        registry.transform_ids.index(
+                            registry.transform_id_for_offset(1, source_copy_index=i)
+                        )
                         for i in range(count)
                     ]
                     predecessor = [target.index(i) for i in range(count)]
                     # Seed i contains the first fixed endpoint of chain i
                     # and the last fixed endpoint of its predecessor chain.
-                    groups = torch.tensor([[4 * i, 4 * predecessor[i] + 3] for i in range(count)])
-                    expected = tuple(tuple(sorted((i, predecessor[i]))) for i in range(count))
-                    self.assertEqual(compiled_capture_chain_indices(topology, groups), expected)
-                    self.assertEqual(compiled_capture_chain_indices(topology, groups.flip(0)), expected[::-1])
+                    groups = torch.tensor(
+                        [[4 * i, 4 * predecessor[i] + 3] for i in range(count)]
+                    )
+                    expected = tuple(
+                        tuple(sorted((i, predecessor[i]))) for i in range(count)
+                    )
+                    self.assertEqual(
+                        compiled_capture_chain_indices(topology, groups), expected
+                    )
+                    self.assertEqual(
+                        compiled_capture_chain_indices(topology, groups.flip(0)),
+                        expected[::-1],
+                    )
 
     def test_unconnected_nearby_chain_cannot_replace_a_capture_neighbour(self) -> None:
         topology = build_scaffold_core_topology(
@@ -203,14 +216,27 @@ class ScaffoldCoreGuidanceTestCase(unittest.TestCase):
         original = coordinates.clone()
         groups = torch.tensor([[0, 7]])
         energy = robust_interface_capture_energy(
-            coordinates, topology, ScaffoldCoreGuidanceConfig(), groups, capture_progress=0.0
+            coordinates,
+            topology,
+            ScaffoldCoreGuidanceConfig(),
+            groups,
+            capture_progress=0.0,
         )
         self.assertEqual(float(energy), 0.0)
         self.assertTrue(torch.equal(coordinates, original))
         coordinates[9:11, 0] = -0.1
-        self.assertEqual(float(robust_interface_capture_energy(
-            coordinates, topology, ScaffoldCoreGuidanceConfig(), groups, capture_progress=0.0
-        )), 0.0)
+        self.assertEqual(
+            float(
+                robust_interface_capture_energy(
+                    coordinates,
+                    topology,
+                    ScaffoldCoreGuidanceConfig(),
+                    groups,
+                    capture_progress=0.0,
+                )
+            ),
+            0.0,
+        )
 
     def test_fixed_backbone_sidechain_is_not_generated_scaffold(self) -> None:
         topology = build_scaffold_core_topology(
@@ -727,15 +753,20 @@ class ScaffoldCoreGuidanceTestCase(unittest.TestCase):
         fixed[[0, 7, 8, 15]] = True
         topology = build_scaffold_core_topology(features(), fixed)
         config = ScaffoldCoreGuidanceConfig(
-            intra_chain_weight=30.0, sequence_separation=2,
-            clash_distance=0.001, backbone_tolerance=100.0,
+            intra_chain_weight=30.0,
+            sequence_separation=2,
+            clash_distance=0.001,
+            backbone_tolerance=100.0,
             maximum_token_step=2.0,
             maximum_adjacent_token_step_difference=0.01,
         )
         generator = torch.Generator().manual_seed(1)
         coordinates = torch.randn(1, 16, 3, generator=generator) * 10
         guided, report = apply_scaffold_core_guidance(
-            coordinates, topology, progress=0.5, config=config,
+            coordinates,
+            topology,
+            progress=0.5,
+            config=config,
             projector=lambda value: value,
         )
         assert report["accepted"]

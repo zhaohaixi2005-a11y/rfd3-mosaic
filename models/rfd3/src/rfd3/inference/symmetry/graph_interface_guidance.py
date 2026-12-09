@@ -92,8 +92,11 @@ class GraphInterfaceGuidanceConfig:
             if not math.isfinite(float(getattr(self, parameter.name))):
                 raise ValueError(f"{parameter.name} must be finite")
         for name in (
-            "pairs_per_edge", "final_polish_steps", "token_smoothing_passes",
-            "patch_blend_radius", "line_search_steps",
+            "pairs_per_edge",
+            "final_polish_steps",
+            "token_smoothing_passes",
+            "patch_blend_radius",
+            "line_search_steps",
         ):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int):
@@ -119,33 +122,23 @@ class GraphInterfaceGuidanceConfig:
         if self.contact_prior_d_0 < 0.0:
             raise ValueError("contact_prior_d_0 cannot be negative")
         if self.target_ca_distance <= self.clash_ca_distance:
-            raise ValueError(
-                "target_ca_distance must exceed clash_ca_distance"
-            )
+            raise ValueError("target_ca_distance must exceed clash_ca_distance")
         if self.clash_ca_distance <= 0.0:
             raise ValueError("clash_ca_distance must be positive")
         if self.pairs_per_edge < 1:
             raise ValueError("pairs_per_edge must be positive")
         if not 0.0 <= self.start_fraction < self.end_fraction <= 1.0:
-            raise ValueError(
-                "Interface guidance requires 0 <= start < end <= 1"
-            )
+            raise ValueError("Interface guidance requires 0 <= start < end <= 1")
         if not 0.0 <= self.terminal_weight_floor <= 1.0:
-            raise ValueError(
-                "terminal_weight_floor must be between zero and one"
-            )
+            raise ValueError("terminal_weight_floor must be between zero and one")
         if self.maximum_token_step <= 0.0:
             raise ValueError("maximum_token_step must be positive")
         if not 0.0 <= self.unsatisfied_step_fraction <= 1.0:
-            raise ValueError(
-                "unsatisfied_step_fraction must be between zero and one"
-            )
+            raise ValueError("unsatisfied_step_fraction must be between zero and one")
         if self.final_polish_steps < 0:
             raise ValueError("final_polish_steps cannot be negative")
         if not 0.0 <= self.token_smoothing_weight <= 1.0:
-            raise ValueError(
-                "token_smoothing_weight must be between zero and one"
-            )
+            raise ValueError("token_smoothing_weight must be between zero and one")
         if self.token_smoothing_passes < 0:
             raise ValueError("token_smoothing_passes cannot be negative")
         if self.continuity_softness <= 0.0:
@@ -163,13 +156,9 @@ class GraphInterfaceGuidanceConfig:
         if self.patch_blend_radius < 0:
             raise ValueError("patch_blend_radius cannot be negative")
         if self.maximum_patch_rotation_degrees < 0.0:
-            raise ValueError(
-                "maximum_patch_rotation_degrees cannot be negative"
-            )
+            raise ValueError("maximum_patch_rotation_degrees cannot be negative")
         if not 0.0 <= self.patch_lock_fraction <= 1.0:
-            raise ValueError(
-                "patch_lock_fraction must be between zero and one"
-            )
+            raise ValueError("patch_lock_fraction must be between zero and one")
         if self.line_search_steps < 1:
             raise ValueError("line_search_steps must be positive")
         if not 0.0 < self.line_search_contraction < 1.0:
@@ -189,13 +178,9 @@ class GraphInterfaceGuidanceConfig:
             if getattr(self, name) < 0.0:
                 raise ValueError(f"{name} cannot be negative")
         if self.maximum_source_regression_fraction < 0.0:
-            raise ValueError(
-                "maximum_source_regression_fraction cannot be negative"
-            )
+            raise ValueError("maximum_source_regression_fraction cannot be negative")
         if self.maximum_source_regression_absolute < 0.0:
-            raise ValueError(
-                "maximum_source_regression_absolute cannot be negative"
-            )
+            raise ValueError("maximum_source_regression_absolute cannot be negative")
 
 
 @dataclass(frozen=True)
@@ -220,11 +205,19 @@ class GraphInterfaceEdge:
 
     @property
     def left_contiguity_ids(self) -> torch.Tensor:
-        return self.left_generated_token_ids if self.left_sequence_ids is None else self.left_sequence_ids
+        return (
+            self.left_generated_token_ids
+            if self.left_sequence_ids is None
+            else self.left_sequence_ids
+        )
 
     @property
     def right_contiguity_ids(self) -> torch.Tensor:
-        return self.right_generated_token_ids if self.right_sequence_ids is None else self.right_sequence_ids
+        return (
+            self.right_generated_token_ids
+            if self.right_sequence_ids is None
+            else self.right_sequence_ids
+        )
 
 
 @dataclass(frozen=True)
@@ -391,13 +384,9 @@ def build_graph_interface_topology(
         device=device,
     )
     if left.ndim != 2 or right.shape != left.shape:
-        raise ValueError(
-            "Interface memberships must have matching shape [E, L]"
-        )
+        raise ValueError("Interface memberships must have matching shape [E, L]")
     if left.shape[1] != fixed.numel():
-        raise ValueError(
-            "Interface memberships must match the atom dimension"
-        )
+        raise ValueError("Interface memberships must match the atom dimension")
     edge_count = left.shape[0]
     modes = torch.as_tensor(
         features["assembly_interface_mode"],
@@ -456,8 +445,7 @@ def build_graph_interface_topology(
     has_distance_targets = torch.as_tensor(
         features.get(
             "assembly_interface_has_distance_target",
-            torch.isfinite(distance_targets)
-            & torch.isfinite(distance_tolerances),
+            torch.isfinite(distance_targets) & torch.isfinite(distance_tolerances),
         ),
         dtype=torch.bool,
         device=device,
@@ -482,10 +470,7 @@ def build_graph_interface_topology(
         == distance_tolerances.shape
         == has_distance_targets.shape
         == (edge_count,)
-        and len(edge_ids)
-        == len(source_interface_ids)
-        == len(stages)
-        == edge_count
+        and len(edge_ids) == len(source_interface_ids) == len(stages) == edge_count
     ):
         raise ValueError("Interface relation metadata has inconsistent length")
 
@@ -514,7 +499,8 @@ def build_graph_interface_topology(
     # gap there for every sequence-window and backbone calculation.
     residue_index = torch.as_tensor(
         features.get("residue_index", torch.arange(asym_id.numel(), device=device)),
-        dtype=torch.long, device=device,
+        dtype=torch.long,
+        device=device,
     )
 
     def sequence_ids(mask: torch.Tensor) -> torch.Tensor:
@@ -527,6 +513,7 @@ def build_graph_interface_topology(
             & (residue_index[tokens[1:]] == residue_index[tokens[:-1]] + 1)
         )
         return torch.cat((tokens.new_zeros(1), (2 - adjacent.long()).cumsum(0)))
+
     edges = []
     used_generated = torch.zeros_like(fixed)
     for index in range(edge_count):
@@ -546,16 +533,8 @@ def build_graph_interface_topology(
                 "a non-identity symmetry neighbour for an inter-subunit "
                 "interface."
             )
-        left_generated = (
-            generated
-            & is_ca
-            & torch.isin(atom_chain, left_chains)
-        )
-        right_generated = (
-            generated
-            & is_ca
-            & torch.isin(atom_chain, right_chains)
-        )
+        left_generated = generated & is_ca & torch.isin(atom_chain, left_chains)
+        right_generated = generated & is_ca & torch.isin(atom_chain, right_chains)
         if not torch.any(left_generated) or not torch.any(right_generated):
             raise ValueError(
                 "Designed interface has no generated CA atoms on both sides: "
@@ -572,9 +551,7 @@ def build_graph_interface_topology(
                 left_sequence_ids=sequence_ids(left_generated),
                 right_sequence_ids=sequence_ids(right_generated),
                 requested_contact_count=max(int(minima[index].item()), 0),
-                requested_residues_per_side=max(
-                    int(coverage_minima[index].item()), 0
-                ),
+                requested_residues_per_side=max(int(coverage_minima[index].item()), 0),
                 requested_contiguous_residues_per_side=max(
                     int(contiguous_minima[index].item()), 0
                 ),
@@ -621,9 +598,7 @@ def build_graph_interface_topology(
             device=device,
         )
         if token_bonds.shape != (token_count, token_count):
-            raise ValueError(
-                "token_bonds must have shape [N_tokens,N_tokens]"
-            )
+            raise ValueError("token_bonds must have shape [N_tokens,N_tokens]")
         token_adjacency |= token_bonds | token_bonds.T
     residue_index_value = features.get("residue_index")
     if residue_index_value is None:
@@ -637,9 +612,8 @@ def build_graph_interface_topology(
         if token_positions.shape != (token_count,):
             raise ValueError("residue_index must have shape [N_tokens]")
     same_chain_tokens = asym_id[:, None] == asym_id[None, :]
-    peptide_neighbours = (
-        same_chain_tokens
-        & (torch.abs(token_positions[:, None] - token_positions[None, :]) == 1)
+    peptide_neighbours = same_chain_tokens & (
+        torch.abs(token_positions[:, None] - token_positions[None, :]) == 1
     )
     # ``residue_index`` is not guaranteed to remain consecutive across a
     # compiled fixed/generated boundary.  In particular, public contigs can
@@ -663,9 +637,7 @@ def build_graph_interface_topology(
         peptide_neighbours[left_tokens, right_tokens] = True
         peptide_neighbours[right_tokens, left_tokens] = True
     token_adjacency |= peptide_neighbours
-    safety_exclusions |= token_adjacency[
-        guided_tokens[:, None], safety_tokens[None, :]
-    ]
+    safety_exclusions |= token_adjacency[guided_tokens[:, None], safety_tokens[None, :]]
 
     guided_token_flags = torch.zeros(
         token_count,
@@ -673,12 +645,8 @@ def build_graph_interface_topology(
         device=device,
     )
     guided_token_flags[torch.unique(guided_tokens)] = True
-    protected_peptide_edges = (
-        peptide_neighbours
-        & (
-            guided_token_flags[:, None]
-            | guided_token_flags[None, :]
-        )
+    protected_peptide_edges = peptide_neighbours & (
+        guided_token_flags[:, None] | guided_token_flags[None, :]
     )
     protected_token_pairs = torch.nonzero(
         torch.triu(protected_peptide_edges, diagonal=1),
@@ -689,9 +657,7 @@ def build_graph_interface_topology(
         left_ca_atoms = ca_atom_indices[ca_tokens == left_token]
         right_ca_atoms = ca_atom_indices[ca_tokens == right_token]
         if left_ca_atoms.numel() == 1 and right_ca_atoms.numel() == 1:
-            junction_pairs.append(
-                torch.stack((left_ca_atoms[0], right_ca_atoms[0]))
-            )
+            junction_pairs.append(torch.stack((left_ca_atoms[0], right_ca_atoms[0])))
     junction_ca_pairs = (
         torch.stack(junction_pairs)
         if junction_pairs
@@ -747,18 +713,14 @@ def build_symmetric_scaffold_interface_topology(
     atom_to_token = torch.as_tensor(
         features["atom_to_token_map"], dtype=torch.long, device=device
     )
-    asym_id = torch.as_tensor(
-        features["asym_id"], dtype=torch.long, device=device
-    )
+    asym_id = torch.as_tensor(features["asym_id"], dtype=torch.long, device=device)
     is_virtual = torch.as_tensor(
         features.get("is_virtual", torch.zeros_like(fixed)),
         dtype=torch.bool,
         device=device,
     )
     if atom_to_token.shape != fixed.shape or is_virtual.shape != fixed.shape:
-        raise ValueError(
-            "Automatic scaffold packing atom features must have shape [L]"
-        )
+        raise ValueError("Automatic scaffold packing atom features must have shape [L]")
     atom_chain = asym_id[atom_to_token]
     generated = ~fixed & ~is_virtual
     order_text = symmetry_id[1:]
@@ -795,8 +757,7 @@ def build_symmetric_scaffold_interface_topology(
         )
         if transform_ids.shape != fixed.shape:
             raise ValueError(
-                "Automatic scaffold packing sym_transform_id must have "
-                "shape [L]"
+                "Automatic scaffold packing sym_transform_id must have " "shape [L]"
             )
     observed_transforms = tuple(
         int(value)
@@ -827,9 +788,7 @@ def build_symmetric_scaffold_interface_topology(
         neighbour_pairs.append((left_transform, right_transform))
 
     edge_count = len(neighbour_pairs)
-    left = torch.zeros(
-        (edge_count, fixed.numel()), dtype=torch.bool, device=device
-    )
+    left = torch.zeros((edge_count, fixed.numel()), dtype=torch.bool, device=device)
     right = torch.zeros_like(left)
     edge_ids: list[str] = []
     for edge_index, (left_transform, right_transform) in enumerate(neighbour_pairs):
@@ -879,8 +838,7 @@ def build_symmetric_scaffold_interface_topology(
             ),
             "assembly_interface_ids": tuple(edge_ids),
             "assembly_interface_source_ids": tuple(
-                "automatic_symmetric_scaffold_interface"
-                for _ in range(edge_count)
+                "automatic_symmetric_scaffold_interface" for _ in range(edge_count)
             ),
             "assembly_interface_satisfaction_stages": tuple(
                 "output" for _ in range(edge_count)
@@ -906,10 +864,7 @@ def _contiguous_token_runs(token_ids: torch.Tensor) -> tuple[slice, ...]:
         if right != left + 1:
             starts.append(index)
     starts.append(len(values))
-    return tuple(
-        slice(start, stop)
-        for start, stop in zip(starts, starts[1:])
-    )
+    return tuple(slice(start, stop) for start, stop in zip(starts, starts[1:]))
 
 
 def _maximum_contiguous_available(token_ids: torch.Tensor) -> int:
@@ -964,17 +919,20 @@ def _candidate_occupancy_deficit(
     """Score candidate-window occupancy along its final dimension."""
 
     requested = max(int(target_count), 1)
-    occupancy = torch.sigmoid(
-        (target_distance - nearest_distances) / softness
-    )
+    occupancy = torch.sigmoid((target_distance - nearest_distances) / softness)
     available = occupancy.shape[-1]
     selected_count = min(requested, available)
     if contiguous:
-        selected_occupancy = occupancy.unfold(
-            -1,
-            selected_count,
-            1,
-        ).sum(dim=-1).max(dim=-1).values
+        selected_occupancy = (
+            occupancy.unfold(
+                -1,
+                selected_count,
+                1,
+            )
+            .sum(dim=-1)
+            .max(dim=-1)
+            .values
+        )
     else:
         selected_occupancy = torch.topk(
             occupancy,
@@ -982,8 +940,7 @@ def _candidate_occupancy_deficit(
             dim=-1,
         ).values.sum(dim=-1)
     return torch.square(
-        torch.relu(float(requested) - selected_occupancy)
-        / float(requested)
+        torch.relu(float(requested) - selected_occupancy) / float(requested)
     )
 
 
@@ -1080,9 +1037,7 @@ def _best_paired_contiguous_patch(
             )
         )
         compatibility = attraction_score + coverage_score + continuity_score
-        selected_flat = int(
-            torch.argmin(compatibility.flatten()).cpu().item()
-        )
+        selected_flat = int(torch.argmin(compatibility.flatten()).cpu().item())
         right_candidate_count = right_windows.shape[0]
         left_candidate = selected_flat // right_candidate_count
         right_candidate = selected_flat % right_candidate_count
@@ -1131,9 +1086,7 @@ def _best_contiguous_patch(
             window_length,
             1,
         )
-        occupancy = torch.sigmoid(
-            (target_distance - windows) / softness
-        )
+        occupancy = torch.sigmoid((target_distance - windows) / softness)
         occupancy_deficit = torch.relu(
             float(requested) - occupancy.sum(dim=-1)
         ) / float(requested)
@@ -1145,9 +1098,7 @@ def _best_contiguous_patch(
             torch.square(depth_excess),
             dim=-1,
         )
-        selected_window = int(
-            torch.argmin(losses.detach()).cpu().item()
-        )
+        selected_window = int(torch.argmin(losses.detach()).cpu().item())
         patch = _ContiguousPatch(
             indices=torch.arange(
                 run.start + selected_window,
@@ -1225,9 +1176,9 @@ def _paired_window_continuity_loss(
     width = min(requested, nearest_distances.numel())
     windows = nearest_distances.unfold(0, width, 1)
     occupancy = torch.sigmoid((target_distance - windows) / softness)
-    occupancy_deficit = torch.relu(
-        float(requested) - occupancy.sum(dim=-1)
-    ) / float(requested)
+    occupancy_deficit = torch.relu(float(requested) - occupancy.sum(dim=-1)) / float(
+        requested
+    )
     depth_excess = torch.relu(windows - target_distance) / max(
         target_distance,
         1e-6,
@@ -1305,8 +1256,8 @@ def graph_interface_capacity_preflight(
     for edge in topology.edges:
         left_available = int(edge.left_generated_token_ids.numel())
         right_available = int(edge.right_generated_token_ids.numel())
-        automatic_coverage, automatic_continuity = (
-            _automatic_interface_targets(left_available, right_available)
+        automatic_coverage, automatic_continuity = _automatic_interface_targets(
+            left_available, right_available
         )
         requested_coverage = (
             edge.requested_residues_per_side
@@ -1317,23 +1268,15 @@ def graph_interface_capacity_preflight(
                     right_available,
                     max(
                         2,
-                        int(
-                            math.ceil(
-                                math.sqrt(edge.requested_contact_count)
-                            )
-                        ),
+                        int(math.ceil(math.sqrt(edge.requested_contact_count))),
                     ),
                 )
                 if edge.requested_contact_count > 0
                 else automatic_coverage
             )
         )
-        left_contiguous = _maximum_contiguous_available(
-            edge.left_contiguity_ids
-        )
-        right_contiguous = _maximum_contiguous_available(
-            edge.right_contiguity_ids
-        )
+        left_contiguous = _maximum_contiguous_available(edge.left_contiguity_ids)
+        right_contiguous = _maximum_contiguous_available(edge.right_contiguity_ids)
         requested_contiguous = (
             edge.requested_contiguous_residues_per_side
             if edge.requested_contiguous_residues_per_side > 0
@@ -1367,9 +1310,7 @@ def graph_interface_capacity_preflight(
                 "edge_id": edge.edge_id,
                 "source_interface_id": edge.source_interface_id,
                 "requested_residues_per_side": requested_coverage,
-                "requested_contiguous_residues_per_side": (
-                    requested_contiguous
-                ),
+                "requested_contiguous_residues_per_side": (requested_contiguous),
                 "available_residues_left": left_available,
                 "available_residues_right": right_available,
                 "available_contiguous_residues_left": left_contiguous,
@@ -1380,17 +1321,13 @@ def graph_interface_capacity_preflight(
             (
                 (
                     f"{edge.edge_id}:left",
-                    set(
-                        int(value)
-                        for value in edge.left_generated_token_ids.tolist()
-                    ),
+                    set(int(value) for value in edge.left_generated_token_ids.tolist()),
                     requested_coverage,
                 ),
                 (
                     f"{edge.edge_id}:right",
                     set(
-                        int(value)
-                        for value in edge.right_generated_token_ids.tolist()
+                        int(value) for value in edge.right_generated_token_ids.tolist()
                     ),
                     requested_coverage,
                 ),
@@ -1437,9 +1374,7 @@ def _assigned_patch(
     ) -> torch.Tensor:
         positions = {
             int(token_id): index
-            for index, token_id in enumerate(
-                available.detach().cpu().tolist()
-            )
+            for index, token_id in enumerate(available.detach().cpu().tolist())
         }
         missing = [token_id for token_id in requested if token_id not in positions]
         if missing:
@@ -1464,9 +1399,7 @@ def _assigned_patch(
         "right",
     )
     if left_indices.numel() == 0 or right_indices.numel() == 0:
-        raise ValueError(
-            f"Locked interface patch {edge.edge_id!r} cannot be empty"
-        )
+        raise ValueError(f"Locked interface patch {edge.edge_id!r} cannot be empty")
     selected = distance_matrix[left_indices][:, right_indices]
     return _PairedContiguousPatch(
         left_indices=left_indices,
@@ -1502,8 +1435,8 @@ def _resolve_edge_patch(
     )
     left_available = distance_matrix.shape[0]
     right_available = distance_matrix.shape[1]
-    automatic_coverage, automatic_continuity = (
-        _automatic_interface_targets(left_available, right_available)
+    automatic_coverage, automatic_continuity = _automatic_interface_targets(
+        left_available, right_available
     )
     automatic_continuity = min(
         automatic_continuity,
@@ -1605,7 +1538,8 @@ def resolve_graph_interface_patch_assignments(
         resolved = _resolve_edge_patch(
             edge,
             torch.cdist(
-                left_points, right_points,
+                left_points,
+                right_points,
                 compute_mode="donot_use_mm_for_euclid_dist",
             ),
             config,
@@ -1614,15 +1548,19 @@ def resolve_graph_interface_patch_assignments(
         assignments[edge.edge_id] = GraphInterfacePatchAssignment(
             left_token_ids=tuple(
                 int(value)
-                for value in edge.left_generated_token_ids[
-                    resolved.patch.left_indices
-                ].detach().cpu().tolist()
+                for value in edge.left_generated_token_ids[resolved.patch.left_indices]
+                .detach()
+                .cpu()
+                .tolist()
             ),
             right_token_ids=tuple(
                 int(value)
                 for value in edge.right_generated_token_ids[
                     resolved.patch.right_indices
-                ].detach().cpu().tolist()
+                ]
+                .detach()
+                .cpu()
+                .tolist()
             ),
         )
     return assignments
@@ -1661,17 +1599,13 @@ def _interface_orientation_loss(
     """
 
     if left_indices.numel() < 2 or right_indices.numel() < 2:
-        return torch.zeros(
-            (), device=left_points.device, dtype=left_points.dtype
-        )
+        return torch.zeros((), device=left_points.device, dtype=left_points.dtype)
     left_patch = left_points[left_indices]
     right_patch = right_points[right_indices]
     approach = right_patch.mean(dim=0) - left_patch.mean(dim=0)
     approach_norm = torch.linalg.vector_norm(approach)
     if float(approach_norm.detach().cpu().item()) <= 1e-6:
-        return torch.zeros(
-            (), device=left_points.device, dtype=left_points.dtype
-        )
+        return torch.zeros((), device=left_points.device, dtype=left_points.dtype)
     normal = approach / approach_norm
     penalties = []
     for tangent in (
@@ -1680,14 +1614,10 @@ def _interface_orientation_loss(
     ):
         if tangent is None:
             continue
-        excess = torch.relu(
-            torch.abs(torch.dot(tangent, normal)) - maximum_cosine
-        )
+        excess = torch.relu(torch.abs(torch.dot(tangent, normal)) - maximum_cosine)
         penalties.append(torch.square(excess))
     if not penalties:
-        return torch.zeros(
-            (), device=left_points.device, dtype=left_points.dtype
-        )
+        return torch.zeros((), device=left_points.device, dtype=left_points.dtype)
     return torch.stack(penalties).mean()
 
 
@@ -1701,9 +1631,7 @@ def _contact_shape_loss(
 ) -> torch.Tensor:
     """Prefer a continuous, uniformly deep patch over a point contact."""
 
-    selected = torch.cat(
-        (left_nearest[left_indices], right_nearest[right_indices])
-    )
+    selected = torch.cat((left_nearest[left_indices], right_nearest[right_indices]))
     if selected.numel() < 2:
         return torch.zeros((), device=selected.device, dtype=selected.dtype)
     # The coverage cutoff is an upper bound, not an optimum.  A shallow
@@ -1711,13 +1639,11 @@ def _contact_shape_loss(
     # becoming flat as soon as a marginal contact is formed.
     preferred = max(3.5, target_distance - 1.0)
     tolerance = 0.5
-    depth_excess = torch.relu(
-        torch.abs(selected - preferred) - tolerance
-    ) / max(target_distance, 1e-6)
-    normalized = (selected - selected.mean()) / max(target_distance, 1e-6)
-    return torch.mean(torch.square(normalized)) + torch.mean(
-        torch.square(depth_excess)
+    depth_excess = torch.relu(torch.abs(selected - preferred) - tolerance) / max(
+        target_distance, 1e-6
     )
+    normalized = (selected - selected.mean()) / max(target_distance, 1e-6)
+    return torch.mean(torch.square(normalized)) + torch.mean(torch.square(depth_excess))
 
 
 def _backbone_geometry_loss(
@@ -1813,9 +1739,7 @@ def rf_oligomer_contact_prior(
     if r_0 <= 0.0:
         raise ValueError("RF oligomer contact prior requires r_0 > 0")
     if normalization < 1:
-        raise ValueError(
-            "RF oligomer contact prior normalization must be positive"
-        )
+        raise ValueError("RF oligomer contact prior normalization must be positive")
     scaled = (distances - float(d_0)) / float(r_0)
     # RFdiffusion uses (1-x**6)/(1-x**12). This equivalent form is finite at
     # x == 1. Mosaic minimizes energy, hence the negative sign.
@@ -1829,9 +1753,7 @@ def graph_interface_energy(
     config: GraphInterfaceGuidanceConfig,
     *,
     target_ca_distance_override: float | None = None,
-    patch_assignments: (
-        Mapping[str, GraphInterfacePatchAssignment] | None
-    ) = None,
+    patch_assignments: (Mapping[str, GraphInterfacePatchAssignment] | None) = None,
 ) -> GraphInterfaceEnergy:
     """Evaluate local contact attraction plus short-range repulsion."""
 
@@ -1874,9 +1796,7 @@ def graph_interface_energy(
         )
         distances = distance_matrix.flatten()
         if not distances.numel():
-            raise ValueError(
-                f"Designed interface {edge.edge_id!r} has no atom pairs"
-            )
+            raise ValueError(f"Designed interface {edge.edge_id!r} has no atom pairs")
         contact_priors.append(
             rf_oligomer_contact_prior(
                 distance_matrix,
@@ -1941,12 +1861,12 @@ def graph_interface_energy(
             left_nearest = paired_patch.left_nearest
             right_nearest = paired_patch.right_nearest
             for token_id, occupancy in zip(
-                edge.left_generated_token_ids[
-                    paired_patch.left_indices
-                ].detach().cpu().tolist(),
+                edge.left_generated_token_ids[paired_patch.left_indices]
+                .detach()
+                .cpu()
+                .tolist(),
                 torch.sigmoid(
-                    (target_ca_distance - left_nearest)
-                    / config.continuity_softness
+                    (target_ca_distance - left_nearest) / config.continuity_softness
                 ),
                 strict=True,
             ):
@@ -1954,12 +1874,12 @@ def graph_interface_energy(
                     (f"{edge.edge_id}:left", int(token_id), occupancy)
                 )
             for token_id, occupancy in zip(
-                edge.right_generated_token_ids[
-                    paired_patch.right_indices
-                ].detach().cpu().tolist(),
+                edge.right_generated_token_ids[paired_patch.right_indices]
+                .detach()
+                .cpu()
+                .tolist(),
                 torch.sigmoid(
-                    (target_ca_distance - right_nearest)
-                    / config.continuity_softness
+                    (target_ca_distance - right_nearest) / config.continuity_softness
                 ),
                 strict=True,
             ):
@@ -2022,24 +1942,18 @@ def graph_interface_energy(
                 target_count=min(continuity_target, right_count),
                 softness=config.continuity_softness,
             )
-            continuities.append(
-                0.5 * (left_continuity + right_continuity)
-            )
+            continuities.append(0.5 * (left_continuity + right_continuity))
             contiguous_left_counts.append(
                 _maximum_contiguous_covered(
                     left_nearest,
-                    edge.left_generated_token_ids[
-                        paired_patch.left_indices
-                    ],
+                    edge.left_generated_token_ids[paired_patch.left_indices],
                     target_distance=target_ca_distance,
                 )
             )
             contiguous_right_counts.append(
                 _maximum_contiguous_covered(
                     right_nearest,
-                    edge.right_generated_token_ids[
-                        paired_patch.right_indices
-                    ],
+                    edge.right_generated_token_ids[paired_patch.right_indices],
                     target_distance=target_ca_distance,
                 )
             )
@@ -2049,9 +1963,7 @@ def graph_interface_energy(
                     right_points,
                     paired_patch.left_indices,
                     paired_patch.right_indices,
-                    maximum_cosine=(
-                        config.maximum_tangent_normal_cosine
-                    ),
+                    maximum_cosine=(config.maximum_tangent_normal_cosine),
                 )
             )
             shapes.append(
@@ -2087,13 +1999,9 @@ def graph_interface_energy(
                 )
             )
         else:
-            attractions.append(
-                torch.zeros((), device=xyz.device, dtype=xyz.dtype)
-            )
+            attractions.append(torch.zeros((), device=xyz.device, dtype=xyz.dtype))
             selected_means.append(distances.min())
-            coverages.append(
-                torch.zeros((), device=xyz.device, dtype=xyz.dtype)
-            )
+            coverages.append(torch.zeros((), device=xyz.device, dtype=xyz.dtype))
             covered_left_counts.append(
                 torch.zeros((), device=xyz.device, dtype=torch.long)
             )
@@ -2106,24 +2014,16 @@ def graph_interface_energy(
             continuity_targets.append(
                 torch.zeros((), device=xyz.device, dtype=torch.long)
             )
-            continuities.append(
-                torch.zeros((), device=xyz.device, dtype=xyz.dtype)
-            )
+            continuities.append(torch.zeros((), device=xyz.device, dtype=xyz.dtype))
             contiguous_left_counts.append(
                 torch.zeros((), device=xyz.device, dtype=torch.long)
             )
             contiguous_right_counts.append(
                 torch.zeros((), device=xyz.device, dtype=torch.long)
             )
-            orientations.append(
-                torch.zeros((), device=xyz.device, dtype=xyz.dtype)
-            )
-            shapes.append(
-                torch.zeros((), device=xyz.device, dtype=xyz.dtype)
-            )
-            backbones.append(
-                torch.zeros((), device=xyz.device, dtype=xyz.dtype)
-            )
+            orientations.append(torch.zeros((), device=xyz.device, dtype=xyz.dtype))
+            shapes.append(torch.zeros((), device=xyz.device, dtype=xyz.dtype))
+            backbones.append(torch.zeros((), device=xyz.device, dtype=xyz.dtype))
         overlap = torch.relu(config.clash_ca_distance - distances)
         # Normalize by residues rather than all O(N^2) pairs.  Otherwise one
         # severe collision becomes numerically invisible for large cages.
@@ -2136,9 +2036,7 @@ def graph_interface_energy(
             )
         )
         if edge.distance_target is None:
-            distance_terms.append(
-                torch.zeros((), device=xyz.device, dtype=xyz.dtype)
-            )
+            distance_terms.append(torch.zeros((), device=xyz.device, dtype=xyz.dtype))
         else:
             centroid_distance = torch.linalg.vector_norm(
                 xyz[edge.left_generated_ca_mask].mean(dim=0)
@@ -2146,8 +2044,7 @@ def graph_interface_energy(
             )
             tolerance = edge.distance_tolerance or 0.0
             distance_excess = torch.relu(
-                torch.abs(centroid_distance - edge.distance_target)
-                - tolerance
+                torch.abs(centroid_distance - edge.distance_target) - tolerance
             )
             distance_terms.append(
                 functional.smooth_l1_loss(
@@ -2163,9 +2060,7 @@ def graph_interface_energy(
         participant_token_values.setdefault(
             (participant_id, token_id),
             [],
-        ).append(
-            occupancy
-        )
+        ).append(occupancy)
     token_participant_values: dict[int, list[torch.Tensor]] = {}
     for (
         (_participant_id, token_id),
@@ -2185,9 +2080,7 @@ def graph_interface_energy(
         else torch.zeros((), device=xyz.device, dtype=xyz.dtype)
     )
 
-    global_safety_clash = torch.zeros(
-        (), device=xyz.device, dtype=xyz.dtype
-    )
+    global_safety_clash = torch.zeros((), device=xyz.device, dtype=xyz.dtype)
     minimum_global_safety_distance = torch.tensor(
         float("inf"), device=xyz.device, dtype=xyz.dtype
     )
@@ -2213,9 +2106,7 @@ def graph_interface_energy(
         if torch.any(eligible):
             eligible_distances = safety_distances[eligible]
             minimum_global_safety_distance = eligible_distances.min()
-            global_overlap = torch.relu(
-                config.clash_ca_distance - eligible_distances
-            )
+            global_overlap = torch.relu(config.clash_ca_distance - eligible_distances)
             global_safety_clash = torch.sum(torch.square(global_overlap)) / max(
                 int(topology.guided_ca_mask.sum().item()),
                 1,
@@ -2233,10 +2124,7 @@ def graph_interface_energy(
         tolerance=config.backbone_ca_tolerance,
     )
     backbone = _balanced_source_mean(backbones, topology.edges) + junction
-    clash = (
-        _balanced_source_mean(clashes, topology.edges)
-        + global_safety_clash
-    )
+    clash = _balanced_source_mean(clashes, topology.edges) + global_safety_clash
     distance = _balanced_source_mean(distance_terms, topology.edges)
     contact_prior = _balanced_source_mean(contact_priors, topology.edges)
     per_edge_total = torch.stack(
@@ -2279,8 +2167,7 @@ def graph_interface_energy(
         topology.edges,
     )
     interface_balance = (
-        torch.logsumexp(source_totals, dim=0)
-        - math.log(source_totals.numel())
+        torch.logsumexp(source_totals, dim=0) - math.log(source_totals.numel())
         if source_totals.numel() > 1
         else torch.zeros((), device=xyz.device, dtype=xyz.dtype)
     )
@@ -2395,8 +2282,7 @@ def rf_contact_prior_schedule_scale(
 
     remaining = min(max(1.0 - float(progress), 0.0), 1.0)
     return float(
-        config.contact_prior_guide_scale
-        * remaining ** config.contact_prior_decay_power
+        config.contact_prior_guide_scale * remaining**config.contact_prior_decay_power
     )
 
 
@@ -2420,10 +2306,8 @@ def scheduled_interface_ca_distance(
         config.end_fraction - config.start_fraction
     )
     smooth = fraction * fraction * (3.0 - 2.0 * fraction)
-    return (
-        config.capture_ca_distance
-        + smooth
-        * (config.target_ca_distance - config.capture_ca_distance)
+    return config.capture_ca_distance + smooth * (
+        config.target_ca_distance - config.capture_ca_distance
     )
 
 
@@ -2440,19 +2324,16 @@ def adaptive_graph_interface_phase(
 
     if bool(
         torch.any(
-            energy.mean_selected_distances
-            > config.target_ca_distance + 2.0
+            energy.mean_selected_distances > config.target_ca_distance + 2.0
         ).item()
     ):
         return "capture"
     coverage_satisfied = bool(
         torch.all(
-            energy.covered_left_residues
-            >= energy.target_residues_per_side
+            energy.covered_left_residues >= energy.target_residues_per_side
         ).item()
         and torch.all(
-            energy.covered_right_residues
-            >= energy.target_residues_per_side
+            energy.covered_right_residues >= energy.target_residues_per_side
         ).item()
     )
     continuity_satisfied = bool(
@@ -2537,12 +2418,17 @@ def resolve_graph_interface_step_context(
         assignments = dict(patch_state.assignments)
     else:
         assignments = resolve_graph_interface_patch_assignments(
-            coordinates, topology, config,
+            coordinates,
+            topology,
+            config,
             target_ca_distance_override=scheduled_target,
         )
     with torch.no_grad():
         phase_probe = graph_interface_energy(
-            coordinates, topology, config, patch_assignments=assignments,
+            coordinates,
+            topology,
+            config,
+            patch_assignments=assignments,
         )
     phase = adaptive_graph_interface_phase(phase_probe, config)
     prior_scale = rf_contact_prior_schedule_scale(progress, config)
@@ -2584,12 +2470,10 @@ def graph_interface_quality_satisfied(
     )
     return bool(
         torch.all(
-            energy.covered_left_residues
-            >= energy.target_residues_per_side
+            energy.covered_left_residues >= energy.target_residues_per_side
         ).item()
         and torch.all(
-            energy.covered_right_residues
-            >= energy.target_residues_per_side
+            energy.covered_right_residues >= energy.target_residues_per_side
         ).item()
         and torch.all(
             energy.contiguous_left_residues
@@ -2600,26 +2484,16 @@ def graph_interface_quality_satisfied(
             >= energy.target_contiguous_residues_per_side
         ).item()
         and torch.all(
-            energy.per_edge_orientation
-            <= effective.maximum_orientation_loss
+            energy.per_edge_orientation <= effective.maximum_orientation_loss
         ).item()
-        and torch.all(
-            energy.per_edge_shape <= effective.maximum_shape_loss
-        ).item()
+        and torch.all(energy.per_edge_shape <= effective.maximum_shape_loss).item()
         and torch.all(
             energy.per_edge_backbone <= effective.maximum_backbone_loss
         ).item()
         and bool(energy.junction <= effective.maximum_backbone_loss)
-        and bool(
-            energy.patch_exclusivity
-            <= effective.maximum_patch_exclusivity_loss
-        )
-        and torch.all(
-            energy.minimum_distances >= clash_threshold
-        ).item()
-        and bool(
-            energy.minimum_global_safety_distance >= clash_threshold
-        )
+        and bool(energy.patch_exclusivity <= effective.maximum_patch_exclusivity_loss)
+        and torch.all(energy.minimum_distances >= clash_threshold).item()
+        and bool(energy.minimum_global_safety_distance >= clash_threshold)
     )
 
 
@@ -2637,12 +2511,10 @@ def graph_interface_patch_capture_satisfied(
 
     return bool(
         torch.all(
-            energy.covered_left_residues
-            >= energy.target_residues_per_side
+            energy.covered_left_residues >= energy.target_residues_per_side
         ).item()
         and torch.all(
-            energy.covered_right_residues
-            >= energy.target_residues_per_side
+            energy.covered_right_residues >= energy.target_residues_per_side
         ).item()
         and torch.all(
             energy.contiguous_left_residues
@@ -2688,20 +2560,29 @@ def graph_interface_proposal_acceptable(
 
     if decision is not None:
         decision.update(
-            checks=[], accepted=False, first_rejection_reason=None,
-            evaluation=("all shape-compatible checks; acceptance unchanged" if evaluate_all
-                        else "short_circuit; later checks omitted after rejection"),
+            checks=[],
+            accepted=False,
+            first_rejection_reason=None,
+            evaluation=(
+                "all shape-compatible checks; acceptance unchanged"
+                if evaluate_all
+                else "short_circuit; later checks omitted after rejection"
+            ),
         )
-    if not check(
-        "finite_strict_energy_descent",
-        (
-            torch.isfinite(after.total)
-            and float(after.total.detach().cpu().item())
-            < float(before.total.detach().cpu().item()) - 1e-10
-        ),
-        before=float(before.total.detach().cpu().item()),
-        after=float(after.total.detach().cpu().item()), minimum_decrease=1e-10,
-    ) and not evaluate_all:
+    if (
+        not check(
+            "finite_strict_energy_descent",
+            (
+                torch.isfinite(after.total)
+                and float(after.total.detach().cpu().item())
+                < float(before.total.detach().cpu().item()) - 1e-10
+            ),
+            before=float(before.total.detach().cpu().item()),
+            after=float(after.total.detach().cpu().item()),
+            minimum_decrease=1e-10,
+        )
+        and not evaluate_all
+    ):
         return False
 
     def minimum_not_worse(
@@ -2717,32 +2598,47 @@ def graph_interface_proposal_acceptable(
             else initial_minimum
         )
         return check(
-            name, candidate_minimum >= required - 1e-6,
-            before=initial_minimum, after=candidate_minimum,
-            minimum_allowed=required, tolerance=1e-6,
+            name,
+            candidate_minimum >= required - 1e-6,
+            before=initial_minimum,
+            after=candidate_minimum,
+            minimum_allowed=required,
+            tolerance=1e-6,
         )
 
-    if not minimum_not_worse(
-        before.minimum_distances,
-        after.minimum_distances,
-        "interface_minimum_distance",
-    ) and not evaluate_all:
+    if (
+        not minimum_not_worse(
+            before.minimum_distances,
+            after.minimum_distances,
+            "interface_minimum_distance",
+        )
+        and not evaluate_all
+    ):
         return False
-    if not minimum_not_worse(
-        before.minimum_global_safety_distance.reshape(1),
-        after.minimum_global_safety_distance.reshape(1),
-        "global_minimum_distance",
-    ) and not evaluate_all:
+    if (
+        not minimum_not_worse(
+            before.minimum_global_safety_distance.reshape(1),
+            after.minimum_global_safety_distance.reshape(1),
+            "global_minimum_distance",
+        )
+        and not evaluate_all
+    ):
         return False
     if not check(
         "source_identity_shape",
         before.per_source_total.shape == after.per_source_total.shape,
     ):
         if decision is not None and evaluate_all:
-            decision["not_executed"] = ["worst_source_regression", "each_source_regression",
-                                        "junction_regression", "patch_exclusivity_regression",
-                                        "global_clash_regression"]
-            decision["evaluation"] = "source shape incompatible; remaining checks not executed"
+            decision["not_executed"] = [
+                "worst_source_regression",
+                "each_source_regression",
+                "junction_regression",
+                "patch_exclusivity_regression",
+                "global_clash_regression",
+            ]
+            decision["evaluation"] = (
+                "source shape incompatible; remaining checks not executed"
+            )
         return False
     before_sources = before.per_source_total.detach()
     after_sources = after.per_source_total.detach()
@@ -2752,19 +2648,29 @@ def graph_interface_proposal_acceptable(
         config.maximum_source_regression_absolute,
         abs(worst_before) * config.maximum_source_regression_fraction,
     )
-    if not check(
-        "worst_source_regression",
-        not (worst_after > worst_before + config.maximum_source_regression_absolute),
-        before=worst_before, after=worst_after,
-        maximum_allowed=worst_before + config.maximum_source_regression_absolute,
-    ) and not evaluate_all:
+    if (
+        not check(
+            "worst_source_regression",
+            not (
+                worst_after > worst_before + config.maximum_source_regression_absolute
+            ),
+            before=worst_before,
+            after=worst_after,
+            maximum_allowed=worst_before + config.maximum_source_regression_absolute,
+        )
+        and not evaluate_all
+    ):
         return False
-    if not check(
-        "each_source_regression",
-        not bool(torch.any(after_sources - before_sources > allowed_regression)),
-        before=before_sources.cpu().tolist(), after=after_sources.cpu().tolist(),
-        maximum_increase=allowed_regression,
-    ) and not evaluate_all:
+    if (
+        not check(
+            "each_source_regression",
+            not bool(torch.any(after_sources - before_sources > allowed_regression)),
+            before=before_sources.cpu().tolist(),
+            after=after_sources.cpu().tolist(),
+            maximum_increase=allowed_regression,
+        )
+        and not evaluate_all
+    ):
         return False
     before_junction = float(before.junction.detach().cpu().item())
     after_junction = float(after.junction.detach().cpu().item())
@@ -2773,35 +2679,43 @@ def graph_interface_proposal_acceptable(
         if before_junction <= config.maximum_backbone_loss
         else before_junction
     )
-    if not check(
-        "junction_regression", not (after_junction > junction_limit + 1e-8),
-        before=before_junction, after=after_junction,
-        maximum_allowed=junction_limit, tolerance=1e-8,
-    ) and not evaluate_all:
+    if (
+        not check(
+            "junction_regression",
+            not (after_junction > junction_limit + 1e-8),
+            before=before_junction,
+            after=after_junction,
+            maximum_allowed=junction_limit,
+            tolerance=1e-8,
+        )
+        and not evaluate_all
+    ):
         return False
-    before_exclusivity = float(
-        before.patch_exclusivity.detach().cpu().item()
-    )
-    after_exclusivity = float(
-        after.patch_exclusivity.detach().cpu().item()
-    )
+    before_exclusivity = float(before.patch_exclusivity.detach().cpu().item())
+    after_exclusivity = float(after.patch_exclusivity.detach().cpu().item())
     exclusivity_limit = (
         config.maximum_patch_exclusivity_loss
         if before_exclusivity <= config.maximum_patch_exclusivity_loss
         else before_exclusivity
     )
-    if not check(
-        "patch_exclusivity_regression",
-        not (after_exclusivity > exclusivity_limit + 1e-8),
-        before=before_exclusivity, after=after_exclusivity,
-        maximum_allowed=exclusivity_limit, tolerance=1e-8,
-    ) and not evaluate_all:
+    if (
+        not check(
+            "patch_exclusivity_regression",
+            not (after_exclusivity > exclusivity_limit + 1e-8),
+            before=before_exclusivity,
+            after=after_exclusivity,
+            maximum_allowed=exclusivity_limit,
+            tolerance=1e-8,
+        )
+        and not evaluate_all
+    ):
         return False
     check(
         "global_clash_regression",
         bool(after.global_safety_clash <= before.global_safety_clash + 1e-8),
         before=float(before.global_safety_clash.detach().cpu().item()),
-        after=float(after.global_safety_clash.detach().cpu().item()), tolerance=1e-8,
+        after=float(after.global_safety_clash.detach().cpu().item()),
+        tolerance=1e-8,
     )
     return accepted
 
@@ -2856,10 +2770,7 @@ def graph_interface_energy_diagnostics(
     }
     payload["energy"] = payload.pop("total")
     payload.update(
-        {
-            name: getattr(energy, name).detach().cpu().tolist()
-            for name in vector_fields
-        }
+        {name: getattr(energy, name).detach().cpu().tolist() for name in vector_fields}
     )
     return payload
 
@@ -2881,11 +2792,7 @@ def _rotation_from_vector(vector: torch.Tensor) -> torch.Tensor:
             torch.stack((-y, x, zero)),
         )
     )
-    return (
-        identity
-        + torch.sin(angle) * skew
-        + (1.0 - torch.cos(angle)) * (skew @ skew)
-    )
+    return identity + torch.sin(angle) * skew + (1.0 - torch.cos(angle)) * (skew @ skew)
 
 
 def _fit_patch_rigid_descent(
@@ -2909,13 +2816,13 @@ def _fit_patch_rigid_descent(
     torque = torch.zeros(3, dtype=points.dtype, device=points.device)
     for radius, target in zip(centered, residual, strict=True):
         inertia = inertia + (
-            torch.dot(radius, radius) * identity
-            - torch.outer(radius, radius)
+            torch.dot(radius, radius) * identity - torch.outer(radius, radius)
         )
         torque = torque + torch.linalg.cross(radius, target)
-    if points.shape[0] < 2 or float(
-        torch.linalg.matrix_norm(inertia).detach().cpu().item()
-    ) <= 1e-10:
+    if (
+        points.shape[0] < 2
+        or float(torch.linalg.matrix_norm(inertia).detach().cpu().item()) <= 1e-10
+    ):
         rotation_vector = torch.zeros_like(translation)
     else:
         rotation_vector = torch.linalg.pinv(inertia) @ torque
@@ -2928,9 +2835,7 @@ def _selected_patch_token_groups(
     config: GraphInterfaceGuidanceConfig,
     *,
     target_ca_distance_override: float,
-    patch_assignments: (
-        Mapping[str, GraphInterfacePatchAssignment] | None
-    ) = None,
+    patch_assignments: (Mapping[str, GraphInterfacePatchAssignment] | None) = None,
 ) -> tuple[torch.Tensor, ...]:
     """Recover the exact reciprocal windows used by the current energy."""
 
@@ -2949,7 +2854,8 @@ def _selected_patch_token_groups(
         resolved = _resolve_edge_patch(
             edge,
             torch.cdist(
-                left_points, right_points,
+                left_points,
+                right_points,
                 compute_mode="donot_use_mm_for_euclid_dist",
             ),
             config,
@@ -2962,12 +2868,8 @@ def _selected_patch_token_groups(
         )
         groups.extend(
             (
-                edge.left_generated_token_ids[
-                    resolved.patch.left_indices
-                ],
-                edge.right_generated_token_ids[
-                    resolved.patch.right_indices
-                ],
+                edge.left_generated_token_ids[resolved.patch.left_indices],
+                edge.right_generated_token_ids[resolved.patch.right_indices],
             )
         )
     return tuple(groups)
@@ -2983,9 +2885,7 @@ def _patch_rigid_token_displacements(
     window: float,
     gradient_boost: float,
     target_ca_distance_override: float,
-    patch_assignments: (
-        Mapping[str, GraphInterfacePatchAssignment] | None
-    ) = None,
+    patch_assignments: (Mapping[str, GraphInterfacePatchAssignment] | None) = None,
 ) -> tuple[dict[int, torch.Tensor], int, float]:
     """Build simultaneous local-rigid proposals for all reciprocal patches."""
 
@@ -3002,16 +2902,12 @@ def _patch_rigid_token_displacements(
     token_positions = torch.as_tensor(
         features.get(
             "residue_index",
-            torch.arange(
-                token_chain_ids.numel(), device=coordinates.device
-            ),
+            torch.arange(token_chain_ids.numel(), device=coordinates.device),
         ),
         dtype=torch.long,
         device=coordinates.device,
     )
-    guided_tokens = torch.unique(
-        atom_to_token[topology.generated_atom_mask]
-    )
+    guided_tokens = torch.unique(atom_to_token[topology.generated_atom_mask])
     ca_mask = topology.guided_ca_mask
     if ca_mask is None:
         # Manually constructed unit-test topologies predate the global safety
@@ -3041,43 +2937,30 @@ def _patch_rigid_token_displacements(
         translation = translation * (window * gradient_boost)
         rotation_vector = rotation_vector * (window * gradient_boost)
         rotation_norm = torch.linalg.vector_norm(rotation_vector)
-        maximum_rotation = math.radians(
-            config.maximum_patch_rotation_degrees
-        )
+        maximum_rotation = math.radians(config.maximum_patch_rotation_degrees)
         if float(rotation_norm.detach().cpu().item()) > maximum_rotation > 0:
-            rotation_vector = rotation_vector * (
-                maximum_rotation / rotation_norm
-            )
+            rotation_vector = rotation_vector * (maximum_rotation / rotation_norm)
         elif maximum_rotation == 0.0:
             rotation_vector = torch.zeros_like(rotation_vector)
         group_chain_ids = torch.unique(token_chain_ids[group])
         if group_chain_ids.numel() != 1:
-            raise ValueError(
-                "One reciprocal interface patch spans multiple chains"
-            )
+            raise ValueError("One reciprocal interface patch spans multiple chains")
         chain_id = group_chain_ids[0]
-        same_chain_tokens = guided_tokens[
-            token_chain_ids[guided_tokens] == chain_id
-        ]
+        same_chain_tokens = guided_tokens[token_chain_ids[guided_tokens] == chain_id]
         group_positions = token_positions[group]
         patch_tokens: list[tuple[int, float, torch.Tensor]] = []
         for token_id_tensor in same_chain_tokens:
             token_id = int(token_id_tensor.item())
             sequence_distance = int(
                 torch.min(
-                    torch.abs(
-                        token_positions[token_id_tensor] - group_positions
-                    )
+                    torch.abs(token_positions[token_id_tensor] - group_positions)
                 ).item()
             )
             if sequence_distance > config.patch_blend_radius:
                 continue
-            blend = 1.0 - sequence_distance / float(
-                config.patch_blend_radius + 1
-            )
-            token_mask = (
-                topology.generated_atom_mask
-                & (atom_to_token == token_id_tensor)
+            blend = 1.0 - sequence_distance / float(config.patch_blend_radius + 1)
+            token_mask = topology.generated_atom_mask & (
+                atom_to_token == token_id_tensor
             )
             original = coordinates[0, token_mask]
             if original.numel() == 0:
@@ -3106,9 +2989,7 @@ def _patch_rigid_token_displacements(
                         dim=-1,
                     ).max(),
                 )
-            observed = float(
-                maximum_displacement.detach().cpu().item()
-            )
+            observed = float(maximum_displacement.detach().cpu().item())
             if observed <= config.maximum_token_step + 1e-8:
                 break
             common_scale *= config.maximum_token_step / observed
@@ -3125,9 +3006,7 @@ def _patch_rigid_token_displacements(
             ),
         )
         for token_id, blend, original in patch_tokens:
-            rotation = _rotation_from_vector(
-                rotation_vector * (blend * common_scale)
-            )
+            rotation = _rotation_from_vector(rotation_vector * (blend * common_scale))
             transformed = (
                 (original - center) @ rotation.T
                 + center
@@ -3181,12 +3060,17 @@ def apply_graph_interface_guidance(
         and config.contact_prior_weight == 0.0
     ):
         return coordinates, {
-            "applied": False, "window_weight": window, "progress": float(progress),
+            "applied": False,
+            "window_weight": window,
+            "progress": float(progress),
             "reason": "inactive_window" if window == 0.0 else "all_weights_zero",
             "line_search_trials": [],
         }
     context = step_context or resolve_graph_interface_step_context(
-        coordinates, topology, progress=progress, config=config,
+        coordinates,
+        topology,
+        progress=progress,
+        config=config,
         patch_state=patch_state,
     )
     if context.source_config != config or context.progress != float(progress):
@@ -3194,10 +3078,13 @@ def apply_graph_interface_guidance(
     patch_assignments = context.patch_assignments
     if patch_state is not None:
         if (
-            patch_state.locked and patch_state.assignments
+            patch_state.locked
+            and patch_state.assignments
             and patch_state.assignments != patch_assignments
         ):
-            raise ValueError("Packing step context conflicts with locked patch identities")
+            raise ValueError(
+                "Packing step context conflicts with locked patch identities"
+            )
         patch_state.assignments = dict(patch_assignments)
     adaptive_phase = context.adaptive_phase
     effective_config = context.effective_config
@@ -3207,7 +3094,10 @@ def apply_graph_interface_guidance(
     # In particular an early broad-radius contact must not count as packed.
     with torch.no_grad():
         physical_energy_before = graph_interface_energy(
-            coordinates, topology, config, patch_assignments=patch_assignments,
+            coordinates,
+            topology,
+            config,
+            patch_assignments=patch_assignments,
         )
     patch_capture_satisfied = False
     with torch.enable_grad():
@@ -3228,8 +3118,8 @@ def apply_graph_interface_guidance(
             # wider coarse-capture target that drives this timestep.  A
             # distant early window must not become permanent simply because
             # diffusion passed a time threshold.
-            patch_capture_satisfied = (
-                graph_interface_patch_capture_satisfied(physical_energy_before)
+            patch_capture_satisfied = graph_interface_patch_capture_satisfied(
+                physical_energy_before
             )
             if patch_capture_satisfied:
                 patch_state.locked = True
@@ -3239,10 +3129,21 @@ def apply_graph_interface_guidance(
         raise ValueError("Interface guidance produced a non-finite gradient")
 
     if observer is not None:
-        observer("graph_input", coordinates, gradient=gradient,
-                 progress=float(progress), effective_config=vars(effective_config),
-                 scheduled_target_ca_distance=scheduled_target,
-                 patch_assignments={key: {"left_token_ids": list(value.left_token_ids), "right_token_ids": list(value.right_token_ids)} for key, value in patch_assignments.items()})
+        observer(
+            "graph_input",
+            coordinates,
+            gradient=gradient,
+            progress=float(progress),
+            effective_config=vars(effective_config),
+            scheduled_target_ca_distance=scheduled_target,
+            patch_assignments={
+                key: {
+                    "left_token_ids": list(value.left_token_ids),
+                    "right_token_ids": list(value.right_token_ids),
+                }
+                for key, value in patch_assignments.items()
+            },
+        )
     atom_to_token = torch.as_tensor(
         features["atom_to_token_map"],
         dtype=torch.long,
@@ -3250,15 +3151,10 @@ def apply_graph_interface_guidance(
     )
     guided = coordinates.clone()
     maximum_observed_step = 0.0
-    selected_tokens = torch.unique(
-        atom_to_token[topology.generated_atom_mask]
-    )
+    selected_tokens = torch.unique(atom_to_token[topology.generated_atom_mask])
     token_gradients: dict[int, torch.Tensor] = {}
     for token_id in selected_tokens:
-        token_mask = (
-            topology.generated_atom_mask
-            & (atom_to_token == token_id)
-        )
+        token_mask = topology.generated_atom_mask & (atom_to_token == token_id)
         # A rigid token translation changes every atom slot by the same
         # vector, so its derivative is the *sum* of atom derivatives.  Taking
         # a mean would dilute a CA-only objective by the number of atom slots
@@ -3284,10 +3180,7 @@ def apply_graph_interface_guidance(
         config=config,
     )
     gradient_boost = 1.0
-    if (
-        not quality_targets_satisfied_before
-        and config.unsatisfied_step_fraction > 0
-    ):
+    if not quality_targets_satisfied_before and config.unsatisfied_step_fraction > 0:
         maximum_raw_step = max(
             (
                 float(
@@ -3322,10 +3215,7 @@ def apply_graph_interface_guidance(
     observed_steps = []
     for token_id in selected_tokens:
         token_index = int(token_id.item())
-        token_mask = (
-            topology.generated_atom_mask
-            & (atom_to_token == token_id)
-        )
+        token_mask = topology.generated_atom_mask & (atom_to_token == token_id)
         token_gradient = token_gradients[token_index]
         local_step = -window * gradient_boost * token_gradient
         local_norm = torch.linalg.vector_norm(
@@ -3334,16 +3224,14 @@ def apply_graph_interface_guidance(
             keepdim=True,
         )
         local_step = local_step * torch.clamp(
-            effective_config.maximum_token_step
-            / local_norm.max().clamp_min(1e-8),
+            effective_config.maximum_token_step / local_norm.max().clamp_min(1e-8),
             max=1.0,
         )
         step = local_step
         rigid_displacement = rigid_displacements.get(token_index)
         if rigid_displacement is not None:
             step = (
-                effective_config.patch_rigid_weight
-                * rigid_displacement.unsqueeze(0)
+                effective_config.patch_rigid_weight * rigid_displacement.unsqueeze(0)
                 + (1.0 - effective_config.patch_rigid_weight) * local_step
             )
         # Rigid displacements were already clipped once with one shared
@@ -3364,6 +3252,7 @@ def apply_graph_interface_guidance(
     # backtrack it; never let one edge improve by damaging another unnoticed.
     displacement = guided - coordinates
     from .interface_backbone_guard import interface_backbone_geometry_guard
+
     backbone_guard = interface_backbone_geometry_guard(coordinates, features)
     accepted_scale = 0.0
     accepted_energy = energy
@@ -3373,19 +3262,31 @@ def apply_graph_interface_guidance(
     use_kinematics = False
     if effective_config.terminal_kinematic_proposals and backbone_guard is not None:
         from .terminal_kinematics import terminal_kinematic_candidate
+
         initial_kinematic, kinematic_detail = terminal_kinematic_candidate(
-            coordinates, gradient, features, topology, effective_config)
+            coordinates, gradient, features, topology, effective_config
+        )
         use_kinematics = initial_kinematic is not None
     for line_search_index in range(effective_config.line_search_steps):
         scale = effective_config.line_search_contraction**line_search_index
         if use_kinematics:
             candidate, kinematic_detail = terminal_kinematic_candidate(
-                coordinates, gradient, features, topology, effective_config,
-                line_search_scale=scale)
+                coordinates,
+                gradient,
+                features,
+                topology,
+                effective_config,
+                line_search_scale=scale,
+            )
             if candidate is None:
-                line_search_trials.append({'scale': float(scale), 'accepted': False,
-                    'first_rejection_reason': 'terminal_kinematic_trust_region',
-                    'terminal_kinematics': kinematic_detail})
+                line_search_trials.append(
+                    {
+                        "scale": float(scale),
+                        "accepted": False,
+                        "first_rejection_reason": "terminal_kinematic_trust_region",
+                        "terminal_kinematics": kinematic_detail,
+                    }
+                )
                 continue
         else:
             candidate = coordinates + scale * displacement
@@ -3398,9 +3299,11 @@ def apply_graph_interface_guidance(
             target_ca_distance_override=scheduled_target,
             patch_assignments=patch_assignments,
         )
-        trial_decision: dict[str, Any] = {"scale": float(scale),
+        trial_decision: dict[str, Any] = {
+            "scale": float(scale),
             "proposal_kind": "terminal_kinematic" if use_kinematics else "token_patch",
-            **({"terminal_kinematics": kinematic_detail} if use_kinematics else {})}
+            **({"terminal_kinematics": kinematic_detail} if use_kinematics else {}),
+        }
         line_search_trials.append(trial_decision)
         if candidate_validator is not None:
             safety = candidate_validator(candidate)
@@ -3410,15 +3313,28 @@ def apply_graph_interface_guidance(
                     accepted=False, first_rejection_reason="geometry_regression"
                 )
                 if observer is not None:
-                    observer("graph_trial", candidate, progress=float(progress), decision=trial_decision)
+                    observer(
+                        "graph_trial",
+                        candidate,
+                        progress=float(progress),
+                        decision=trial_decision,
+                    )
                 continue
         if backbone_guard is not None:
             physical_check = backbone_guard(candidate)
             trial_decision["interface_backbone_guard"] = physical_check
             if not physical_check["passed"]:
-                trial_decision.update(accepted=False, first_rejection_reason="backbone_geometry_regression")
+                trial_decision.update(
+                    accepted=False,
+                    first_rejection_reason="backbone_geometry_regression",
+                )
                 if observer is not None:
-                    observer("graph_trial", candidate, progress=float(progress), decision=trial_decision)
+                    observer(
+                        "graph_trial",
+                        candidate,
+                        progress=float(progress),
+                        decision=trial_decision,
+                    )
                 continue
         acceptable = graph_interface_proposal_acceptable(
             energy,
@@ -3427,16 +3343,30 @@ def apply_graph_interface_guidance(
             decision=trial_decision,
         )
         if observer is not None:
-            observer("graph_trial", candidate, progress=float(progress), decision=trial_decision)
+            observer(
+                "graph_trial",
+                candidate,
+                progress=float(progress),
+                decision=trial_decision,
+            )
         if acceptable:
             accepted_scale = scale
             accepted_energy = candidate_energy
             accepted = candidate.detach()
             break
-    maximum_observed_step = float(torch.linalg.vector_norm(accepted - coordinates, dim=-1).max().detach().cpu().item())
+    maximum_observed_step = float(
+        torch.linalg.vector_norm(accepted - coordinates, dim=-1)
+        .max()
+        .detach()
+        .cpu()
+        .item()
+    )
     with torch.no_grad():
         physical_energy_after = graph_interface_energy(
-            accepted, topology, config, patch_assignments=patch_assignments,
+            accepted,
+            topology,
+            config,
+            patch_assignments=patch_assignments,
         )
     quality_targets_satisfied = graph_interface_quality_satisfied(
         physical_energy_after,
@@ -3455,9 +3385,7 @@ def apply_graph_interface_guidance(
         "line_search_scale": accepted_scale,
         "window_weight": window,
         "contact_prior_schedule_scale": contact_prior_schedule_scale,
-        "effective_contact_prior_weight": (
-            effective_config.contact_prior_weight
-        ),
+        "effective_contact_prior_weight": (effective_config.contact_prior_weight),
         "adaptive_phase": adaptive_phase,
         "time_scheduled_target_ca_distance": (
             context.time_scheduled_target_ca_distance
@@ -3478,32 +3406,18 @@ def apply_graph_interface_guidance(
         },
         "edge_count": len(topology.edges),
         "rigid_patch_count": rigid_patch_count,
-        "maximum_patch_rotation_degrees": (
-            maximum_patch_rotation * accepted_scale
-        ),
-        "quality_targets_satisfied_before": (
-            quality_targets_satisfied_before
-        ),
+        "maximum_patch_rotation_degrees": (maximum_patch_rotation * accepted_scale),
+        "quality_targets_satisfied_before": (quality_targets_satisfied_before),
         "quality_targets_satisfied": quality_targets_satisfied,
         "gradient_boost": gradient_boost,
         "energy_before": float(energy.total.detach().cpu().item()),
         "energy": float(accepted_energy.total.detach().cpu().item()),
-        "energy_after": float(
-            accepted_energy.total.detach().cpu().item()
-        ),
-        "attraction": float(
-            accepted_energy.attraction.detach().cpu().item()
-        ),
-        "contact_prior": float(
-            accepted_energy.contact_prior.detach().cpu().item()
-        ),
+        "energy_after": float(accepted_energy.total.detach().cpu().item()),
+        "attraction": float(accepted_energy.attraction.detach().cpu().item()),
+        "contact_prior": float(accepted_energy.contact_prior.detach().cpu().item()),
         "coverage": float(accepted_energy.coverage.detach().cpu().item()),
-        "continuity": float(
-            accepted_energy.continuity.detach().cpu().item()
-        ),
-        "orientation": float(
-            accepted_energy.orientation.detach().cpu().item()
-        ),
+        "continuity": float(accepted_energy.continuity.detach().cpu().item()),
+        "orientation": float(accepted_energy.orientation.detach().cpu().item()),
         "shape": float(accepted_energy.shape.detach().cpu().item()),
         "backbone": float(accepted_energy.backbone.detach().cpu().item()),
         "junction": float(accepted_energy.junction.detach().cpu().item()),
@@ -3537,10 +3451,7 @@ def apply_graph_interface_guidance(
             accepted_energy.target_residues_per_side.detach().cpu().tolist()
         ),
         "target_contiguous_residues_per_side": (
-            accepted_energy.target_contiguous_residues_per_side
-            .detach()
-            .cpu()
-            .tolist()
+            accepted_energy.target_contiguous_residues_per_side.detach().cpu().tolist()
         ),
         "contiguous_left_residues": (
             accepted_energy.contiguous_left_residues.detach().cpu().tolist()
@@ -3551,25 +3462,20 @@ def apply_graph_interface_guidance(
         "per_edge_orientation": (
             accepted_energy.per_edge_orientation.detach().cpu().tolist()
         ),
-        "per_edge_shape": (
-            accepted_energy.per_edge_shape.detach().cpu().tolist()
-        ),
+        "per_edge_shape": (accepted_energy.per_edge_shape.detach().cpu().tolist()),
         "per_edge_backbone": (
             accepted_energy.per_edge_backbone.detach().cpu().tolist()
         ),
-        "per_edge_total": (
-            accepted_energy.per_edge_total.detach().cpu().tolist()
-        ),
+        "per_edge_total": (accepted_energy.per_edge_total.detach().cpu().tolist()),
         "per_edge_contact_prior": (
             accepted_energy.per_edge_contact_prior.detach().cpu().tolist()
         ),
-        "per_source_total": (
-            accepted_energy.per_source_total.detach().cpu().tolist()
-        ),
+        "per_source_total": (accepted_energy.per_source_total.detach().cpu().tolist()),
         "maximum_token_step": maximum_observed_step,
         "mean_token_step": float(
             torch.stack(observed_steps).mean().detach().cpu().item()
-        ) * accepted_scale,
+        )
+        * accepted_scale,
     }
 
 

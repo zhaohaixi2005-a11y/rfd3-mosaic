@@ -8,8 +8,7 @@ from rfd3_mosaic.schema import FragmentSpec
 from rfd3_mosaic.structure.pdb import AtomRecord, read_structure_atoms
 
 _SELECTION_PATTERN = re.compile(
-    r"^(?P<chain>[^/]+)/(?P<start>-?\d+)"
-    r"(?:-(?P<end>-?\d+))?/(?P<atoms>[^/]+)$"
+    r"^(?P<chain>[^/]+)/(?P<start>-?\d+)" r"(?:-(?P<end>-?\d+))?/(?P<atoms>[^/]+)$"
 )
 _BACKBONE_ATOMS = frozenset({"N", "CA", "C", "O"})
 
@@ -28,8 +27,7 @@ def parse_atom_selection(expression: str) -> AtomSelection:
     match = _SELECTION_PATTERN.fullmatch(expression.strip())
     if match is None:
         raise ValueError(
-            "Selection must use CHAIN/START-END/ATOMS syntax, "
-            f"got {expression!r}"
+            "Selection must use CHAIN/START-END/ATOMS syntax, " f"got {expression!r}"
         )
 
     start = int(match.group("start"))
@@ -44,9 +42,7 @@ def parse_atom_selection(expression: str) -> AtomSelection:
         atom_names = _BACKBONE_ATOMS
     else:
         names = frozenset(
-            name.strip().upper()
-            for name in atom_expression.split(",")
-            if name.strip()
+            name.strip().upper() for name in atom_expression.split(",") if name.strip()
         )
         if not names:
             raise ValueError("Selection atom-name list cannot be empty")
@@ -67,20 +63,15 @@ def select_atoms(
     """Resolve a selection without silently bridging missing source residues."""
 
     resolved = (
-        parse_atom_selection(selection)
-        if isinstance(selection, str)
-        else selection
+        parse_atom_selection(selection) if isinstance(selection, str) else selection
     )
     matches = tuple(
         atom
         for atom in atoms
         if atom.chain_id == resolved.chain_id
-        and resolved.residue_start
-        <= atom.residue_number
-        <= resolved.residue_end
+        and resolved.residue_start <= atom.residue_number <= resolved.residue_end
         and (
-            resolved.atom_names is None
-            or atom.atom_name.upper() in resolved.atom_names
+            resolved.atom_names is None or atom.atom_name.upper() in resolved.atom_names
         )
     )
     if not matches:
@@ -91,8 +82,7 @@ def select_atoms(
         )
     observed_residues = {atom.residue_number for atom in matches}
     missing = sorted(
-        set(range(resolved.residue_start, resolved.residue_end + 1))
-        - observed_residues
+        set(range(resolved.residue_start, resolved.residue_end + 1)) - observed_residues
     )
     if missing:
         raise ValueError(
@@ -126,21 +116,13 @@ def select_atom_subset(
             atom for atom in atoms if atom.atom_name.upper() in _BACKBONE_ATOMS
         )
     else:
-        names = {
-            name.strip().upper()
-            for name in normalized.split(",")
-            if name.strip()
-        }
+        names = {name.strip().upper() for name in normalized.split(",") if name.strip()}
         if not names:
             raise ValueError("Port atom selector cannot be empty")
-        selected = tuple(
-            atom for atom in atoms if atom.atom_name.upper() in names
-        )
+        selected = tuple(atom for atom in atoms if atom.atom_name.upper() in names)
 
     if not selected:
-        raise ValueError(
-            f"Port atom selector {expression!r} resolved to zero atoms"
-        )
+        raise ValueError(f"Port atom selector {expression!r} resolved to zero atoms")
     return selected
 
 

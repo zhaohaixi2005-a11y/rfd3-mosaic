@@ -14,10 +14,7 @@ from rfd3_mosaic.graph_search import (
 from rfd3_mosaic.schema import load_user_design
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-EXAMPLE = (
-    REPOSITORY_ROOT
-    / "examples/rfd3_mosaic/public_multi_face_component.yaml"
-)
+EXAMPLE = REPOSITORY_ROOT / "examples/rfd3_mosaic/public_multi_face_component.yaml"
 
 
 class GraphSearchTestCase(unittest.TestCase):
@@ -34,9 +31,7 @@ class GraphSearchTestCase(unittest.TestCase):
         )
         self.design = self.design.model_copy(
             update={
-                "interfaces": (
-                    interface.model_copy(update={"relation": relation}),
-                )
+                "interfaces": (interface.model_copy(update={"relation": relation}),)
             }
         )
 
@@ -140,9 +135,7 @@ class GraphSearchTestCase(unittest.TestCase):
         self.assertTrue(Path(report["manifest_path"]).is_file())
         self.assertEqual(
             {
-                candidate["neighbour_transforms"][
-                    "alpha_beta_neighbour"
-                ]
+                candidate["neighbour_transforms"]["alpha_beta_neighbour"]
                 for candidate in report["ranking"]
             },
             {"C3:r1", "C3:r2"},
@@ -169,9 +162,7 @@ class GraphSearchTestCase(unittest.TestCase):
             self.assertTrue(restoration["changed"])
             self.assertEqual(
                 length["minimum"],
-                restoration["linker_length_bindings"][0][
-                    "selected_length"
-                ],
+                restoration["linker_length_bindings"][0]["selected_length"],
             )
             self.assertTrue(Path(candidate["ranked_structure"]).is_file())
 
@@ -238,12 +229,7 @@ class GraphSearchTestCase(unittest.TestCase):
         self.assertEqual(report["selected_count"], 0)
         self.assertEqual(report["replay_failure_count"], 0)
         self.assertEqual(
-            list(
-                (
-                    self.output
-                    / "linker_infeasible_search/selected"
-                ).iterdir()
-            ),
+            list((self.output / "linker_infeasible_search/selected").iterdir()),
             [],
         )
 
@@ -268,9 +254,7 @@ class GraphSearchTestCase(unittest.TestCase):
             if not candidate.get("resolved_design"):
                 continue
             payload = yaml.safe_load(
-                Path(candidate["resolved_design"]).read_text(
-                    encoding="utf-8"
-                )
+                Path(candidate["resolved_design"]).read_text(encoding="utf-8")
             )
             self.assertEqual(payload["symmetry"], candidate["symmetry"])
 

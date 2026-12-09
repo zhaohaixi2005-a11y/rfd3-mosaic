@@ -98,11 +98,7 @@ def _write_polyhedral_c2_cn_interface_seed(
     right_valency: int,
     physical_interface_count: int | None = None,
 ) -> None:
-    right_id = (
-        f"c{right_valency}_peer"
-        if right_valency == 2
-        else f"c{right_valency}"
-    )
+    right_id = f"c{right_valency}_peer" if right_valency == 2 else f"c{right_valency}"
     plan = next(
         item
         for item in enumerate_binary_interface_incidence_plans(
@@ -119,9 +115,7 @@ def _write_polyhedral_c2_cn_interface_seed(
     registry = build_transform_registry(finite_symmetry_spec(symmetry))
     lines: list[str] = []
     serial = 1
-    right_chains = tuple(
-        chr(ord("C") + index) for index in range(right_valency)
-    )
+    right_chains = tuple(chr(ord("C") + index) for index in range(right_valency))
     for chains, stabilizer_ids, interface_offset in (
         (
             ("A", "B"),
@@ -137,10 +131,13 @@ def _write_polyhedral_c2_cn_interface_seed(
         for chain, transform_id in zip(chains, stabilizer_ids, strict=True):
             transform = registry.transform(transform_id)
             for residue in range(1, 7):
-                base = np.asarray(
-                    (160.0 + 0.3 * residue, 65.0, 1.4 * residue),
-                    dtype=np.float64,
-                ) + interface_offset
+                base = (
+                    np.asarray(
+                        (160.0 + 0.3 * residue, 65.0, 1.4 * residue),
+                        dtype=np.float64,
+                    )
+                    + interface_offset
+                )
                 for atom_name, offset in (
                     ("N", (-0.45, 0.0, -0.35)),
                     ("CA", (0.0, 0.0, 0.0)),
@@ -148,10 +145,7 @@ def _write_polyhedral_c2_cn_interface_seed(
                     ("O", (0.70, 0.0, 0.55)),
                 ):
                     coordinate = base + np.asarray(offset)
-                    coordinate = (
-                        coordinate @ transform[:3, :3].T
-                        + transform[:3, 3]
-                    )
+                    coordinate = coordinate @ transform[:3, :3].T + transform[:3, 3]
                     lines.append(
                         _atom_line(
                             serial,
@@ -227,9 +221,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
                         "geometry": "preserve_exact",
                     },
                 },
-                "generation": {
-                    "length": {"minimum": 20, "maximum": 60}
-                },
+                "generation": {"length": {"minimum": 20, "maximum": 60}},
             }
         )
 
@@ -267,10 +259,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             )
             self.assertEqual(metadata["invented_interface_count"], 0)
             self.assertEqual(
-                {
-                    interface.hyperedge_id
-                    for interface in candidate.design.interfaces
-                },
+                {interface.hyperedge_id for interface in candidate.design.interfaces},
                 {"interface_alpha", "interface_beta"},
             )
 
@@ -296,9 +285,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         payload = self._intent().model_dump(mode="json")
         for seed in payload["interface_seeds"].values():
             seed["selectors"] = {
-                participant: (
-                    f"{participant}/1-2/*,{participant}/3-4/*"
-                )
+                participant: (f"{participant}/1-2/*,{participant}/3-4/*")
                 for participant in seed["participants"]
             }
         intent = SimpleCageIntentSpec.model_validate(payload)
@@ -319,18 +306,12 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             )
         )
         self.assertTrue(
-            all(
-                len(port.selectors) == 2
-                for port in candidate.design.ports.values()
-            )
+            all(len(port.selectors) == 2 for port in candidate.design.ports.values())
         )
         # Four intra-participant helix links plus the two cross-seed links.
         self.assertEqual(len(candidate.design.connections), 6)
         self.assertEqual(
-            len({
-                interface.hyperedge_id
-                for interface in candidate.design.interfaces
-            }),
+            len({interface.hyperedge_id for interface in candidate.design.interfaces}),
             2,
         )
 
@@ -368,10 +349,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
                 "user_declared_polymer_paths_v1",
             )
             self.assertEqual(
-                {
-                    (source, target)
-                    for source, target, _ in candidate.polymer_links
-                },
+                {(source, target) for source, target, _ in candidate.polymer_links},
                 {
                     (
                         "interface_alpha:side_0",
@@ -419,10 +397,13 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             connection.id: connection.copy_relation.orbit_offset
             for connection in candidate.design.connections
         }
-        self.assertEqual(relations, {
-            "fixed_seam": 1,
-            "same_copy_link": 0,
-        })
+        self.assertEqual(
+            relations,
+            {
+                "fixed_seam": 1,
+                "same_copy_link": 0,
+            },
+        )
         self.assertEqual(candidate.connection_orbit_offset, 1)
 
     def test_declared_t_generators_freeze_one_topology(self) -> None:
@@ -493,8 +474,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
     def test_real_three_seed_t_strict_replay_is_executable(self) -> None:
         repository = Path(__file__).resolve().parents[3]
         config = (
-            repository
-            / "experiments/"
+            repository / "experiments/"
             "lrz_simple_three_seed_t_user_connections_v100_50step_intent.yaml"
         )
         intent = load_simple_cage_intent(config)
@@ -595,10 +575,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
                 "user_declared_polymer_paths_v1",
             )
             self.assertEqual(
-                {
-                    (source, target)
-                    for source, target, _ in candidate.polymer_links
-                },
+                {(source, target) for source, target, _ in candidate.polymer_links},
                 expected_links,
             )
             self.assertEqual(candidate.polymer_units_per_copy, 3)
@@ -681,27 +658,29 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
     ) -> None:
         source = self.root / "t_c2_c3_interface.pdb"
         _write_t_c2_c3_interface_seed(source)
-        intent = SimpleCageIntentSpec.model_validate({
-            "name": "ordinary-t-c2-c3-interface",
-            "input": source,
-            "goal": {
-                "architecture": "cage",
-                "composition": "auto",
-                "symmetry": ["T"],
-            },
-            "interface_seeds": {
-                "natural_interface": {
-                    "participants": ["c2", "c3"],
-                    "selectors": {
-                        "c2": "A1-2,A5-6,B1-2,B5-6",
-                        "c3": "C1-2,C5-6,D1-2,D5-6,E1-2,E5-6",
-                    },
-                    "use": {"exact": 12},
-                    "geometry": "preserve_exact",
-                }
-            },
-            "generation": {"length": {"minimum": 2, "maximum": 2}},
-        })
+        intent = SimpleCageIntentSpec.model_validate(
+            {
+                "name": "ordinary-t-c2-c3-interface",
+                "input": source,
+                "goal": {
+                    "architecture": "cage",
+                    "composition": "auto",
+                    "symmetry": ["T"],
+                },
+                "interface_seeds": {
+                    "natural_interface": {
+                        "participants": ["c2", "c3"],
+                        "selectors": {
+                            "c2": "A1-2,A5-6,B1-2,B5-6",
+                            "c3": "C1-2,C5-6,D1-2,D5-6,E1-2,E5-6",
+                        },
+                        "use": {"exact": 12},
+                        "geometry": "preserve_exact",
+                    }
+                },
+                "generation": {"length": {"minimum": 2, "maximum": 2}},
+            }
+        )
 
         candidates = enumerate_simple_design_candidates(
             intent,
@@ -742,27 +721,29 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
     ) -> None:
         source = self.root / "t_c2_c2_quotient_interface.pdb"
         _write_t_c2_c2_quotient_interface_seed(source)
-        intent = SimpleCageIntentSpec.model_validate({
-            "name": "ordinary-t-c2-c2-quotient-interface",
-            "input": source,
-            "goal": {
-                "architecture": "cage",
-                "composition": "auto",
-                "symmetry": ["T"],
-            },
-            "interface_seeds": {
-                "natural_interface": {
-                    "participants": ["c2", "c2_peer"],
-                    "selectors": {
-                        "c2": "A1-2,A5-6,B1-2,B5-6",
-                        "c2_peer": "C1-2,C5-6,D1-2,D5-6",
-                    },
-                    "use": {"exact": 6},
-                    "geometry": "preserve_exact",
-                }
-            },
-            "generation": {"length": {"minimum": 2, "maximum": 2}},
-        })
+        intent = SimpleCageIntentSpec.model_validate(
+            {
+                "name": "ordinary-t-c2-c2-quotient-interface",
+                "input": source,
+                "goal": {
+                    "architecture": "cage",
+                    "composition": "auto",
+                    "symmetry": ["T"],
+                },
+                "interface_seeds": {
+                    "natural_interface": {
+                        "participants": ["c2", "c2_peer"],
+                        "selectors": {
+                            "c2": "A1-2,A5-6,B1-2,B5-6",
+                            "c2_peer": "C1-2,C5-6,D1-2,D5-6",
+                        },
+                        "use": {"exact": 6},
+                        "geometry": "preserve_exact",
+                    }
+                },
+                "generation": {"length": {"minimum": 2, "maximum": 2}},
+            }
+        )
 
         candidates = enumerate_simple_design_candidates(
             intent,
@@ -789,27 +770,29 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
     def test_one_supplied_t_c2_c3_interface_strictly_replays(self) -> None:
         source = self.root / "t_c2_c3_replay_interface.pdb"
         _write_t_c2_c3_interface_seed(source)
-        intent = SimpleCageIntentSpec.model_validate({
-            "name": "ordinary-t-c2-c3-interface-replay",
-            "input": source,
-            "goal": {
-                "architecture": "cage",
-                "composition": "auto",
-                "symmetry": ["T"],
-            },
-            "interface_seeds": {
-                "natural_interface": {
-                    "participants": ["c2", "c3"],
-                    "selectors": {
-                        "c2": "A1-2,A5-6,B1-2,B5-6",
-                        "c3": "C1-2,C5-6,D1-2,D5-6,E1-2,E5-6",
-                    },
-                    "use": {"exact": 12},
-                    "geometry": "preserve_exact",
-                }
-            },
-            "generation": {"length": {"minimum": 2, "maximum": 2}},
-        })
+        intent = SimpleCageIntentSpec.model_validate(
+            {
+                "name": "ordinary-t-c2-c3-interface-replay",
+                "input": source,
+                "goal": {
+                    "architecture": "cage",
+                    "composition": "auto",
+                    "symmetry": ["T"],
+                },
+                "interface_seeds": {
+                    "natural_interface": {
+                        "participants": ["c2", "c3"],
+                        "selectors": {
+                            "c2": "A1-2,A5-6,B1-2,B5-6",
+                            "c3": "C1-2,C5-6,D1-2,D5-6,E1-2,E5-6",
+                        },
+                        "use": {"exact": 12},
+                        "geometry": "preserve_exact",
+                    }
+                },
+                "generation": {"length": {"minimum": 2, "maximum": 2}},
+            }
+        )
 
         report = resolve_simple_intent(
             intent,
@@ -836,9 +819,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             "rfd3_mosaic.supplied_oligomer_interface_incidence_v1",
         )
         self.assertEqual(
-            report["resolved_component_incidence"][
-                "component_orbit_multiplicities"
-            ],
+            report["resolved_component_incidence"]["component_orbit_multiplicities"],
             {"component__c2": 6, "component__c3": 4},
         )
         selected = report["ranking"][0]
@@ -869,36 +850,34 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
                 )
                 right_id = f"c{right_valency}"
                 right_chains = tuple(
-                    chr(ord("C") + index)
-                    for index in range(right_valency)
+                    chr(ord("C") + index) for index in range(right_valency)
                 )
                 right_selector = ",".join(
-                    f"{chain}1-2,{chain}5-6"
-                    for chain in right_chains
+                    f"{chain}1-2,{chain}5-6" for chain in right_chains
                 )
-                intent = SimpleCageIntentSpec.model_validate({
-                    "name": f"ordinary-{symmetry.lower()}-c2-{right_id}",
-                    "input": source,
-                    "goal": {
-                        "architecture": "cage",
-                        "composition": "auto",
-                        "symmetry": [symmetry],
-                    },
-                    "interface_seeds": {
-                        "natural_interface": {
-                            "participants": ["c2", right_id],
-                            "selectors": {
-                                "c2": "A1-2,A5-6,B1-2,B5-6",
-                                right_id: right_selector,
-                            },
-                            "use": {"exact": interfaces},
-                            "geometry": "preserve_exact",
-                        }
-                    },
-                    "generation": {
-                        "length": {"minimum": 2, "maximum": 2}
-                    },
-                })
+                intent = SimpleCageIntentSpec.model_validate(
+                    {
+                        "name": f"ordinary-{symmetry.lower()}-c2-{right_id}",
+                        "input": source,
+                        "goal": {
+                            "architecture": "cage",
+                            "composition": "auto",
+                            "symmetry": [symmetry],
+                        },
+                        "interface_seeds": {
+                            "natural_interface": {
+                                "participants": ["c2", right_id],
+                                "selectors": {
+                                    "c2": "A1-2,A5-6,B1-2,B5-6",
+                                    right_id: right_selector,
+                                },
+                                "use": {"exact": interfaces},
+                                "geometry": "preserve_exact",
+                            }
+                        },
+                        "generation": {"length": {"minimum": 2, "maximum": 2}},
+                    }
+                )
 
                 report = resolve_simple_intent(
                     intent,
@@ -918,9 +897,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
                     },
                 )
                 self.assertEqual(selected["invented_interface_count"], 0)
-                self.assertEqual(
-                    report["selected_count"], 1, report["ranking"]
-                )
+                self.assertEqual(report["selected_count"], 1, report["ranking"])
                 self.assertTrue(selected["replay_validated"])
                 self.assertTrue(selected["rfd3_adapter_prevalidated"])
                 self.assertEqual(
@@ -934,9 +911,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
                         / "rfd3_adapter"
                         / "rfd3_input.json"
                     )
-                    emitted = next(
-                        iter(json.loads(replay_input.read_text()).values())
-                    )
+                    emitted = next(iter(json.loads(replay_input.read_text()).values()))
                     compact_layout = emitted["symmetry"][
                         "declared_compact_chain_layout"
                     ]
@@ -1053,9 +1028,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             self.assertEqual(candidate.polymer_units_per_copy, 2)
             self.assertEqual(candidate.physical_polymer_unit_count, 6)
             self.assertIn(candidate.connection_orbit_offset, (-1, 1))
-            seam_links = [
-                link for link in candidate.polymer_links if link[2] != 0
-            ]
+            seam_links = [link for link in candidate.polymer_links if link[2] != 0]
             self.assertEqual(len(seam_links), 1)
             self.assertEqual(candidate.connection_order, seam_links[0][:2])
             self.assertEqual(
@@ -1065,9 +1038,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             self.assertEqual(
                 sum(
                     value != "orbit_offset:+0"
-                    for value in candidate.metadata()[
-                        "neighbour_transforms"
-                    ].values()
+                    for value in candidate.metadata()["neighbour_transforms"].values()
                 ),
                 1,
             )
@@ -1086,10 +1057,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         # winding direction.
         self.assertEqual(len(candidates), 8)
         self.assertTrue(
-            all(
-                candidate.connection_orbit_offset == 1
-                for candidate in candidates
-            )
+            all(candidate.connection_orbit_offset == 1 for candidate in candidates)
         )
 
     def test_binary_seed_cycle_fails_closed_for_noncyclic_group(self) -> None:
@@ -1126,16 +1094,10 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         # architecture discovery.
         self.assertEqual(len(candidates), 96)
         self.assertTrue(
-            all(
-                candidate.polymer_units_per_copy == 3
-                for candidate in candidates
-            )
+            all(candidate.polymer_units_per_copy == 3 for candidate in candidates)
         )
         self.assertTrue(
-            all(
-                candidate.physical_polymer_unit_count == 9
-                for candidate in candidates
-            )
+            all(candidate.physical_polymer_unit_count == 9 for candidate in candidates)
         )
 
     def test_three_seeds_resolve_two_three_face_polymer_units(self) -> None:
@@ -1150,12 +1112,14 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             "geometry": "preserve_exact",
         }
         intent = SimpleCageIntentSpec.model_validate(payload)
-        relation_plan = ({
-            "label": "test_winding",
-            "relations": (1, 0, 0, 0),
-            "primary_index": 0,
-            "primary_relation": 1,
-        },)
+        relation_plan = (
+            {
+                "label": "test_winding",
+                "relations": (1, 0, 0, 0),
+                "primary_index": 0,
+                "primary_relation": 1,
+            },
+        )
 
         with patch(
             "rfd3_mosaic.simple_resolver._connection_relation_plans",
@@ -1249,22 +1213,16 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
                 "interface_seeds": {
                     "interface_alpha": {
                         "participants": ["A", "B", "C"],
-                        "selectors": {
-                            chain: f"{chain}/1-4/*" for chain in "ABC"
-                        },
+                        "selectors": {chain: f"{chain}/1-4/*" for chain in "ABC"},
                         "use": "auto",
                     },
                     "interface_beta": {
                         "participants": ["D", "E", "F"],
-                        "selectors": {
-                            chain: f"{chain}/1-4/*" for chain in "DEF"
-                        },
+                        "selectors": {chain: f"{chain}/1-4/*" for chain in "DEF"},
                         "use": "auto",
                     },
                 },
-                "generation": {
-                    "length": {"minimum": 20, "maximum": 60}
-                },
+                "generation": {"length": {"minimum": 20, "maximum": 60}},
             }
         )
 
@@ -1274,9 +1232,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         # three seam positions x two C3 winding directions.
         by_symmetry = {
             symmetry: [
-                candidate
-                for candidate in candidates
-                if candidate.symmetry == symmetry
+                candidate for candidate in candidates if candidate.symmetry == symmetry
             ]
             for symmetry in ("C3", "D3", "T")
         }
@@ -1284,17 +1240,11 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         self.assertTrue(by_symmetry["D3"])
         self.assertTrue(by_symmetry["T"])
         self.assertEqual(
-            {
-                candidate.physical_polymer_unit_count
-                for candidate in by_symmetry["D3"]
-            },
+            {candidate.physical_polymer_unit_count for candidate in by_symmetry["D3"]},
             {18},
         )
         self.assertEqual(
-            {
-                candidate.physical_polymer_unit_count
-                for candidate in by_symmetry["T"]
-            },
+            {candidate.physical_polymer_unit_count for candidate in by_symmetry["T"]},
             {36},
         )
         for candidate in candidates:
@@ -1328,8 +1278,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             )
             self.assertTrue(
                 all(
-                    len(interface.between) == 3
-                    and len(interface.contact_pairs) == 2
+                    len(interface.between) == 3 and len(interface.contact_pairs) == 2
                     for interface in candidate.design.interfaces
                 )
             )
@@ -1350,10 +1299,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             timesteps=50,
         )
         self.assertTrue(
-            all(
-                candidate.design.sampling.timesteps == 50
-                for candidate in candidates
-            )
+            all(candidate.design.sampling.timesteps == 50 for candidate in candidates)
         )
         with self.assertRaisesRegex(ValueError, "timesteps"):
             enumerate_simple_design_candidates(
@@ -1376,9 +1322,10 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             missing_backbone_anchor=True,
         )
 
-        with patch(
-            "rfd3_mosaic.simple_resolver.rank_design_candidates"
-        ) as rank, self.assertRaises(ValueError) as context:
+        with (
+            patch("rfd3_mosaic.simple_resolver.rank_design_candidates") as rank,
+            self.assertRaises(ValueError) as context,
+        ):
             resolve_simple_intent(
                 self._intent(structure=incomplete),
                 self.root / "missing-anchor-resolution",
@@ -1387,10 +1334,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         rank.assert_not_called()
         message = str(context.exception).lower()
         self.assertTrue(
-            any(
-                word in message
-                for word in ("termin", "anchor", "backbone")
-            ),
+            any(word in message for word in ("termin", "anchor", "backbone")),
             message,
         )
 
@@ -1401,9 +1345,10 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
             disconnect_second_seed=True,
         )
 
-        with patch(
-            "rfd3_mosaic.simple_resolver.rank_design_candidates"
-        ) as rank, self.assertRaises(ValueError) as context:
+        with (
+            patch("rfd3_mosaic.simple_resolver.rank_design_candidates") as rank,
+            self.assertRaises(ValueError) as context,
+        ):
             resolve_simple_intent(
                 self._intent(structure=disconnected),
                 self.root / "resolution",
@@ -1412,10 +1357,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         rank.assert_not_called()
         message = str(context.exception).lower()
         self.assertTrue(
-            any(
-                word in message
-                for word in ("contact", "connected", "geometry")
-            ),
+            any(word in message for word in ("contact", "connected", "geometry")),
             message,
         )
 
@@ -1426,9 +1368,10 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         )
         self.assertGreater(len(candidates), 1)
 
-        with patch(
-            "rfd3_mosaic.simple_resolver.lower_user_design"
-        ) as lower, self.assertRaisesRegex(ValueError, "max_candidates"):
+        with (
+            patch("rfd3_mosaic.simple_resolver.lower_user_design") as lower,
+            self.assertRaisesRegex(ValueError, "max_candidates"),
+        ):
             enumerate_simple_design_candidates(
                 self._intent(),
                 symmetry_ids=("C3",),
@@ -1470,8 +1413,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
     ) -> None:
         repository = Path(__file__).resolve().parents[3]
         structure = (
-            repository
-            / "examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb"
+            repository / "examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb"
         )
         intent = SimpleCageIntentSpec.model_validate(
             {
@@ -1501,9 +1443,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
                         "use": {"exact": 3},
                     },
                 },
-                "generation": {
-                    "length": {"minimum": 10, "maximum": 30}
-                },
+                "generation": {"length": {"minimum": 10, "maximum": 30}},
             }
         )
 
@@ -1523,19 +1463,11 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         self.assertEqual(report["accepted_count"], 8)
         self.assertEqual(report["selected_count"], 2)
         self.assertEqual(report["replay_failure_count"], 0)
-        selected = [
-            item for item in report["ranking"] if item.get("resolved_design")
-        ]
+        selected = [item for item in report["ranking"] if item.get("resolved_design")]
         self.assertEqual(len(selected), 2)
-        self.assertTrue(
-            all(item["rfd3_adapter_validated"] for item in selected)
-        )
-        self.assertTrue(
-            all(item["rfd3_adapter_prevalidated"] for item in selected)
-        )
-        self.assertTrue(
-            all(item["rfd3_runtime_atom_count"] > 0 for item in selected)
-        )
+        self.assertTrue(all(item["rfd3_adapter_validated"] for item in selected))
+        self.assertTrue(all(item["rfd3_adapter_prevalidated"] for item in selected))
+        self.assertTrue(all(item["rfd3_runtime_atom_count"] > 0 for item in selected))
         self.assertTrue(
             all(
                 item["replay_topology"]["is_closed_alternating_cycle"]
@@ -1544,7 +1476,8 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         )
 
         rejected_split = next(
-            item for item in report["ranking"]
+            item
+            for item in report["ranking"]
             if item["candidate_id"] == "candidate_000007"
         )
         self.assertFalse(rejected_split["accepted"])
@@ -1557,8 +1490,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         )
 
         source_preserving = next(
-            item for item in selected
-            if item["candidate_id"] == "candidate_000012"
+            item for item in selected if item["candidate_id"] == "candidate_000012"
         )
         adapter_payload = next(
             iter(
@@ -1575,9 +1507,7 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
         )
         component_groups = [
             group
-            for group in adapter_payload["extra"][
-                "motif_constraint_groups"
-            ]
+            for group in adapter_payload["extra"]["motif_constraint_groups"]
             if group["coupling_group_id"] == "fixed_component_001"
         ]
         self.assertEqual(
@@ -1592,12 +1522,9 @@ class MultiSeedSimpleResolverTestCase(unittest.TestCase):
                 for group in component_groups
             ],
             [
-                [(('A1', 'A2', 'A3', 'A4'), 0),
-                 (('B1', 'B2', 'B3'), 0)],
-                [(('A1', 'A2', 'A3', 'A4'), 1),
-                 (('B1', 'B2', 'B3'), 1)],
-                [(('A1', 'A2', 'A3', 'A4'), 2),
-                 (('B1', 'B2', 'B3'), 2)],
+                [(("A1", "A2", "A3", "A4"), 0), (("B1", "B2", "B3"), 0)],
+                [(("A1", "A2", "A3", "A4"), 1), (("B1", "B2", "B3"), 1)],
+                [(("A1", "A2", "A3", "A4"), 2), (("B1", "B2", "B3"), 2)],
             ],
         )
 

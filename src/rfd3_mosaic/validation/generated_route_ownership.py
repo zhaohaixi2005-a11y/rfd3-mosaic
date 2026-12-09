@@ -56,7 +56,9 @@ def audit_generated_route_ownership(
     if xyz.shape != (len(chains), 3) or not (
         len(residues) == len(fixed) == len(chains)
     ):
-        raise ValueError("Route audit requires matched CA coordinates and residue metadata")
+        raise ValueError(
+            "Route audit requires matched CA coordinates and residue metadata"
+        )
     if not np.isfinite(xyz).all():
         raise ValueError("Route audit coordinates must be finite")
     identities = list(zip(chains.tolist(), residues.tolist()))
@@ -103,9 +105,11 @@ def audit_generated_route_ownership(
         else:
             uncovered.append(
                 {
-                    key: value for key, value in record.items()
+                    key: value
+                    for key, value in record.items()
                     if key not in {"start_index", "stop_index"}
-                } | {"fixed_anchor_count": int(left) + int(right)}
+                }
+                | {"fixed_anchor_count": int(left) + int(right)}
             )
         start = stop + 1
 
@@ -117,9 +121,7 @@ def audit_generated_route_ownership(
             other_run = runs[other_index]
             if run["chain_id"] == other_run["chain_id"]:
                 continue
-            other = xyz[
-                [other_run["start_index"] - 1, other_run["stop_index"] + 1]
-            ]
+            other = xyz[[other_run["start_index"] - 1, other_run["stop_index"] + 1]]
             hausdorff = max(
                 float(_distance_to_chord(own, other[0], other[1]).max()),
                 float(_distance_to_chord(other, own[0], own[1]).max()),
@@ -131,15 +133,18 @@ def audit_generated_route_ownership(
                     / (2.0 * routing_anchor_taper_residues),
                 )
                 if hausdorff < maximum_margin - routing_tolerance:
-                    reference_margin_conflicts.append({
-                        "run_index": run_index,
-                        "other_run_index": competitor_index,
-                        "distance_difference_upper_bound_angstrom": hausdorff,
-                        "required_maximum_margin_angstrom": maximum_margin,
-                    })
+                    reference_margin_conflicts.append(
+                        {
+                            "run_index": run_index,
+                            "other_run_index": competitor_index,
+                            "distance_difference_upper_bound_angstrom": hausdorff,
+                            "required_maximum_margin_angstrom": maximum_margin,
+                        }
+                    )
             if (
                 np.max(np.linalg.norm(own - other, axis=-1)) <= routing_tolerance
-                or np.max(np.linalg.norm(own - other[::-1], axis=-1)) <= routing_tolerance
+                or np.max(np.linalg.norm(own - other[::-1], axis=-1))
+                <= routing_tolerance
             ):
                 ambiguous.append({"run_index": i, "other_run_index": other_index})
 
@@ -152,8 +157,7 @@ def audit_generated_route_ownership(
     for i, run in enumerate(runs):
         start, stop = run["start_index"], run["stop_index"]
         competitors = [
-            j for j, other in enumerate(runs)
-            if other["chain_id"] != run["chain_id"]
+            j for j, other in enumerate(runs) if other["chain_id"] != run["chain_id"]
         ]
         polyline = xyz[start - 1 : stop + 2]
         # Interleave junction/CA-edge midpoints and generated CAs. Fixed CAs
@@ -181,35 +185,39 @@ def audit_generated_route_ownership(
             )
             excesses.append(np.maximum(0.0, margins + own_distances - other_distances))
         matrix = (
-            np.stack(excesses, axis=-1)
-            if excesses else np.empty((len(samples), 0))
+            np.stack(excesses, axis=-1) if excesses else np.empty((len(samples), 0))
         )
         sample_max = matrix.max(axis=1) if competitors else np.zeros(len(samples))
         violating = sample_max > routing_tolerance
         report = {
-            key: value for key, value in run.items()
+            key: value
+            for key, value in run.items()
             if key not in {"start_index", "stop_index"}
         }
-        report.update({
-            "run_index": i,
-            "left_anchor_residue": int(residues[start - 1]),
-            "right_anchor_residue": int(residues[stop + 1]),
-            "competitor_count": len(competitors),
-            "checked_sample_count": len(samples) if competitors else 0,
-            "checked_pair_count": int(matrix.size),
-            "violated_sample_count": int(violating.sum()),
-            "maximum_excess_angstrom": float(sample_max.max()),
-            "violating_samples": [
-                {
-                    "sequence_position_from_left_anchor": float(positions[k]),
-                    "sample_kind": "ca" if k % 2 else "edge_midpoint",
-                    "required_margin_angstrom": float(margins[k]),
-                    "maximum_excess_angstrom": float(sample_max[k]),
-                    "worst_competing_run_index": competitors[int(matrix[k].argmax())],
-                }
-                for k in np.flatnonzero(violating)
-            ],
-        })
+        report.update(
+            {
+                "run_index": i,
+                "left_anchor_residue": int(residues[start - 1]),
+                "right_anchor_residue": int(residues[stop + 1]),
+                "competitor_count": len(competitors),
+                "checked_sample_count": len(samples) if competitors else 0,
+                "checked_pair_count": int(matrix.size),
+                "violated_sample_count": int(violating.sum()),
+                "maximum_excess_angstrom": float(sample_max.max()),
+                "violating_samples": [
+                    {
+                        "sequence_position_from_left_anchor": float(positions[k]),
+                        "sample_kind": "ca" if k % 2 else "edge_midpoint",
+                        "required_margin_angstrom": float(margins[k]),
+                        "maximum_excess_angstrom": float(sample_max[k]),
+                        "worst_competing_run_index": competitors[
+                            int(matrix[k].argmax())
+                        ],
+                    }
+                    for k in np.flatnonzero(violating)
+                ],
+            }
+        )
         reports.append(report)
         checked_samples += report["checked_sample_count"]
         checked_pairs += int(matrix.size)
@@ -237,12 +245,16 @@ def audit_generated_route_ownership(
         "formula": "excess(s,j)=max(0,margin(s)+distance(x_s,S_own)-distance(x_s,S_j)); margin(s)=clearance*min(1,s/taper,(n+1-s)/taper)",
         "bounded_generated_run_count": len(runs),
         "uncovered_generated_run_count": len(uncovered),
-        "uncovered_generated_ca_count": sum(run["generated_ca_count"] for run in uncovered),
+        "uncovered_generated_ca_count": sum(
+            run["generated_ca_count"] for run in uncovered
+        ),
         "checked_sample_count": checked_samples,
         "checked_pair_count": checked_pairs,
         "violated_sample_count": violated_samples,
         "violated_pair_count": violated_pairs,
-        "violated_sample_fraction": violated_samples / checked_samples if checked_samples else 0.0,
+        "violated_sample_fraction": violated_samples / checked_samples
+        if checked_samples
+        else 0.0,
         "maximum_excess_angstrom": maximum_excess,
         "ambiguous_reference_pair_count": len(ambiguous),
         "ambiguous_reference_pairs": ambiguous,

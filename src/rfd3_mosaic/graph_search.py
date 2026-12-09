@@ -57,9 +57,7 @@ def graph_neighbour_assignments(
     """Enumerate canonical group-element assignments for selected edges."""
 
     if not design.components or not design.interfaces:
-        raise ValueError(
-            "Graph neighbour search requires components and interfaces"
-        )
+        raise ValueError("Graph neighbour search requires components and interfaces")
     if max_combinations < 1:
         raise ValueError("max_combinations must be positive")
 
@@ -96,8 +94,7 @@ def graph_neighbour_assignments(
     )
     if any(not options for options in options_by_interface):
         raise ValueError(
-            "Neighbour search produced no nonidentity transform for a "
-            "self-interface"
+            "Neighbour search produced no nonidentity transform for a " "self-interface"
         )
     combination_count = 1
     for options in options_by_interface:
@@ -121,9 +118,7 @@ def _with_assignment(
     interfaces = tuple(
         interface.model_copy(
             update={
-                "copy_relation": CopyRelationSpec(
-                    transform=assignment[interface.id]
-                )
+                "copy_relation": CopyRelationSpec(transform=assignment[interface.id])
             }
         )
         if interface.id in assignment
@@ -146,9 +141,7 @@ def _with_symmetry(
             update={
                 "id": symmetry_id,
                 "secondary_axis": (
-                    None
-                    if symmetry_id.startswith("C")
-                    else request.secondary_axis
+                    None if symmetry_id.startswith("C") else request.secondary_axis
                 ),
             }
         ).model_dump(mode="python")
@@ -170,35 +163,21 @@ def _with_pose_sample(
             update={"seed": seed_start + sample_index}
         )
         return design.model_copy(
-            update={
-                "sampling": sampling.model_copy(
-                    update={"initial_pose": pose}
-                )
-            }
+            update={"sampling": sampling.model_copy(update={"initial_pose": pose})}
         )
     if sampling.initial_poses:
         count = len(sampling.initial_poses)
         poses = {
             component_id: pose.model_copy(
-                update={
-                    "seed": seed_start + sample_index * count + index
-                }
+                update={"seed": seed_start + sample_index * count + index}
             )
-            for index, (component_id, pose) in enumerate(
-                sampling.initial_poses.items()
-            )
+            for index, (component_id, pose) in enumerate(sampling.initial_poses.items())
         }
         return design.model_copy(
-            update={
-                "sampling": sampling.model_copy(
-                    update={"initial_poses": poses}
-                )
-            }
+            update={"sampling": sampling.model_copy(update={"initial_poses": poses})}
         )
     seeded = design.model_copy(
-        update={
-            "sampling": sampling.model_copy(update={"seed": int(seed_start)})
-        }
+        update={"sampling": sampling.model_copy(update={"seed": int(seed_start)})}
     )
     return initialize_global_seed_layout(
         seeded,
@@ -224,8 +203,7 @@ def _summary(
     edge_reports = list(interfaces.get("edges", ()))
     link_reports = list(linkers.get("links", ()))
     contact_count = sum(
-        int(edge.get("heavy_atom_contacts_below_4_5A", 0))
-        for edge in edge_reports
+        int(edge.get("heavy_atom_contacts_below_4_5A", 0)) for edge in edge_reports
     )
     centroid_distances = [
         float(edge["centroid_distance"])
@@ -237,20 +215,14 @@ def _summary(
         for link in link_reports
         if link.get("endpoint_distance") is not None
     ]
-    failed_interfaces = list(
-        interfaces.get("failed_required_edge_instances", ())
-    )
+    failed_interfaces = list(interfaces.get("failed_required_edge_instances", ()))
     unsatisfied_output_targets = list(
         interfaces.get("unsatisfied_output_target_instances", ())
     )
     infeasible_links = list(linkers.get("infeasible_link_instances", ()))
-    required_objective_failures = int(
-        objectives.get("required_failure_count", 0)
-    )
+    required_objective_failures = int(objectives.get("required_failure_count", 0))
     hard_clashes = int(clashes["total_hard_clashes"])
-    minimum_inter_group_distance = clashes.get(
-        "minimum_inter_group_distance"
-    )
+    minimum_inter_group_distance = clashes.get("minimum_inter_group_distance")
     accepted = bool(
         hard_clashes == 0
         and not failed_interfaces
@@ -279,14 +251,10 @@ def _summary(
         # failures.  Keeping them explicit prevents callers from confusing a
         # diffusion-ready candidate with an already realized interface.
         "unsatisfied_output_targets": unsatisfied_output_targets,
-        "requires_diffusion_interface_formation": bool(
-            unsatisfied_output_targets
-        ),
+        "requires_diffusion_interface_formation": bool(unsatisfied_output_targets),
         "infeasible_links": infeasible_links,
         "required_objective_failures": required_objective_failures,
-        "objective_penalty": float(
-            objectives.get("total_weighted_penalty", 0.0)
-        ),
+        "objective_penalty": float(objectives.get("total_weighted_penalty", 0.0)),
         "interface_contact_count_below_4_5A": contact_count,
         "mean_interface_centroid_distance": (
             sum(centroid_distances) / len(centroid_distances)
@@ -296,9 +264,7 @@ def _summary(
         "maximum_linker_endpoint_distance": (
             max(endpoint_distances) if endpoint_distances else None
         ),
-        "initialization_samples": manifest.get(
-            "initialization_samples", {}
-        ),
+        "initialization_samples": manifest.get("initialization_samples", {}),
     }
 
 
@@ -320,9 +286,7 @@ def _ranking_key(item: dict[str, Any]) -> tuple[Any, ...]:
         )
     maximum_span = item.get("maximum_linker_endpoint_distance")
     mean_interface_distance = item.get("mean_interface_centroid_distance")
-    minimum_inter_group_distance = item.get(
-        "minimum_inter_group_distance"
-    )
+    minimum_inter_group_distance = item.get("minimum_inter_group_distance")
     return (
         not bool(item["accepted"]),
         len(item["failed_required_interfaces"]),
@@ -364,9 +328,7 @@ def _write_assembly_design(
     lowered = lower_user_design(design)
     path.write_text(
         yaml.safe_dump(
-            {
-                "assembly": lowered.specification.model_dump(mode="json")
-            },
+            {"assembly": lowered.specification.model_dump(mode="json")},
             sort_keys=False,
         ),
         encoding="utf-8",
@@ -429,9 +391,8 @@ def _strict_replay_candidate(
                 + "; ".join(topology.violations)
             )
         expected_unit_count = metadata.get("physical_polymer_unit_count")
-        if (
-            expected_unit_count is not None
-            and len(topology.polymer_units) != int(expected_unit_count)
+        if expected_unit_count is not None and len(topology.polymer_units) != int(
+            expected_unit_count
         ):
             raise ValueError(
                 "Frozen multi-seed candidate changed its physical polymer "
@@ -439,9 +400,7 @@ def _strict_replay_candidate(
                 f"{expected_unit_count})"
             )
         replay_topology = topology.to_dict()
-    require_rfd3_adapter = (
-        resolution_frontend in adapter_validated_frontends
-    )
+    require_rfd3_adapter = resolution_frontend in adapter_validated_frontends
 
     replay_directory.mkdir(parents=True, exist_ok=False)
     assembly_path = replay_directory / "assembly.yaml"
@@ -476,9 +435,9 @@ def _strict_replay_candidate(
             example_id=f"{replayed.name}_strict_replay",
         )
         adapter_structure_sha256 = _sha256(adapter.structure_path)
-        adapter_payload = json.loads(
-            adapter.input_path.read_text(encoding="utf-8")
-        )[adapter.example_id]
+        adapter_payload = json.loads(adapter.input_path.read_text(encoding="utf-8"))[
+            adapter.example_id
+        ]
         adapter_extra = adapter_payload.get("extra", {})
         ranked_structure_sha256 = adapter_extra.get(
             "full_standalone_structure_sha256",
@@ -504,9 +463,7 @@ def _strict_replay_candidate(
         # fail only when the user validates or submits that exact YAML.
         from rfd3_mosaic.rfd3_prevalidate import prevalidate_rfd3_input
 
-        prevalidation_path = (
-            replay_directory / "rfd3_adapter_prevalidation.json"
-        )
+        prevalidation_path = replay_directory / "rfd3_adapter_prevalidation.json"
         prevalidation = prevalidate_rfd3_input(
             adapter.input_path,
             example_id=adapter.example_id,
@@ -519,9 +476,7 @@ def _strict_replay_candidate(
             "rfd3_adapter_input_sha256": _sha256(adapter.input_path),
             "rfd3_adapter_structure_sha256": adapter_structure_sha256,
             "rfd3_adapter_contig": adapter.contig,
-            "rfd3_adapter_prevalidation": str(
-                prevalidation_path.resolve()
-            ),
+            "rfd3_adapter_prevalidation": str(prevalidation_path.resolve()),
             "rfd3_runtime_atom_count": int(prevalidation["atom_count"]),
             "rfd3_runtime_chain_count": int(prevalidation["chain_count"]),
         }
@@ -542,9 +497,7 @@ def _strict_replay_candidate(
 
 
 def rank_design_candidates(
-    candidates: Iterable[
-        tuple[str, UserDesignSpec, dict[str, Any]]
-    ],
+    candidates: Iterable[tuple[str, UserDesignSpec, dict[str, Any]]],
     output_directory: str | Path,
     *,
     top_count: int = 20,
@@ -567,9 +520,7 @@ def rank_design_candidates(
 
     output = Path(output_directory).expanduser().resolve()
     if output.exists():
-        unexpected = [
-            path for path in output.iterdir() if path.name != "_inputs"
-        ]
+        unexpected = [path for path in output.iterdir() if path.name != "_inputs"]
         if unexpected:
             raise FileExistsError(
                 "Candidate output directory contains files other than the "
@@ -594,9 +545,7 @@ def rank_design_candidates(
                 base_directory=design.input.parent,
                 strict_validation=False,
             )
-            manifest = json.loads(
-                artifacts.manifest_path.read_text(encoding="utf-8")
-            )
+            manifest = json.loads(artifacts.manifest_path.read_text(encoding="utf-8"))
             restoration = bind_feasible_linker_lengths(design, manifest)
             designs[candidate_id] = restoration.design
             ranked_artifacts = artifacts
@@ -607,9 +556,7 @@ def rank_design_candidates(
                 # must be the sole source for ranking and strict-replay hash
                 # comparison.  This prevents a legal range-to-exact linker
                 # decision from appearing as unexplained replay drift.
-                restored_assembly_path = (
-                    candidate_directory / "restored_assembly.yaml"
-                )
+                restored_assembly_path = candidate_directory / "restored_assembly.yaml"
                 _write_assembly_design(
                     restoration.design,
                     restored_assembly_path,
@@ -621,29 +568,19 @@ def rank_design_candidates(
                     strict_validation=False,
                 )
                 ranked_manifest = json.loads(
-                    ranked_artifacts.manifest_path.read_text(
-                        encoding="utf-8"
-                    )
+                    ranked_artifacts.manifest_path.read_text(encoding="utf-8")
                 )
             summary = _summary(
                 ranked_manifest,
                 candidate_id=candidate_id,
                 symmetry_id=symmetry_id,
-                assignment=dict(
-                    metadata.get("neighbour_transforms", {})
-                ),
-                pose_sample_index=int(
-                    metadata.get("pose_sample_index", 0)
-                ),
+                assignment=dict(metadata.get("neighbour_transforms", {})),
+                pose_sample_index=int(metadata.get("pose_sample_index", 0)),
                 directory=candidate_directory,
             )
             summary.update(metadata)
-            summary["feasibility_restoration"] = (
-                restoration.metadata()
-            )
-            summary["ranked_structure"] = str(
-                ranked_artifacts.structure_path.resolve()
-            )
+            summary["feasibility_restoration"] = restoration.metadata()
+            summary["ranked_structure"] = str(ranked_artifacts.structure_path.resolve())
             # Architecture frontends may attach deterministic, explanatory
             # preflight failures that are not visible to the coordinate-only
             # standalone compiler.  Such candidates remain in the manifest
@@ -660,9 +597,7 @@ def rank_design_candidates(
                     "neighbour_transforms": dict(
                         metadata.get("neighbour_transforms", {})
                     ),
-                    "pose_sample_index": int(
-                        metadata.get("pose_sample_index", 0)
-                    ),
+                    "pose_sample_index": int(metadata.get("pose_sample_index", 0)),
                     "directory": str(candidate_directory.resolve()),
                     **metadata,
                     "error": f"{type(error).__name__}: {error}",
@@ -702,10 +637,7 @@ def rank_design_candidates(
             replay_failure_count += 1
             continue
         selected_count += 1
-        resolved_path = (
-            selected_root
-            / f"rank_{selected_count:04d}_{candidate_id}.yaml"
-        )
+        resolved_path = selected_root / f"rank_{selected_count:04d}_{candidate_id}.yaml"
         resolved_path.write_text(
             frozen_path.read_text(encoding="utf-8"),
             encoding="utf-8",
@@ -716,9 +648,7 @@ def rank_design_candidates(
 
     return {
         "candidate_count": len(ranking),
-        "accepted_count": sum(
-            bool(item.get("accepted")) for item in ranking
-        ),
+        "accepted_count": sum(bool(item.get("accepted")) for item in ranking),
         "failed_compilation_count": sum(
             item.get("error") is not None for item in ranking
         ),
@@ -748,15 +678,11 @@ def search_graph_design(
         raise ValueError("pose_samples must be positive")
     if top_count < 1:
         raise ValueError("top_count must be positive")
-    searched_interface_ids = (
-        tuple(interface_ids) if interface_ids is not None else None
-    )
+    searched_interface_ids = tuple(interface_ids) if interface_ids is not None else None
     requested_symmetries = tuple(
         symmetry_ids
         or (
-            design.symmetry
-            if isinstance(design.symmetry, str)
-            else design.symmetry.id,
+            design.symmetry if isinstance(design.symmetry, str) else design.symmetry.id,
         )
     )
     if not requested_symmetries:
@@ -764,8 +690,7 @@ def search_graph_design(
     if len(requested_symmetries) != len(set(requested_symmetries)):
         raise ValueError("Candidate symmetry IDs must be unique")
     symmetry_designs = tuple(
-        _with_symmetry(design, symmetry_id)
-        for symmetry_id in requested_symmetries
+        _with_symmetry(design, symmetry_id) for symmetry_id in requested_symmetries
     )
     assignments_by_symmetry = tuple(
         (
@@ -780,8 +705,7 @@ def search_graph_design(
         for symmetry_design in symmetry_designs
     )
     total_candidates = sum(
-        len(assignments) * pose_samples
-        for _, assignments in assignments_by_symmetry
+        len(assignments) * pose_samples for _, assignments in assignments_by_symmetry
     )
     if total_candidates > max_combinations:
         raise ValueError(
@@ -792,9 +716,7 @@ def search_graph_design(
 
     output = Path(output_directory).expanduser().resolve()
     if output.exists() and any(output.iterdir()):
-        raise FileExistsError(
-            f"Graph search output directory is not empty: {output}"
-        )
+        raise FileExistsError(f"Graph search output directory is not empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
     candidates_root = output / "candidates"
     candidates_root.mkdir(exist_ok=True)
@@ -802,9 +724,7 @@ def search_graph_design(
     designs: dict[str, UserDesignSpec] = {}
     candidate_index = 0
     for symmetry_design, assignments in assignments_by_symmetry:
-        symmetry_id = transform_registry_for_design(
-            symmetry_design
-        ).group_name
+        symmetry_id = transform_registry_for_design(symmetry_design).group_name
         for assignment in assignments:
             assigned = _with_assignment(symmetry_design, assignment)
             for pose_sample_index in range(pose_samples):
@@ -848,15 +768,11 @@ def search_graph_design(
                         ranked_artifacts = compile_standalone(
                             restored_assembly_path,
                             candidate_directory / "compiled_restored",
-                            base_directory=(
-                                restoration.design.input.parent
-                            ),
+                            base_directory=(restoration.design.input.parent),
                             strict_validation=False,
                         )
                         ranked_manifest = json.loads(
-                            ranked_artifacts.manifest_path.read_text(
-                                encoding="utf-8"
-                            )
+                            ranked_artifacts.manifest_path.read_text(encoding="utf-8")
                         )
                     summary = _summary(
                         ranked_manifest,
@@ -866,9 +782,7 @@ def search_graph_design(
                         pose_sample_index=pose_sample_index,
                         directory=candidate_directory,
                     )
-                    summary["feasibility_restoration"] = (
-                        restoration.metadata()
-                    )
+                    summary["feasibility_restoration"] = restoration.metadata()
                     summary["ranked_structure"] = str(
                         ranked_artifacts.structure_path.resolve()
                     )
@@ -937,14 +851,11 @@ def search_graph_design(
             _sha256(source) if source is not None and source.is_file() else None
         ),
         "symmetry": (
-            requested_symmetries[0]
-            if len(requested_symmetries) == 1
-            else None
+            requested_symmetries[0] if len(requested_symmetries) == 1 else None
         ),
         "searched_symmetries": list(requested_symmetries),
         "searched_interfaces": list(
-            searched_interface_ids
-            or (item.id for item in design.interfaces)
+            searched_interface_ids or (item.id for item in design.interfaces)
         ),
         "include_identity": include_identity,
         "pose_samples": pose_samples,
@@ -952,8 +863,7 @@ def search_graph_design(
         "candidate_count": len(ranking),
         "accepted_count": sum(bool(item["accepted"]) for item in ranking),
         "diffusion_interface_formation_count": sum(
-            bool(item.get("requires_diffusion_interface_formation"))
-            for item in ranking
+            bool(item.get("requires_diffusion_interface_formation")) for item in ranking
         ),
         "failed_compilation_count": sum(
             item.get("error") is not None for item in ranking

@@ -9,10 +9,7 @@ from rfd3_mosaic.schema import CompiledInstanceSet, ScaffoldLinkInstance
 from rfd3_mosaic.topology import compile_scaffold_graph
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-LHD101_CONFIG = (
-    REPOSITORY_ROOT
-    / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
-)
+LHD101_CONFIG = REPOSITORY_ROOT / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
 
 
 def make_instances() -> CompiledInstanceSet:
@@ -35,9 +32,7 @@ class ScaffoldGraphTestCase(unittest.TestCase):
         )
 
     def test_expanded_link_preserves_direction_and_copy(self) -> None:
-        link = make_instances().scaffold_links[
-            "protomer@primary_orbit[2]"
-        ]
+        link = make_instances().scaffold_links["protomer@primary_orbit[2]"]
 
         self.assertEqual(
             link.from_fragment_instance_id,
@@ -103,9 +98,7 @@ class ScaffoldGraphTestCase(unittest.TestCase):
         links[original.id] = original.model_copy(
             update={"minimum_length": 120, "maximum_length": 140}
         )
-        conflicting = instances.model_copy(
-            update={"scaffold_links": links}
-        )
+        conflicting = instances.model_copy(update={"scaffold_links": links})
 
         with self.assertRaises(ValueError):
             compile_scaffold_graph(conflicting)

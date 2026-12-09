@@ -73,14 +73,26 @@ def scaffold_transport_plan(native, registry_extra, residues):
     )
 
     fixed = _fixed_selection(native["select_fixed_atoms"], residues)
-    records = [{"chain_id": residue["chain"], "residue_number": residue["number"],
-                "atom_name": atom, "coordinate": np.asarray(residue["atoms"][atom]).tolist()}
-               for component, residue in residues.items() if component in fixed
-               for atom in sorted(fixed[component])]
+    records = [
+        {
+            "chain_id": residue["chain"],
+            "residue_number": residue["number"],
+            "atom_name": atom,
+            "coordinate": np.asarray(residue["atoms"][atom]).tolist(),
+        }
+        for component, residue in residues.items()
+        if component in fixed
+        for atom in sorted(fixed[component])
+    ]
     extra = native["extra"]
-    return build_reference_transport_plan(extra["mosaic_scaffold_contract"],
-        extra["motif_constraint_groups"], extra["motif_constraint_orbits"],
-        registry_extra["registry_transform_order"], registry_extra["registry_transform_matrices"], records)
+    return build_reference_transport_plan(
+        extra["mosaic_scaffold_contract"],
+        extra["motif_constraint_groups"],
+        extra["motif_constraint_orbits"],
+        registry_extra["registry_transform_order"],
+        registry_extra["registry_transform_matrices"],
+        records,
+    )
 
 
 def _example(payload: dict[str, Any]) -> dict[str, Any]:
@@ -369,11 +381,11 @@ def _validate_symmetry(
         or set(matrices) != set(order)
     ):
         raise ValueError("Scaffold input requires the full Cn/Dn action")
-    if (
-        symmetry.get("declared_transform_order") != order
-        or _canonical_symmetry_matrices(symmetry.get("declared_transform_matrices"))
-        != _canonical_symmetry_matrices(matrices)
-    ):
+    if symmetry.get(
+        "declared_transform_order"
+    ) != order or _canonical_symmetry_matrices(
+        symmetry.get("declared_transform_matrices")
+    ) != _canonical_symmetry_matrices(matrices):
         raise ValueError(
             "Scaffold artifact changes the compiler symmetry matrices/order"
         )
@@ -918,7 +930,10 @@ def apply_scaffold_input(
     if (
         not isinstance(original_orbits, list)
         or not original_orbits
-        or any(orbit.get("mobility_mode") not in {"fixed", "orbit_rigid"} for orbit in original_orbits)
+        or any(
+            orbit.get("mobility_mode") not in {"fixed", "orbit_rigid"}
+            for orbit in original_orbits
+        )
     ):
         raise ValueError(
             "Complete-scaffold partial diffusion requires fixed or bounded rigid seed orbits"
@@ -1008,7 +1023,9 @@ def apply_scaffold_input(
             expected_transport["registry_transforms"]
         )
         if comparable_transport != expected_transport:
-            raise ValueError("Scaffold mobility transport plan differs from the exact compiler seed ownership")
+            raise ValueError(
+                "Scaffold mobility transport plan differs from the exact compiler seed ownership"
+            )
     ca_residues = list(residues.values())
     contract_audit = audit_scaffold_contract(
         contract=contract,
@@ -1017,8 +1034,13 @@ def apply_scaffold_input(
         residue_numbers=[residue["number"] for residue in ca_residues],
         fixed_mask=np.asarray([component in fixed for component in residues]),
         align_fixed=False,
-        backbone_coordinates=(np.asarray([[r["atoms"][a] for a in ("N", "CA", "C", "O")] for r in ca_residues])
-                              if contract.get("schema_version") == 2 else None),
+        backbone_coordinates=(
+            np.asarray(
+                [[r["atoms"][a] for a in ("N", "CA", "C", "O")] for r in ca_residues]
+            )
+            if contract.get("schema_version") == 2
+            else None
+        ),
         residue_names=[r["name"] for r in ca_residues],
     )
     if not contract_audit.get("passed"):
@@ -1133,8 +1155,16 @@ def audit_prepared_scaffold_input(example: dict, *, input_directory: Path) -> di
         chain_ids=[r["chain"] for r in residues.values()],
         residue_numbers=[r["number"] for r in residues.values()],
         fixed_mask=np.asarray([component in fixed for component in residues]),
-        backbone_coordinates=(np.asarray([[r["atoms"][a] for a in ("N", "CA", "C", "O")] for r in residues.values()])
-                              if extra["mosaic_scaffold_contract"].get("schema_version") == 2 else None),
+        backbone_coordinates=(
+            np.asarray(
+                [
+                    [r["atoms"][a] for a in ("N", "CA", "C", "O")]
+                    for r in residues.values()
+                ]
+            )
+            if extra["mosaic_scaffold_contract"].get("schema_version") == 2
+            else None
+        ),
         residue_names=[r["name"] for r in residues.values()],
     )
     if not report["passed"]:

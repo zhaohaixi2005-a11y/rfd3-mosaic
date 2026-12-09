@@ -68,9 +68,7 @@ class TopologySpecsTestCase(unittest.TestCase):
             GeometricConstraintsGeometry()
 
     def test_auto_interface_coverage_is_a_complete_constraint(self) -> None:
-        geometry = GeometricConstraintsGeometry(
-            coverage={"mode": "auto"}
-        )
+        geometry = GeometricConstraintsGeometry(coverage={"mode": "auto"})
 
         self.assertEqual(geometry.coverage.mode, "auto")
 

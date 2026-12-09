@@ -19,9 +19,7 @@ def _candidate(
         "objective_penalty": float(seed),
         "minimum_axis_clearance": clearance,
         "maximum_axial_to_radial_aspect_ratio": aspect,
-        "initialization_samples": {
-            "primary_seed": {"quaternion_xyzw": quaternion}
-        },
+        "initialization_samples": {"primary_seed": {"quaternion_xyzw": quaternion}},
     }
 
 
@@ -74,11 +72,7 @@ class PoseQualityDiversityTestCase(unittest.TestCase):
             [1, 3],
         )
         self.assertEqual(
-            sum(
-                item.get("selected_count", 0)
-                for item in coverage
-                if "cell" in item
-            ),
+            sum(item.get("selected_count", 0) for item in coverage if "cell" in item),
             2,
         )
 
@@ -170,8 +164,7 @@ class PoseQualityDiversityTestCase(unittest.TestCase):
             [1],
         )
         quality_record = next(
-            item for item in coverage
-            if "excluded_by_quality_pool" in item
+            item for item in coverage if "excluded_by_quality_pool" in item
         )
         self.assertEqual(quality_record["excluded_by_quality_pool"], 2)
 

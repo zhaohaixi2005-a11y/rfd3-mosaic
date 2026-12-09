@@ -19,7 +19,9 @@ def point_segment_distances(points, starts, ends):
     relative = points[:, None, :] - starts[None, :, :]
     fraction = (relative * direction[None, :, :]).sum(-1)
     fraction = fraction / direction.square().sum(-1).clamp_min(1e-12)
-    closest = starts[None, :, :] + fraction.clamp(0, 1)[..., None] * direction[None, :, :]
+    closest = (
+        starts[None, :, :] + fraction.clamp(0, 1)[..., None] * direction[None, :, :]
+    )
     return torch.linalg.vector_norm(points[:, None, :] - closest, dim=-1)
 
 
@@ -35,11 +37,16 @@ def generated_route_deficits(coordinates, topology, *, clearance=3.2, anchor_tap
     if getattr(topology, "scaffold_contract", None) is not None:
         from .reference_scaffold import reference_scaffold_guidance_deficits
 
-        return reference_scaffold_guidance_deficits(coordinates, topology.scaffold_contract)
+        return reference_scaffold_guidance_deficits(
+            coordinates, topology.scaffold_contract
+        )
     terms = []
     for index, run in enumerate(topology.generated_runs):
-        competitors = [other for j, other in enumerate(topology.generated_runs)
-                       if j != index and other.asym_id != run.asym_id]
+        competitors = [
+            other
+            for j, other in enumerate(topology.generated_runs)
+            if j != index and other.asym_id != run.asym_id
+        ]
         if not competitors or not len(run.generated_ca_atom_indices):
             continue
         left = coordinates[run.left_anchor_ca_atom_index]
@@ -49,14 +56,25 @@ def generated_route_deficits(coordinates, topology, *, clearance=3.2, anchor_tap
         midpoints = (path[:-1] + path[1:]) * 0.5
         points = torch.cat((generated, midpoints))
         n = len(generated)
-        positions = torch.cat((
-            torch.arange(1, n + 1, dtype=coordinates.dtype, device=coordinates.device),
-            torch.arange(n + 1, dtype=coordinates.dtype, device=coordinates.device) + 0.5,
-        ))
-        margin = clearance * torch.minimum(positions, n + 1 - positions).div(anchor_taper).clamp(max=1)
+        positions = torch.cat(
+            (
+                torch.arange(
+                    1, n + 1, dtype=coordinates.dtype, device=coordinates.device
+                ),
+                torch.arange(n + 1, dtype=coordinates.dtype, device=coordinates.device)
+                + 0.5,
+            )
+        )
+        margin = clearance * torch.minimum(positions, n + 1 - positions).div(
+            anchor_taper
+        ).clamp(max=1)
         own = point_segment_distances(points, left[None], right[None])
-        starts = torch.stack([coordinates[r.left_anchor_ca_atom_index] for r in competitors])
-        ends = torch.stack([coordinates[r.right_anchor_ca_atom_index] for r in competitors])
+        starts = torch.stack(
+            [coordinates[r.left_anchor_ca_atom_index] for r in competitors]
+        )
+        ends = torch.stack(
+            [coordinates[r.right_anchor_ca_atom_index] for r in competitors]
+        )
         others = point_segment_distances(points, starts, ends)
         terms.append(torch.relu(margin[:, None] + own - others).flatten())
     return torch.cat(terms) if terms else coordinates.new_empty(0)
@@ -64,14 +82,20 @@ def generated_route_deficits(coordinates, topology, *, clearance=3.2, anchor_tap
 
 def route_deficits_from_config(coordinates, topology, config):
     return generated_route_deficits(
-        coordinates, topology, clearance=config.routing_clearance,
+        coordinates,
+        topology,
+        clearance=config.routing_clearance,
         anchor_taper=config.routing_anchor_taper_residues,
     )
 
 
 def route_tolerance(topology, config):
     reference = getattr(topology, "scaffold_contract", None)
-    return reference.contract["limits"]["geometry_tolerance"] if reference is not None else config.routing_tolerance
+    return (
+        reference.contract["limits"]["geometry_tolerance"]
+        if reference is not None
+        else config.routing_tolerance
+    )
 
 
 def route_nonregression_check(before, after, *, tolerance=1e-3):
@@ -121,8 +145,13 @@ def route_nonregression_check(before, after, *, tolerance=1e-3):
 
 
 def apply_generated_route_guidance(
-    coordinates, topology, *, progress, config,
-    projector: Callable[[torch.Tensor], torch.Tensor], iterations=2,
+    coordinates,
+    topology,
+    *,
+    progress,
+    config,
+    projector: Callable[[torch.Tensor], torch.Tensor],
+    iterations=2,
 ) -> tuple[torch.Tensor, dict[str, Any]]:
     """Correct each CLEAN prediction, with fixed seeds and geometry protected.
 
@@ -143,7 +172,9 @@ def apply_generated_route_guidance(
         return coordinates, {"applied": False, "reason": "disabled", "steps": []}
     result = coordinates.detach()
     tolerance = route_tolerance(topology, config)
-    maximum_step = config.maximum_token_step + (1.0 - progress) * (1.0 - config.maximum_token_step)
+    maximum_step = config.maximum_token_step + (1.0 - progress) * (
+        1.0 - config.maximum_token_step
+    )
     maximum_step = max(config.maximum_token_step, maximum_step)
 
     def values(x):
@@ -187,7 +218,13 @@ def apply_generated_route_guidance(
             token_step[~topology.generated_token_mask] = 0
         norm = torch.linalg.vector_norm(token_step, dim=-1).max()
         if not torch.isfinite(norm) or float(norm) <= 1e-12:
-            steps.append({"accepted": False, "reason": "no_route_direction", "line_search_trials": []})
+            steps.append(
+                {
+                    "accepted": False,
+                    "reason": "no_route_direction",
+                    "line_search_trials": [],
+                }
+            )
             break
         token_step *= maximum_step / norm
         # Limit the change to peptide bond vectors, not only the motion of
@@ -202,15 +239,30 @@ def apply_generated_route_guidance(
                 a, b = selected.unbind(1)
                 difference = token_step[a] - token_step[b]
                 length = torch.linalg.vector_norm(difference, dim=-1, keepdim=True)
-                excess = difference * (1 - (config.maximum_adjacent_token_step_difference / length.clamp_min(1e-12)).clamp(max=1))
-                movable_a = topology.generated_token_mask[a].to(token_step.dtype)[:, None]
-                movable_b = topology.generated_token_mask[b].to(token_step.dtype)[:, None]
+                excess = difference * (
+                    1
+                    - (
+                        config.maximum_adjacent_token_step_difference
+                        / length.clamp_min(1e-12)
+                    ).clamp(max=1)
+                )
+                movable_a = topology.generated_token_mask[a].to(token_step.dtype)[
+                    :, None
+                ]
+                movable_b = topology.generated_token_mask[b].to(token_step.dtype)[
+                    :, None
+                ]
                 count = (movable_a + movable_b).clamp_min(1)
                 token_step[a] -= excess * movable_a / count
                 token_step[b] += excess * movable_b / count
         if len(pairs):
-            difference = torch.linalg.vector_norm(token_step[pairs[:, 0]] - token_step[pairs[:, 1]], dim=-1).max()
-            token_step *= (config.maximum_adjacent_token_step_difference / difference.clamp_min(1e-12)).clamp(max=1)
+            difference = torch.linalg.vector_norm(
+                token_step[pairs[:, 0]] - token_step[pairs[:, 1]], dim=-1
+            ).max()
+            token_step *= (
+                config.maximum_adjacent_token_step_difference
+                / difference.clamp_min(1e-12)
+            ).clamp(max=1)
         atom_step = token_step[topology.atom_to_token][None]
         # Route residuals use category-wise descent below; geometry remains
         # pairwise protected, including after the exact symmetry projection.
@@ -220,34 +272,63 @@ def apply_generated_route_guidance(
         accepted = False
         trials = []
         for attempt in range(config.line_search_steps):
-            scale = config.line_search_contraction ** attempt
+            scale = config.line_search_contraction**attempt
             with torch.no_grad():
                 candidate = projector(result + scale * atom_step)
                 geometry = geometry_guard(candidate)
-                if candidate.shape != result.shape or not torch.isfinite(candidate).all():
-                    trials.append({"scale": scale, "accepted": False,
-                                   "geometry_guard": geometry, "reason": "invalid_projected_coordinates"})
+                if (
+                    candidate.shape != result.shape
+                    or not torch.isfinite(candidate).all()
+                ):
+                    trials.append(
+                        {
+                            "scale": scale,
+                            "accepted": False,
+                            "geometry_guard": geometry,
+                            "reason": "invalid_projected_coordinates",
+                        }
+                    )
                     continue
                 after = values(candidate)
-                descent = bool(torch.isfinite(after).all() and
-                               after.square().sum() < before.square().sum() - 1e-8)
+                descent = bool(
+                    torch.isfinite(after).all()
+                    and after.square().sum() < before.square().sum() - 1e-8
+                )
                 route_guard = route_nonregression_check(
                     before, after, tolerance=tolerance
                 )
                 route_safe = route_guard["passed"]
                 actual_step = torch.linalg.vector_norm(candidate - result, dim=-1).max()
                 bounded = bool(actual_step <= maximum_step + 1e-5)
-                fixed_preserved = bool(torch.all(
-                    torch.abs(candidate[:, ~topology.generated_atom_mask] - result[:, ~topology.generated_atom_mask]) <= 1e-5
-                ))
-                accepted = geometry["accepted"] and descent and route_safe and bounded and fixed_preserved
-                trials.append({"scale": scale, "accepted": accepted,
-                               "geometry_guard": geometry, "route_descent": descent,
-                               "route_nonregression": route_safe,
-                               "route_guard": route_guard,
-                               "maximum_actual_atom_step": float(actual_step),
-                               "bounded_after_projection": bounded,
-                               "fixed_atoms_preserved": fixed_preserved})
+                fixed_preserved = bool(
+                    torch.all(
+                        torch.abs(
+                            candidate[:, ~topology.generated_atom_mask]
+                            - result[:, ~topology.generated_atom_mask]
+                        )
+                        <= 1e-5
+                    )
+                )
+                accepted = (
+                    geometry["accepted"]
+                    and descent
+                    and route_safe
+                    and bounded
+                    and fixed_preserved
+                )
+                trials.append(
+                    {
+                        "scale": scale,
+                        "accepted": accepted,
+                        "geometry_guard": geometry,
+                        "route_descent": descent,
+                        "route_nonregression": route_safe,
+                        "route_guard": route_guard,
+                        "maximum_actual_atom_step": float(actual_step),
+                        "bounded_after_projection": bounded,
+                        "fixed_atoms_preserved": fixed_preserved,
+                    }
+                )
                 if accepted:
                     result = candidate.detach()
                     break
@@ -257,9 +338,15 @@ def apply_generated_route_guidance(
     with torch.no_grad():
         final = summary(values(result))
     return result, {
-        "applied": any(s["accepted"] for s in steps), "steps": steps,
-        "progress": progress, "coordinate_space": "denoised_prediction",
-        "maximum_token_step": maximum_step, "initial": initial, "final": final,
+        "applied": any(s["accepted"] for s in steps),
+        "steps": steps,
+        "progress": progress,
+        "coordinate_space": "denoised_prediction",
+        "maximum_token_step": maximum_step,
+        "initial": initial,
+        "final": final,
         "within_tolerance": final["violated_constraints"] == 0,
-        "contract_kind": "explicit_full_scaffold" if getattr(topology, "scaffold_contract", None) is not None else "straight_chord_ownership",
+        "contract_kind": "explicit_full_scaffold"
+        if getattr(topology, "scaffold_contract", None) is not None
+        else "straight_chord_ownership",
     }

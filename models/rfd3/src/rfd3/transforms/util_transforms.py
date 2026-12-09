@@ -35,9 +35,9 @@ af3_sequence_encoding = AF3SequenceEncoding()
 
 def assert_single_representative(token, central_atom="CB"):
     mask = get_af3_token_representative_masks(token, central_atom=central_atom)
-    assert np.sum(mask) == 1, (
-        f"No representative atom (CB) found. mask: {mask}\nToken: {token}"
-    )
+    assert (
+        np.sum(mask) == 1
+    ), f"No representative atom (CB) found. mask: {mask}\nToken: {token}"
 
 
 def assert_single_token(token):
@@ -327,22 +327,58 @@ class AggregateFeaturesLikeAF3WithoutMSA(Transform):
                         else atom_array.atom_name
                     )
                     atom_lookup = {}
-                    for i in np.flatnonzero(np.asarray(atom_array.is_motif_atom_with_fixed_coord, dtype=bool)):
-                        key = (str(atom_array.chain_id[i]), int(atom_array.res_id[i]), str(chemical_names[i]))
+                    for i in np.flatnonzero(
+                        np.asarray(
+                            atom_array.is_motif_atom_with_fixed_coord, dtype=bool
+                        )
+                    ):
+                        key = (
+                            str(atom_array.chain_id[i]),
+                            int(atom_array.res_id[i]),
+                            str(chemical_names[i]),
+                        )
                         if key in atom_lookup:
-                            raise ValueError("Duplicate fixed chemical atom identity after transforms")
+                            raise ValueError(
+                                "Duplicate fixed chemical atom identity after transforms"
+                            )
                         atom_lookup[key] = i
                     try:
-                        transport_indices = np.asarray([atom_lookup[(r["chain_id"], r["residue_number"], r["atom_name"])]
-                                                        for r in transport["fixed_atoms"]], dtype=np.int64)
+                        transport_indices = np.asarray(
+                            [
+                                atom_lookup[
+                                    (r["chain_id"], r["residue_number"], r["atom_name"])
+                                ]
+                                for r in transport["fixed_atoms"]
+                            ],
+                            dtype=np.int64,
+                        )
                     except KeyError as error:
-                        raise ValueError("Reference transport fixed atom identity is missing after transforms") from error
-                    selected_fixed = np.flatnonzero(np.asarray(atom_array.is_motif_atom_with_fixed_coord, dtype=bool))
-                    if not np.array_equal(np.sort(transport_indices), selected_fixed) or np.any(
-                        np.linalg.norm(atom_array.coord[transport_indices]-np.asarray([r["coordinate"] for r in transport["fixed_atoms"]]), axis=-1)
-                        > contract["limits"]["fixed_ca_tolerance"]):
-                        raise ValueError("Reference transport fixed atom binding changed during transforms")
-                    data["feats"]["mosaic_transport_fixed_atom_indices"] = torch.from_numpy(transport_indices)
+                        raise ValueError(
+                            "Reference transport fixed atom identity is missing after transforms"
+                        ) from error
+                    selected_fixed = np.flatnonzero(
+                        np.asarray(
+                            atom_array.is_motif_atom_with_fixed_coord, dtype=bool
+                        )
+                    )
+                    if not np.array_equal(
+                        np.sort(transport_indices), selected_fixed
+                    ) or np.any(
+                        np.linalg.norm(
+                            atom_array.coord[transport_indices]
+                            - np.asarray(
+                                [r["coordinate"] for r in transport["fixed_atoms"]]
+                            ),
+                            axis=-1,
+                        )
+                        > contract["limits"]["fixed_ca_tolerance"]
+                    ):
+                        raise ValueError(
+                            "Reference transport fixed atom binding changed during transforms"
+                        )
+                    data["feats"]["mosaic_transport_fixed_atom_indices"] = (
+                        torch.from_numpy(transport_indices)
+                    )
 
         return data
 

@@ -153,8 +153,7 @@ def _joint_component_patterns(
     if not component_ids:
         return ()
     index_by_component = {
-        component_id: index
-        for index, component_id in enumerate(component_ids)
+        component_id: index for index, component_id in enumerate(component_ids)
     }
     patterns: list[tuple[float, ...]] = []
     seen: set[tuple[float, ...]] = set()
@@ -164,28 +163,26 @@ def _joint_component_patterns(
             return
         first_nonzero = next(value for value in pattern if value != 0.0)
         canonical = (
-            pattern
-            if first_nonzero > 0.0
-            else tuple(-value for value in pattern)
+            pattern if first_nonzero > 0.0 else tuple(-value for value in pattern)
         )
         if canonical not in seen:
             seen.add(canonical)
             patterns.append(canonical)
 
     add(tuple(1.0 for _ in component_ids))
-    add(tuple(
-        1.0 if index % 2 == 0 else -1.0
-        for index in range(len(component_ids))
-    ))
+    add(tuple(1.0 if index % 2 == 0 else -1.0 for index in range(len(component_ids))))
 
     connected_pairs = {
-        tuple(sorted((
-            connection.from_endpoint.component,
-            connection.to_endpoint.component,
-        )))
+        tuple(
+            sorted(
+                (
+                    connection.from_endpoint.component,
+                    connection.to_endpoint.component,
+                )
+            )
+        )
         for connection in design.connections
-        if connection.from_endpoint.component
-        != connection.to_endpoint.component
+        if connection.from_endpoint.component != connection.to_endpoint.component
         and connection.from_endpoint.component in index_by_component
         and connection.to_endpoint.component in index_by_component
     }
@@ -244,9 +241,7 @@ def _selected_component_center(
         for atom in atoms
         if any(
             atom.chain_id == segment.chain_id
-            and segment.residue_start
-            <= atom.residue_number
-            <= segment.residue_end
+            and segment.residue_start <= atom.residue_number <= segment.residue_end
             for segment in ranges
         )
         and not (
@@ -255,9 +250,7 @@ def _selected_component_center(
         )
     ]
     if not coordinates:
-        raise ValueError(
-            f"Assembly component {component_id!r} selects no heavy atoms"
-        )
+        raise ValueError(f"Assembly component {component_id!r} selects no heavy atoms")
     return np.asarray(coordinates, dtype=np.float64).mean(axis=0)
 
 
@@ -299,17 +292,14 @@ def _starting_poses(design: UserDesignSpec) -> dict[str, ComponentPose]:
                 )
             )
             poses[component_id] = ComponentPose(
-                radius=(declared.radius.minimum + declared.radius.maximum)
-                / 2.0,
+                radius=(declared.radius.minimum + declared.radius.maximum) / 2.0,
                 azimuth_deg=azimuth,
                 axial_offset=(
-                    declared.axial_offset.minimum
-                    + declared.axial_offset.maximum
+                    declared.axial_offset.minimum + declared.axial_offset.maximum
                 )
                 / 2.0,
                 rotation_deg=tuple(
-                    float(value)
-                    for value in declared.orientation.rotation_deg
+                    float(value) for value in declared.orientation.rotation_deg
                 ),
             )
             continue
@@ -426,9 +416,7 @@ def initialize_global_seed_layout(
             dtype=np.float64,
         )
         if coordinates.size == 0:
-            raise ValueError(
-                f"Component {component_id!r} selects no heavy atoms"
-            )
+            raise ValueError(f"Component {component_id!r} selects no heavy atoms")
         center = coordinates.mean(axis=0)
         component_extents[component_id] = float(
             np.linalg.norm(coordinates - center, axis=1).max()
@@ -446,9 +434,7 @@ def initialize_global_seed_layout(
             # Equal-area angular spacing for N points on a sphere is roughly
             # sqrt(4*pi/N).  Convert that angle to a chord length rather than
             # pretending a polyhedral orbit is one planar ring.
-            angular_spacing = math.sqrt(
-                4.0 * math.pi / max(physical_slots, 2)
-            )
+            angular_spacing = math.sqrt(4.0 * math.pi / max(physical_slots, 2))
             base_radius = target_chord / (
                 2.0 * math.sin(min(math.pi, angular_spacing) / 2.0)
             )
@@ -457,16 +443,12 @@ def initialize_global_seed_layout(
                 2.0 * math.sin(math.pi / max(physical_slots, 2))
             )
         base_radius = min(120.0, max(12.0, base_radius))
-        base_radius *= compile_design_preferences(
-            design
-        ).initial_radius_scale
+        base_radius *= compile_design_preferences(design).initial_radius_scale
 
     golden = 0.6180339887498949
     radius_fraction = ((sample_index * golden) % 1.0) - 0.5
     radius = base_radius * (1.0 + 0.4 * radius_fraction)
-    asu_angle = (
-        360.0 / cyclic_order if cyclic_or_dihedral else 360.0
-    )
+    asu_angle = 360.0 / cyclic_order if cyclic_or_dihedral else 360.0
     slot_angle = asu_angle / len(component_ids)
     phase = (((sample_index + 1) * golden) % 1.0 - 0.5) * slot_angle
     tilt_levels = (-24.0, -12.0, 0.0, 12.0, 24.0)
@@ -478,42 +460,26 @@ def initialize_global_seed_layout(
             # The half-slot offset avoids all named symmetry axes, which
             # would otherwise collapse a nominal full orbit onto a stabilizer
             # orbit before the compiler can evaluate it.
-            direction_index = (
-                sample_index * len(component_ids) + component_index
-            )
-            z_fraction = (
-                ((direction_index + 0.5) * golden) % 1.0
-            )
+            direction_index = sample_index * len(component_ids) + component_index
+            z_fraction = ((direction_index + 0.5) * golden) % 1.0
             z_fraction = min(0.95, max(0.05, z_fraction))
             unit_z = 2.0 * z_fraction - 1.0
-            azimuth = (
-                360.0 * (((direction_index + 1) * golden) % 1.0)
-            )
+            azimuth = 360.0 * (((direction_index + 1) * golden) % 1.0)
             total_radius = radius
-            radial_radius = total_radius * math.sqrt(
-                max(0.0, 1.0 - unit_z * unit_z)
-            )
+            radial_radius = total_radius * math.sqrt(max(0.0, 1.0 - unit_z * unit_z))
             axial = total_radius * unit_z
         else:
             azimuth = component_index * slot_angle + phase
             radial_radius = radius
-            axial_scale = min(
-                8.0, component_extents[component_id] * 0.35
-            )
-            axial = (
-                ((sample_index + component_index) % 3) - 1
-            ) * axial_scale
+            axial_scale = min(8.0, component_extents[component_id] * 0.35)
+            axial = (((sample_index + component_index) % 3) - 1) * axial_scale
         angle = math.radians(azimuth)
         radial_direction = tuple(
             float(value)
             for value in math.cos(angle) * radial_x + math.sin(angle) * radial_y
         )
-        tilt = tilt_levels[
-            (sample_index + 2 * component_index) % len(tilt_levels)
-        ]
-        roll = (
-            ((sample_index * 137 + component_index * 71) % 360) - 180
-        )
+        tilt = tilt_levels[(sample_index + 2 * component_index) % len(tilt_levels)]
+        roll = ((sample_index * 137 + component_index * 71) % 360) - 180
         if is_dihedral and abs(axial) <= 1e-8:
             # A point in the dihedral equatorial plane may lie on a C2
             # stabilizer and collapse the reflected coset onto the cyclic
@@ -564,9 +530,7 @@ def _design_with_poses(
                 maximum=pose.axial_offset,
             ),
             radial_direction=tuple(float(value) for value in radial),
-            orientation=UserFixedOrientationSpec(
-                rotation_deg=pose.rotation_deg
-            ),
+            orientation=UserFixedOrientationSpec(rotation_deg=pose.rotation_deg),
             seed=design.sampling.seed,
         )
     sampling = design.sampling.model_copy(
@@ -636,12 +600,8 @@ def _evaluation_from_manifest(manifest: dict[str, Any]) -> PoseEvaluation:
     interfaces = validation["interfaces"]
     linkers = validation["scaffold_link_geometry"]
     objectives = validation["objectives"]
-    failed_interfaces = tuple(
-        interfaces.get("failed_required_edge_instances", ())
-    )
-    infeasible_links = tuple(
-        linkers.get("infeasible_link_instances", ())
-    )
+    failed_interfaces = tuple(interfaces.get("failed_required_edge_instances", ()))
+    infeasible_links = tuple(linkers.get("infeasible_link_instances", ()))
     hard_clashes = int(clashes["total_hard_clashes"])
     required_failures = int(objectives.get("required_failure_count", 0))
     link_reports = tuple(linkers.get("links", ()))
@@ -696,13 +656,9 @@ def _evaluation_from_manifest(manifest: dict[str, Any]) -> PoseEvaluation:
     maximum_tangent_angle = max(tangent_angles) if tangent_angles else None
     raw_minimum_distance = clashes.get("minimum_inter_group_distance")
     minimum_distance = (
-        float(raw_minimum_distance)
-        if raw_minimum_distance is not None
-        else None
+        float(raw_minimum_distance) if raw_minimum_distance is not None else None
     )
-    objective_penalty = float(
-        objectives.get("total_weighted_penalty", 0.0)
-    )
+    objective_penalty = float(objectives.get("total_weighted_penalty", 0.0))
     # A scaffold linker is generated as a flexible polymer.  Its endpoint
     # chord is therefore a useful routing heuristic, but it is not the path
     # the generated backbone is required to follow.  Treating every fixed
@@ -777,9 +733,7 @@ def evaluate_design_pose(design: UserDesignSpec) -> PoseEvaluation:
             base_directory=design.input.parent,
             strict_validation=False,
         )
-        manifest = json.loads(
-            outputs.manifest_path.read_text(encoding="utf-8")
-        )
+        manifest = json.loads(outputs.manifest_path.read_text(encoding="utf-8"))
     return _evaluation_from_manifest(manifest)
 
 
@@ -823,18 +777,27 @@ def _replace_pose_value(
 def _fixed_xyz_rotation(rotation_deg: tuple[float, float, float]) -> np.ndarray:
     x, y, z = np.radians(np.asarray(rotation_deg, dtype=np.float64))
     rx = np.asarray(
-        ((1.0, 0.0, 0.0), (0.0, math.cos(x), -math.sin(x)),
-         (0.0, math.sin(x), math.cos(x))),
+        (
+            (1.0, 0.0, 0.0),
+            (0.0, math.cos(x), -math.sin(x)),
+            (0.0, math.sin(x), math.cos(x)),
+        ),
         dtype=np.float64,
     )
     ry = np.asarray(
-        ((math.cos(y), 0.0, math.sin(y)), (0.0, 1.0, 0.0),
-         (-math.sin(y), 0.0, math.cos(y))),
+        (
+            (math.cos(y), 0.0, math.sin(y)),
+            (0.0, 1.0, 0.0),
+            (-math.sin(y), 0.0, math.cos(y)),
+        ),
         dtype=np.float64,
     )
     rz = np.asarray(
-        ((math.cos(z), -math.sin(z), 0.0),
-         (math.sin(z), math.cos(z), 0.0), (0.0, 0.0, 1.0)),
+        (
+            (math.cos(z), -math.sin(z), 0.0),
+            (math.sin(z), math.cos(z), 0.0),
+            (0.0, 0.0, 1.0),
+        ),
         dtype=np.float64,
     )
     return rz @ ry @ rx
@@ -864,9 +827,7 @@ def _pose_within_cumulative_bounds(
     start_rotation = _fixed_xyz_rotation(starting.rotation_deg)
     current_rotation = _fixed_xyz_rotation(pose.rotation_deg)
     relative = start_rotation.T @ current_rotation
-    cosine = float(
-        np.clip((np.trace(relative) - 1.0) / 2.0, -1.0, 1.0)
-    )
+    cosine = float(np.clip((np.trace(relative) - 1.0) / 2.0, -1.0, 1.0))
     rotation_distance = math.degrees(math.acos(cosine))
     return rotation_distance <= maximum_rotation_deg + 1e-9
 
@@ -925,9 +886,7 @@ def optimize_design_poses(
         joint_patterns = _joint_component_patterns(design, component_ids)
         for variable in variables:
             base_delta = (
-                rotation_delta
-                if variable in {"rx", "ry", "rz"}
-                else translation_delta
+                rotation_delta if variable in {"rx", "ry", "rz"} else translation_delta
             )
             for pattern in joint_patterns:
                 for direction in (-1.0, 1.0):
@@ -987,9 +946,7 @@ def optimize_design_poses(
                                 "variable": variable,
                                 "delta": direction * base_delta,
                                 "pattern": list(pattern),
-                                "evaluation": (
-                                    current_evaluation.to_dict()
-                                ),
+                                "evaluation": (current_evaluation.to_dict()),
                             }
                         )
         for component_id in component_ids:
@@ -1000,43 +957,28 @@ def optimize_design_poses(
                     delta = translation_delta
                     lower = max(
                         0.0,
-                        starting[component_id].radius
-                        - maximum_translation,
+                        starting[component_id].radius - maximum_translation,
                     )
-                    upper = (
-                        starting[component_id].radius
-                        + maximum_translation
-                    )
+                    upper = starting[component_id].radius + maximum_translation
                 elif variable == "azimuth":
                     current_value = pose.azimuth_deg
                     # Arc length at the current radius is approximately the
                     # translational trust region used for radial/axial moves.
-                    delta = math.degrees(
-                        translation_delta / max(pose.radius, 1.0)
-                    )
+                    delta = math.degrees(translation_delta / max(pose.radius, 1.0))
                     angular_bound = math.degrees(
-                        maximum_translation / max(
+                        maximum_translation
+                        / max(
                             starting[component_id].radius,
                             1.0,
                         )
                     )
-                    lower = (
-                        starting[component_id].azimuth_deg - angular_bound
-                    )
-                    upper = (
-                        starting[component_id].azimuth_deg + angular_bound
-                    )
+                    lower = starting[component_id].azimuth_deg - angular_bound
+                    upper = starting[component_id].azimuth_deg + angular_bound
                 elif variable == "axial":
                     current_value = pose.axial_offset
                     delta = translation_delta
-                    lower = (
-                        starting[component_id].axial_offset
-                        - maximum_translation
-                    )
-                    upper = (
-                        starting[component_id].axial_offset
-                        + maximum_translation
-                    )
+                    lower = starting[component_id].axial_offset - maximum_translation
+                    upper = starting[component_id].axial_offset + maximum_translation
                 else:
                     index = {"rx": 0, "ry": 1, "rz": 2}[variable]
                     current_value = pose.rotation_deg[index]
@@ -1099,8 +1041,12 @@ def optimize_design_poses(
                     continue
                 best = min(trial_records, key=lambda item: item[0])
                 if best[0] < current_evaluation.score:
-                    _, applied_delta, current_poses, current_design, (
-                        current_evaluation
+                    (
+                        _,
+                        applied_delta,
+                        current_poses,
+                        current_design,
+                        (current_evaluation),
                     ) = best
                     accepted_updates += 1
                     level_changed = True
@@ -1142,19 +1088,14 @@ def optimize_candidate_subset(
     if top_count < 1:
         raise ValueError("pose optimization top_count must be positive")
     materialized = list(candidates)
-    initial: list[
-        tuple[tuple[float, ...], int, PoseEvaluation]
-    ] = []
+    initial: list[tuple[tuple[float, ...], int, PoseEvaluation]] = []
     for index, (_, design, metadata) in enumerate(materialized):
         if metadata.get("preflight_failures"):
             continue
         evaluation = evaluate_design_pose(design)
         initial.append((evaluation.score, index, evaluation))
     selected_indices = {
-        index
-        for _, index, _ in sorted(initial, key=lambda item: item[0])[
-            :top_count
-        ]
+        index for _, index, _ in sorted(initial, key=lambda item: item[0])[:top_count]
     }
     output: list[tuple[str, UserDesignSpec, dict[str, Any]]] = []
     for index, (candidate_id, design, metadata) in enumerate(materialized):
@@ -1189,8 +1130,7 @@ def optimize_candidate_subset(
         }
         if not result.converged:
             existing_failures = tuple(
-                str(value)
-                for value in updated_metadata.get("preflight_failures", ())
+                str(value) for value in updated_metadata.get("preflight_failures", ())
             )
             final = result.final_evaluation
             updated_metadata["preflight_failures"] = [

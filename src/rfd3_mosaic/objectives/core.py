@@ -76,8 +76,7 @@ def evaluate_objective(
 ) -> ObjectiveEvaluation:
     if spec.metric not in metrics:
         raise KeyError(
-            f"Objective {objective_id!r} requires missing metric "
-            f"{spec.metric!r}"
+            f"Objective {objective_id!r} requires missing metric " f"{spec.metric!r}"
         )
     value = float(metrics[spec.metric])
     if not isfinite(value):

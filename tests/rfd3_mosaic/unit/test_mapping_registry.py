@@ -15,10 +15,7 @@ from rfd3_mosaic.provenance import (
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-LHD101_CONFIG = (
-    REPOSITORY_ROOT
-    / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
-)
+LHD101_CONFIG = REPOSITORY_ROOT / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
 
 
 def make_registry() -> MappingRegistry:
@@ -87,9 +84,7 @@ class MappingRegistryTestCase(unittest.TestCase):
     def test_registry_json_round_trip(self) -> None:
         registry = make_registry()
 
-        restored = MappingRegistry.model_validate_json(
-            registry.model_dump_json()
-        )
+        restored = MappingRegistry.model_validate_json(registry.model_dump_json())
 
         self.assertEqual(restored, registry)
 
@@ -102,9 +97,7 @@ class MappingRegistryTestCase(unittest.TestCase):
             atom_indices=(0, 1, 2, 3),
         )
 
-        updated = registry.with_rfd3_mappings(
-            {"left@primary_orbit[0]": mapping}
-        )
+        updated = registry.with_rfd3_mappings({"left@primary_orbit[0]": mapping})
 
         self.assertEqual(
             updated.rfd3_indices("left@primary_orbit[0]"),

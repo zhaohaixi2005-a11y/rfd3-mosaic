@@ -34,7 +34,8 @@ def validate_result_artifacts(result_json: Path, *, allow_pdb: bool = True) -> P
         raise ValueError("Result metadata must be a JSON object")
     suffixes = (".cif.gz", ".cif", ".pdb") if allow_pdb else (".cif.gz", ".cif")
     structures = [
-        path for suffix in suffixes
+        path
+        for suffix in suffixes
         if (path := result_json.with_suffix(suffix)).is_file()
     ]
     if len(structures) != 1:
@@ -202,7 +203,12 @@ def generation_completeness(
     return {
         "complete": len(result_jsons) == requested
         and not (
-            missing or duplicates or unexpected or ledger_incomplete or ledger_errors or artifact_errors
+            missing
+            or duplicates
+            or unexpected
+            or ledger_incomplete
+            or ledger_errors
+            or artifact_errors
         ),
         "identity_verified": bool(expected),
         "source": source,
@@ -277,13 +283,17 @@ def run_result_audits(
         )
     report_root.mkdir(parents=True, exist_ok=True)
     before = audit_evidence(
-        compiled_input=input_path, result_json=result_path, reports=(),
+        compiled_input=input_path,
+        result_json=result_path,
+        reports=(),
         semantic_audits=semantic_audits,
     )
     # Stage the entire pass in a fresh directory.  Report existence then
     # proves this invocation wrote it, and an interrupted re-audit preserves
     # the previous complete report set instead of mixing two generations.
-    with tempfile.TemporaryDirectory(prefix=".audit-pass-", dir=report_root) as temporary:
+    with tempfile.TemporaryDirectory(
+        prefix=".audit-pass-", dir=report_root
+    ) as temporary:
         staged = _run_result_audits_staged(
             root=root,
             input_path=input_path,
@@ -296,14 +306,19 @@ def run_result_audits(
         for report in staged.reports:
             payload = json.loads(report.read_text(encoding="utf-8"))
             if not isinstance(payload, dict) or type(payload.get("passed")) is not bool:
-                raise ValueError(f"Audit report lacks a boolean passed verdict: {report.name}")
+                raise ValueError(
+                    f"Audit report lacks a boolean passed verdict: {report.name}"
+                )
         evidence = audit_evidence(
-            compiled_input=input_path, result_json=result_path,
+            compiled_input=input_path,
+            result_json=result_path,
             reports=staged.reports,
             semantic_audits=semantic_audits,
         )
         if {**evidence, "reports": {}} != before:
-            raise RuntimeError("Audit input or result changed while the audits were running")
+            raise RuntimeError(
+                "Audit input or result changed while the audits were running"
+            )
         binding = Path(temporary) / BINDING_NAME
         binding.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
         for path in staged.reports:
@@ -323,9 +338,14 @@ def run_result_audits(
 
 
 def _run_result_audits_staged(
-    *, root: Path, input_path: Path, result_path: Path,
-    semantic_audits: tuple[CompiledAudit, ...], report_root: Path,
-    python: str, command_runner: CommandRunner,
+    *,
+    root: Path,
+    input_path: Path,
+    result_path: Path,
+    semantic_audits: tuple[CompiledAudit, ...],
+    report_root: Path,
+    python: str,
+    command_runner: CommandRunner,
 ) -> ResultAuditOutcome:
     trajectory = report_root / "mobility_trajectory.json"
     has_trajectory = write_mobility_trajectory(

@@ -7,12 +7,7 @@ from pathlib import Path
 from types import ModuleType
 from unittest.mock import patch
 
-SCRIPT = (
-    Path(__file__).parents[3]
-    / "scripts"
-    / "rfd3_mosaic"
-    / "load_cif_ensemble.py"
-)
+SCRIPT = Path(__file__).parents[3] / "scripts" / "rfd3_mosaic" / "load_cif_ensemble.py"
 
 
 class _FakeCmd:

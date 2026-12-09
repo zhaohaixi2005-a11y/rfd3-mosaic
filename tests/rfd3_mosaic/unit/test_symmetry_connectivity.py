@@ -12,9 +12,7 @@ class SymmetryConnectivityTestCase(unittest.TestCase):
     def test_c_d_and_polyhedral_groups_get_complete_generators(self) -> None:
         for symmetry_id in ("C3", "C7", "D3", "D5", "T", "O", "I"):
             with self.subTest(symmetry=symmetry_id):
-                registry = build_transform_registry(
-                    finite_symmetry_spec(symmetry_id)
-                )
+                registry = build_transform_registry(finite_symmetry_spec(symmetry_id))
                 relations = minimal_group_relations(symmetry_id)
 
                 self.assertLessEqual(len(relations), 3)

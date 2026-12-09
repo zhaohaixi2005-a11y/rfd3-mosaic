@@ -90,15 +90,10 @@ def _residue_atoms(
 
 
 def _motif(chain: str, offset: np.ndarray) -> list[SimpleNamespace]:
-    first = np.asarray(
-        [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]]
-    )
-    second = np.asarray(
-        [[2.0, 1.0, 0.0], [2.0, 2.0, 0.0], [3.0, 2.0, 1.0]]
-    )
-    return (
-        _residue_atoms(chain, 1, "ALA", first + offset)
-        + _residue_atoms(chain, 2, "GLY", second + offset)
+    first = np.asarray([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]])
+    second = np.asarray([[2.0, 1.0, 0.0], [2.0, 2.0, 0.0], [3.0, 2.0, 1.0]])
+    return _residue_atoms(chain, 1, "ALA", first + offset) + _residue_atoms(
+        chain, 2, "GLY", second + offset
     )
 
 
@@ -121,9 +116,7 @@ class PymolCifAlignmentTestCase(unittest.TestCase):
         self,
     ) -> None:
         translation = np.asarray([5.0, -2.0, 1.0])
-        reference = _motif("X", np.zeros(3)) + _motif(
-            "Y", np.asarray([10.0, 0.0, 0.0])
-        )
+        reference = _motif("X", np.zeros(3)) + _motif("Y", np.asarray([10.0, 0.0, 0.0]))
         design = []
         for chain, offset in (
             ("A", np.zeros(3)),
@@ -134,9 +127,7 @@ class PymolCifAlignmentTestCase(unittest.TestCase):
                     chain,
                     1,
                     "SER",
-                    np.asarray(
-                        [[-4.0, 0.0, 0.0], [-3.0, 0.0, 0.0], [-3.0, 1.0, 0.0]]
-                    )
+                    np.asarray([[-4.0, 0.0, 0.0], [-3.0, 0.0, 0.0], [-3.0, 1.0, 0.0]])
                     + offset,
                 )
             )
@@ -148,9 +139,7 @@ class PymolCifAlignmentTestCase(unittest.TestCase):
                     chain,
                     4,
                     "THR",
-                    np.asarray(
-                        [[4.0, 2.0, 0.0], [5.0, 2.0, 0.0], [5.0, 3.0, 0.0]]
-                    )
+                    np.asarray([[4.0, 2.0, 0.0], [5.0, 2.0, 0.0], [5.0, 3.0, 0.0]])
                     + offset,
                 )
             )

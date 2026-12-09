@@ -69,16 +69,12 @@ def plan_date_reorganization(root: str | Path) -> dict[str, Any]:
         state = str(record.get("state") or "unknown")
         source_value = record.get("run_directory")
         source = (
-            Path(str(source_value)).expanduser().resolve()
-            if source_value
-            else None
+            Path(str(source_value)).expanduser().resolve() if source_value else None
         )
         timestamp = record.get("created_at") or record.get("updated_at")
         try:
             run_day = (
-                utc_run_day(timestamp)
-                if timestamp is not None
-                else "unknown-date"
+                utc_run_day(timestamp) if timestamp is not None else "unknown-date"
             )
         except ValueError:
             run_day = "unknown-date"
@@ -152,9 +148,7 @@ def plan_date_reorganization(root: str | Path) -> dict[str, Any]:
                     str(submission) if submission is not None else None
                 ),
                 "submission_target": (
-                    str(submission_target)
-                    if submission_target is not None
-                    else None
+                    str(submission_target) if submission_target is not None else None
                 ),
                 "ready": ready,
                 "reason": reason,
@@ -212,14 +206,10 @@ def apply_date_reorganization(root: str | Path) -> dict[str, Any]:
         source = Path(entry["source"])
         target = Path(entry["target"])
         submission_source = (
-            Path(entry["submission_source"])
-            if entry["submission_source"]
-            else None
+            Path(entry["submission_source"]) if entry["submission_source"] else None
         )
         submission_target = (
-            Path(entry["submission_target"])
-            if entry["submission_target"]
-            else None
+            Path(entry["submission_target"]) if entry["submission_target"] else None
         )
         moved_run = False
         moved_submission = False

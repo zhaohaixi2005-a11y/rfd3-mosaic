@@ -96,9 +96,7 @@ def _instances(
         links.pop("unit_3")
     if internal_side_links:
         if not multi_fragment_sides:
-            raise ValueError(
-                "internal_side_links require multi_fragment_sides"
-            )
+            raise ValueError("internal_side_links require multi_fragment_sides")
         for copy_index in range(1, 4):
             links[f"left_internal_{copy_index}"] = _link(
                 f"left_internal_{copy_index}",
@@ -136,12 +134,8 @@ def _multi_interface_units():
         fragments[right_fragment] = SimpleNamespace(id=right_fragment)
         left_port = f"{interface_id}_left"
         right_port = f"{interface_id}_right"
-        ports[left_port] = SimpleNamespace(
-            fragment_instance_ids=(left_fragment,)
-        )
-        ports[right_port] = SimpleNamespace(
-            fragment_instance_ids=(right_fragment,)
-        )
+        ports[left_port] = SimpleNamespace(fragment_instance_ids=(left_fragment,))
+        ports[right_port] = SimpleNamespace(fragment_instance_ids=(right_fragment,))
         interfaces[interface_id] = _edge(
             interface_id,
             left_port,
@@ -223,16 +217,11 @@ class InterleavedInterfaceSeedTopologyTestCase(unittest.TestCase):
         self.assertEqual(report.status, "invalid_interface_unit_graph")
         self.assertFalse(report.is_closed_alternating_cycle)
         self.assertTrue(
-            any(
-                "one supplied interface seed" in item
-                for item in report.violations
-            )
+            any("one supplied interface seed" in item for item in report.violations)
         )
 
     def test_one_unit_may_combine_three_different_interfaces(self) -> None:
-        report = analyze_interleaved_interface_seed_topology(
-            _multi_interface_units()
-        )
+        report = analyze_interleaved_interface_seed_topology(_multi_interface_units())
 
         self.assertEqual(report.status, "valid_interface_unit_graph")
         self.assertFalse(report.is_closed_alternating_cycle)

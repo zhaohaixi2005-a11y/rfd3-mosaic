@@ -149,8 +149,7 @@ def _evaluate_relation(
     if isinstance(relation, DistanceGeometry):
         observed = float(
             np.linalg.norm(
-                coordinates[relation.atoms[0]]
-                - coordinates[relation.atoms[1]]
+                coordinates[relation.atoms[0]] - coordinates[relation.atoms[1]]
             )
         )
         error = abs(observed - relation.target)
@@ -169,36 +168,24 @@ def _evaluate_relation(
             relation.kind,
             observed={"angle_deg": observed},
             errors={"absolute_angle_error_deg": error},
-            violations=(
-                _normalized_violation(error, relation.tolerance_deg),
-            ),
+            violations=(_normalized_violation(error, relation.tolerance_deg),),
         )
     if isinstance(relation, DihedralGeometry):
-        observed = _dihedral_deg(
-            *(coordinates[item] for item in relation.atoms)
-        )
+        observed = _dihedral_deg(*(coordinates[item] for item in relation.atoms))
         error = _periodic_error_deg(observed, relation.target_deg)
         return _result(
             relation.id,
             relation.kind,
             observed={"dihedral_deg": observed},
             errors={"periodic_dihedral_error_deg": error},
-            violations=(
-                _normalized_violation(error, relation.tolerance_deg),
-            ),
+            violations=(_normalized_violation(error, relation.tolerance_deg),),
         )
     if isinstance(relation, ChiralityGeometry):
-        center, first, second, third = (
-            coordinates[item] for item in relation.atoms
-        )
+        center, first, second, third = (coordinates[item] for item in relation.atoms)
         volume = float(
             np.dot(first - center, np.cross(second - center, third - center))
         )
-        signed = (
-            volume
-            if relation.sign == ChiralitySign.POSITIVE
-            else -volume
-        )
+        signed = volume if relation.sign == ChiralitySign.POSITIVE else -volume
         violation = max(relation.minimum_abs_volume - signed, 0.0)
         normalized = violation / max(relation.minimum_abs_volume, 1.0)
         return _result(
@@ -210,10 +197,7 @@ def _evaluate_relation(
         )
     if isinstance(relation, RelativePoseGeometry):
         first, second = relation.fragments
-        if (
-            first not in fragment_transforms
-            or second not in fragment_transforms
-        ):
+        if first not in fragment_transforms or second not in fragment_transforms:
             raise ValueError(
                 f"Relative-pose relation {relation.id!r} requires bound "
                 f"frames for fragments {first!r} and {second!r}"
@@ -250,9 +234,7 @@ def _evaluate_relation(
         center = coordinates[relation.center]
         ligands = [coordinates[item] for item in relation.ligands]
         distances = [float(np.linalg.norm(item - center)) for item in ligands]
-        distance_errors = [
-            abs(item - relation.distance_target) for item in distances
-        ]
+        distance_errors = [abs(item - relation.distance_target) for item in distances]
         observed_angles: list[float] = []
         angle_errors: list[float] = []
         ideal_angles = _ideal_coordination_angles(relation.shape)

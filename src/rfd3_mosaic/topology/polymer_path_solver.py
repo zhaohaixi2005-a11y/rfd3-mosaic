@@ -93,8 +93,7 @@ def _validate_hyperedges(
     ordered = tuple(sorted(seeds, key=lambda seed: seed.seed_id))
     if len(ordered) < 2:
         raise ValueError(
-            "Polymer hyperedge-cover search requires at least two "
-            "interface seeds"
+            "Polymer hyperedge-cover search requires at least two " "interface seeds"
         )
     seed_ids = [seed.seed_id for seed in ordered]
     if any(not seed_id for seed_id in seed_ids):
@@ -152,11 +151,7 @@ def enumerate_polymer_hyperedge_covers(
             "Polymer hyperedge-cover search requires an even total number "
             f"of participant sides, observed {total_side_count}"
         )
-    owner = {
-        side_id: seed.seed_id
-        for seed in ordered
-        for side_id in seed.side_ids
-    }
+    owner = {side_id: seed.seed_id for seed in ordered for side_id in seed.side_ids}
     all_sides = tuple(sorted(owner))
     matchings: list[tuple[tuple[str, str], ...]] = []
 
@@ -190,8 +185,7 @@ def enumerate_polymer_hyperedge_covers(
         PolymerHyperedgeCoverHypothesis(
             canonical_key=matching,
             ordered_links=tuple(
-                DirectedPolymerLink(source, target)
-                for source, target in matching
+                DirectedPolymerLink(source, target) for source, target in matching
             ),
         )
         for matching in sorted(set(matchings))
@@ -225,15 +219,12 @@ def enumerate_polymer_unit_path_covers(
     if minimum_faces_per_unit < 2:
         raise ValueError("minimum_faces_per_unit must be at least two")
     if maximum_faces_per_unit < minimum_faces_per_unit:
-        raise ValueError(
-            "maximum_faces_per_unit cannot be smaller than minimum"
-        )
+        raise ValueError("maximum_faces_per_unit cannot be smaller than minimum")
     ordered = _validate_hyperedges(seeds)
     side_count = sum(len(seed.side_ids) for seed in ordered)
     minimum_units = max(
         max(len(seed.side_ids) for seed in ordered),
-        (side_count + maximum_faces_per_unit - 1)
-        // maximum_faces_per_unit,
+        (side_count + maximum_faces_per_unit - 1) // maximum_faces_per_unit,
     )
     maximum_units = min(
         side_count // minimum_faces_per_unit,
@@ -284,16 +275,13 @@ def enumerate_polymer_unit_path_covers(
                     bins[unit_index].append(side_id)
             sizes = tuple(len(values) for values in bins)
             if any(
-                size < minimum_faces_per_unit
-                or size > maximum_faces_per_unit
+                size < minimum_faces_per_unit or size > maximum_faces_per_unit
                 for size in sizes
             ):
                 continue
             if require_equal_unit_sizes and len(set(sizes)) != 1:
                 continue
-            unit_partitions.add(
-                tuple(sorted(tuple(sorted(values)) for values in bins))
-            )
+            unit_partitions.add(tuple(sorted(tuple(sorted(values)) for values in bins)))
             if len(unit_partitions) >= per_unit_count_limit:
                 partition_search_complete = False
                 break
@@ -312,8 +300,7 @@ def enumerate_polymer_unit_path_covers(
         unit_hypothesis_count = 0
         unit_budget_exhausted = False
         for partition in sorted(
-            partition for partition in partitions
-            if len(partition) == unit_count
+            partition for partition in partitions if len(partition) == unit_count
         ):
             ordering_options = [
                 tuple(
@@ -361,9 +348,7 @@ def enumerate_polymer_unit_path_covers(
             unit_count=hypothesis.unit_count,
             search_complete=search_complete,
         )
-        for hypothesis in (
-            hypotheses[key] for key in sorted(hypotheses)
-        )
+        for hypothesis in (hypotheses[key] for key in sorted(hypotheses))
     )
 
 
@@ -382,8 +367,7 @@ def _validate_seeds(
     )
     if len(ordered) < 2:
         raise ValueError(
-            "Polymer path-cover search requires at least two binary "
-            "interface seeds"
+            "Polymer path-cover search requires at least two binary " "interface seeds"
         )
 
     seed_ids = [seed.seed_id for seed in ordered]
@@ -419,8 +403,7 @@ def _rotations(
     traversal: tuple[tuple[str, str, str], ...],
 ) -> tuple[tuple[tuple[str, str, str], ...], ...]:
     return tuple(
-        traversal[offset:] + traversal[:offset]
-        for offset in range(len(traversal))
+        traversal[offset:] + traversal[:offset] for offset in range(len(traversal))
     )
 
 

@@ -26,8 +26,7 @@ class FragmentPlacement:
 def _parse_component(component: str) -> tuple[str, int]:
     cursor = 0
     while cursor < len(component) and not (
-        component[cursor].isdigit()
-        or component[cursor] in {"+", "-"}
+        component[cursor].isdigit() or component[cursor] in {"+", "-"}
     ):
         cursor += 1
     if cursor == 0 or cursor == len(component):
@@ -41,9 +40,7 @@ def infer_fragment_placements(
 ) -> dict[str, FragmentPlacement]:
     """Map source fragment residue numbers to generated ASU residue numbers."""
 
-    residue_records: dict[
-        tuple[str, str, int], tuple[int, str, int]
-    ] = {}
+    residue_records: dict[tuple[str, str, int], tuple[int, str, int]] = {}
     for record in mapping.get("atom_mappings", []):
         source = record["source"]
         compiled = record["compiled"]
@@ -55,9 +52,7 @@ def infer_fragment_placements(
         if destination is None:
             continue
         output_chain, output_residue = _parse_component(destination)
-        residue_records[
-            (fragment_id, compiled_chain, compiled_residue)
-        ] = (
+        residue_records[(fragment_id, compiled_chain, compiled_residue)] = (
             int(source["residue_number"]),
             output_chain,
             output_residue,
@@ -76,14 +71,10 @@ def infer_fragment_placements(
     for fragment_id, items in grouped.items():
         output_chains = {item[1] for item in items}
         if len(output_chains) != 1:
-            raise ValueError(
-                f"Fragment {fragment_id!r} maps to multiple ASU chains"
-            )
+            raise ValueError(f"Fragment {fragment_id!r} maps to multiple ASU chains")
         source_to_output = {item[0]: item[2] for item in items}
         if len(source_to_output) != len(items):
-            raise ValueError(
-                f"Fragment {fragment_id!r} has ambiguous residue mapping"
-            )
+            raise ValueError(f"Fragment {fragment_id!r} has ambiguous residue mapping")
         placements[fragment_id] = FragmentPlacement(
             fragment_id=fragment_id,
             asu_chain_id=next(iter(output_chains)),
@@ -133,14 +124,10 @@ def _kabsch_rmsd(
     covariance = moving_centered.T @ reference_centered
     left, _, right_t = np.linalg.svd(covariance)
     correction = np.eye(3)
-    correction[-1, -1] = (
-        -1.0 if np.linalg.det(left @ right_t) < 0.0 else 1.0
-    )
+    correction[-1, -1] = -1.0 if np.linalg.det(left @ right_t) < 0.0 else 1.0
     rotation = left @ correction @ right_t
     aligned = moving_centered @ rotation
-    return float(
-        np.sqrt(np.mean(np.sum((aligned - reference_centered) ** 2, axis=1)))
-    )
+    return float(np.sqrt(np.mean(np.sum((aligned - reference_centered) ** 2, axis=1))))
 
 
 def _paired_coordinates(
@@ -155,17 +142,11 @@ def _paired_coordinates(
     moving: list[np.ndarray] = []
     reference: list[np.ndarray] = []
     atom_names: list[str] = []
-    for (source_residue, atom_name), reference_atom in sorted(
-        reference_lookup.items()
-    ):
-        output_residue = placement.output_residues_by_source.get(
-            source_residue
-        )
+    for (source_residue, atom_name), reference_atom in sorted(reference_lookup.items()):
+        output_residue = placement.output_residues_by_source.get(source_residue)
         if output_residue is None:
             continue
-        output_atom = output_lookup.get(
-            (output_chain, output_residue, atom_name)
-        )
+        output_atom = output_lookup.get((output_chain, output_residue, atom_name))
         if output_atom is None:
             continue
         moving.append(np.asarray(output_atom.coordinate, dtype=float))
@@ -215,9 +196,7 @@ def _evaluate_pair(
     completeness = matched_atoms / expected_atoms if expected_atoms else 0.0
 
     ca_mask = np.asarray([name == "CA" for name in atom_names], dtype=bool)
-    all_atom_rmsd = _kabsch_rmsd(
-        output_coordinates, reference_coordinates
-    )
+    all_atom_rmsd = _kabsch_rmsd(output_coordinates, reference_coordinates)
     ca_rmsd = _kabsch_rmsd(
         output_coordinates[ca_mask],
         reference_coordinates[ca_mask],
@@ -240,19 +219,13 @@ def _evaluate_pair(
         np.logical_and(contact_mask, out_distances <= contact_cutoff).sum()
     )
     contact_retention = (
-        retained_contacts / reference_contacts
-        if reference_contacts
-        else 0.0
+        retained_contacts / reference_contacts if reference_contacts else 0.0
     )
     contact_distance_rmse = (
         float(
             np.sqrt(
                 np.mean(
-                    (
-                        out_distances[contact_mask]
-                        - ref_distances[contact_mask]
-                    )
-                    ** 2
+                    (out_distances[contact_mask] - ref_distances[contact_mask]) ** 2
                 )
             )
         )
@@ -293,9 +266,9 @@ def _minimum_cost_cross_chain_assignment(
         for right_index, right_chain in enumerate(chains):
             if left_chain == right_chain:
                 continue
-            costs[left_index, right_index] = pair_matrix[
-                (left_chain, right_chain)
-            ]["ca_rmsd"]
+            costs[left_index, right_index] = pair_matrix[(left_chain, right_chain)][
+                "ca_rmsd"
+            ]
 
     row_potential = np.zeros(chain_count + 1, dtype=float)
     column_potential = np.zeros(chain_count + 1, dtype=float)
@@ -328,8 +301,7 @@ def _minimum_cost_cross_chain_assignment(
                     next_column = candidate_column
             if not np.isfinite(delta):
                 raise ValueError(
-                    "No finite one-to-one cross-chain seed pairing is "
-                    "possible"
+                    "No finite one-to-one cross-chain seed pairing is " "possible"
                 )
             for candidate_column in range(chain_count + 1):
                 if used[candidate_column]:
@@ -388,9 +360,7 @@ def audit_two_fragment_seed(
     chain_residues: dict[str, set[int]] = {}
     for atom in output_atoms:
         if atom.record_type == "ATOM":
-            chain_residues.setdefault(atom.chain_id, set()).add(
-                atom.residue_number
-            )
+            chain_residues.setdefault(atom.chain_id, set()).add(atom.residue_number)
     chains = sorted(
         chain_id
         for chain_id, residues in chain_residues.items()
@@ -443,9 +413,7 @@ def audit_two_fragment_seed(
             "right": right_fragment_id,
         },
         "candidate_protomer_chains": chains,
-        "pairing_method": (
-            "minimum_total_ca_rmsd_one_to_one_cross_chain_hungarian"
-        ),
+        "pairing_method": ("minimum_total_ca_rmsd_one_to_one_cross_chain_hungarian"),
         "thresholds": {
             "contact_cutoff": contact_cutoff,
             "max_ca_rmsd": max_ca_rmsd,
@@ -457,9 +425,7 @@ def audit_two_fragment_seed(
             "seed_pairs": len(best_pairs),
             "passed_pairs": sum(pair["passed"] for pair in best_pairs),
             "maximum_ca_rmsd": max(pair["ca_rmsd"] for pair in best_pairs),
-            "maximum_all_atom_rmsd": max(
-                pair["all_atom_rmsd"] for pair in best_pairs
-            ),
+            "maximum_all_atom_rmsd": max(pair["all_atom_rmsd"] for pair in best_pairs),
             "minimum_contact_retention": min(
                 pair["contact_retention"] for pair in best_pairs
             ),
@@ -513,9 +479,7 @@ def audit_interface_seed_pairs(
         pair_fragments = {left_fragment_id, right_fragment_id}
         report = audit_two_fragment_seed(
             output_atoms=output_atoms,
-            references={
-                key: references[key] for key in pair_fragments
-            },
+            references={key: references[key] for key in pair_fragments},
             placements={key: placements[key] for key in pair_fragments},
             left_fragment_id=left_fragment_id,
             right_fragment_id=right_fragment_id,
@@ -541,37 +505,23 @@ def audit_interface_seed_pairs(
         for pair in report["seed_pairs"]
     ]
     candidate_chains = sorted(
-        {
-            chain
-            for report in reports
-            for chain in report["candidate_protomer_chains"]
-        }
+        {chain for report in reports for chain in report["candidate_protomer_chains"]}
     )
     return {
         "schema_version": 1,
         "audit": "rfd3_mosaic.multi_interface_seed_integrity",
         "passed": all(report["passed"] for report in reports),
-        "fragment_roles": [
-            report["fragment_roles"] for report in reports
-        ],
+        "fragment_roles": [report["fragment_roles"] for report in reports],
         "candidate_protomer_chains": candidate_chains,
-        "pairing_method": (
-            "per_interface_minimum_mean_ca_rmsd_one_to_one_cross_chain"
-        ),
+        "pairing_method": ("per_interface_minimum_mean_ca_rmsd_one_to_one_cross_chain"),
         "thresholds": reports[0]["thresholds"],
         "summary": {
             "interface_seeds": len(reports),
-            "passed_interface_seeds": sum(
-                report["passed"] for report in reports
-            ),
+            "passed_interface_seeds": sum(report["passed"] for report in reports),
             "seed_pairs": len(seed_pairs),
             "passed_pairs": sum(pair["passed"] for pair in seed_pairs),
-            "maximum_ca_rmsd": max(
-                pair["ca_rmsd"] for pair in seed_pairs
-            ),
-            "maximum_all_atom_rmsd": max(
-                pair["all_atom_rmsd"] for pair in seed_pairs
-            ),
+            "maximum_ca_rmsd": max(pair["ca_rmsd"] for pair in seed_pairs),
+            "maximum_all_atom_rmsd": max(pair["all_atom_rmsd"] for pair in seed_pairs),
             "minimum_contact_retention": min(
                 pair["contact_retention"] for pair in seed_pairs
             ),

@@ -29,7 +29,9 @@ def test_joint_task_and_chemical_status_is_strict_and_three_valued(
         "contract_passed": (
             True
             if contract_status == "met"
-            else False if contract_status == "flagged" else None
+            else False
+            if contract_status == "flagged"
+            else None
         ),
         "chemical_passed": chemical_passed,
     }

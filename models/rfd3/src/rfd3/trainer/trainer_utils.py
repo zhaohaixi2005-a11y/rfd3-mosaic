@@ -136,8 +136,11 @@ def _residue_slices(atom_array):
     chain = atom_array.chain_id
     number = atom_array.res_id
     insertion = np.char.strip(atom_array.ins_code.astype(str))
-    changed = ((chain[1:] != chain[:-1]) | (number[1:] != number[:-1])
-               | (insertion[1:] != insertion[:-1]))
+    changed = (
+        (chain[1:] != chain[:-1])
+        | (number[1:] != number[:-1])
+        | (insertion[1:] != insertion[:-1])
+    )
     starts = np.flatnonzero(np.concatenate([[True], changed]))
     ends = np.concatenate([starts[1:], [count]])
     return starts, ends

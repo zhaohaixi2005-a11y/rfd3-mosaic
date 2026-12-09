@@ -61,9 +61,7 @@ def _write_c3(path: Path) -> None:
             lines.append(_atom_line(serial, chain, residue, coordinate))
             serial += 1
             carbonyl = (coordinate[0] + 0.3, coordinate[1], coordinate[2])
-            lines.append(
-                _atom_line(serial, chain, residue, carbonyl, atom_name="C")
-            )
+            lines.append(_atom_line(serial, chain, residue, carbonyl, atom_name="C"))
             serial += 1
     lines.append("END\n")
     path.write_text("".join(lines), encoding="utf-8")
@@ -98,12 +96,8 @@ class BackboneComparisonTestCase(unittest.TestCase):
         )
         self.assertEqual(result["loop_percentage_median"], 2.0)
         self.assertEqual(result["longest_loop_median"], 2.0)
-        self.assertEqual(
-            result["author_carbonyl_c_radius_of_gyration_median"], 2.0
-        )
-        self.assertEqual(
-            result["stride_three_metric_approximation_count"], 1
-        )
+        self.assertEqual(result["author_carbonyl_c_radius_of_gyration_median"], 2.0)
+        self.assertEqual(result["stride_three_metric_approximation_count"], 1)
 
     def test_local_campaign_recovers_unique_run_from_frozen_design(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -327,9 +321,7 @@ class BackboneComparisonTestCase(unittest.TestCase):
         self.assertTrue(payload["summary"]["generation_complete"])
         self.assertEqual(payload["summary"]["worker_accepted_count"], 1)
         self.assertEqual(payload["summary"]["seed_preserved_count"], 1)
-        self.assertEqual(
-            payload["summary"]["packing_guidance_applicable_count"], 0
-        )
+        self.assertEqual(payload["summary"]["packing_guidance_applicable_count"], 0)
         self.assertIsNone(payload["summary"]["loop_percentage"])
         self.assertEqual(
             payload["records"][0]["paper_backbone_filter"],

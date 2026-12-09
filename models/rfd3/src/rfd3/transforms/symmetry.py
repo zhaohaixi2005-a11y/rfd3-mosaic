@@ -32,13 +32,9 @@ class AddSymmetryFeats(Transform):
 
     def forward(self, data):
         atom_array = data["atom_array"]
-        annotation_categories = set(
-            atom_array.get_annotation_categories()
-        )
+        annotation_categories = set(atom_array.get_annotation_categories())
         if "symmetry_id" in annotation_categories:
-            symmetry_ids = np.unique(
-                atom_array.get_annotation("symmetry_id")
-            )
+            symmetry_ids = np.unique(atom_array.get_annotation("symmetry_id"))
             if len(symmetry_ids) != 1:
                 raise ValueError(
                     "Symmetric inference requires one symmetry_id, observed "
@@ -85,11 +81,9 @@ class AddSymmetryFeats(Transform):
             .get("cylindrical_constraints")
         )
         if runtime_groups:
-            membership = (
-                self.make_motif_constraint_group_membership(
-                    atom_array,
-                    runtime_groups,
-                )
+            membership = self.make_motif_constraint_group_membership(
+                atom_array,
+                runtime_groups,
             )
             data["feats"]["motif_constraint_group_membership"] = membership
             if runtime_orbits:
@@ -165,24 +159,16 @@ class AddSymmetryFeats(Transform):
         source_components = np.asarray(
             atom_array.get_annotation("src_component")
         ).astype(str)
-        atom_names = np.asarray(
-            atom_array.get_annotation("atom_name")
-        ).astype(str)
+        atom_names = np.asarray(atom_array.get_annotation("atom_name")).astype(str)
         transform_ids = np.asarray(
             atom_array.get_annotation("sym_transform_id"),
             dtype=np.int64,
         )
         physical_transform_ids = tuple(
-            sorted(
-                int(value)
-                for value in np.unique(transform_ids)
-                if int(value) >= 0
-            )
+            sorted(int(value) for value in np.unique(transform_ids) if int(value) >= 0)
         )
         if not physical_transform_ids:
-            raise ValueError(
-                "Cylindrical constraints require a finite symmetry orbit"
-            )
+            raise ValueError("Cylindrical constraints require a finite symmetry orbit")
 
         dof_index = {"radius": 0, "azimuth": 1, "axial": 2}
         keep_mask = np.zeros((len(atom_array), 3), dtype=bool)
@@ -240,9 +226,8 @@ class AddSymmetryFeats(Transform):
                     "runtime atoms"
                 )
             for atom_key in sorted(atom_keys):
-                key_mask = (
-                    (source_components == atom_key[0])
-                    & (atom_names == atom_key[1])
+                key_mask = (source_components == atom_key[0]) & (
+                    atom_names == atom_key[1]
                 )
                 observed = tuple(
                     sorted(
@@ -272,8 +257,12 @@ class AddSymmetryFeats(Transform):
         assert resolved_axis is not None
         reference_names = [f"cylindrical_reference_{name}" for name in ("x", "y", "z")]
         if any(name not in categories for name in reference_names):
-            raise ValueError("Cylindrical constraints require preserved source reference coordinates")
-        source_reference = np.stack([atom_array.get_annotation(name) for name in reference_names], axis=-1)
+            raise ValueError(
+                "Cylindrical constraints require preserved source reference coordinates"
+            )
+        source_reference = np.stack(
+            [atom_array.get_annotation(name) for name in reference_names], axis=-1
+        )
         active = keep_mask.any(axis=1)
         if not np.isfinite(source_reference[active]).all():
             raise ValueError("Cylindrical source reference contains NaN or Inf")
@@ -306,18 +295,12 @@ class AddSymmetryFeats(Transform):
         the same ``src_component``.
         """
 
-        transform_ids = np.asarray(
-            atom_array.get_annotation("sym_transform_id")
-        )
-        entity_ids = np.asarray(
-            atom_array.get_annotation("sym_entity_id")
-        )
+        transform_ids = np.asarray(atom_array.get_annotation("sym_transform_id"))
+        entity_ids = np.asarray(atom_array.get_annotation("sym_entity_id"))
         categories = set(atom_array.get_annotation_categories())
         if "mosaic_preexpanded_orbit_slot" in categories:
             slots = np.asarray(
-                atom_array.get_annotation(
-                    "mosaic_preexpanded_orbit_slot"
-                ),
+                atom_array.get_annotation("mosaic_preexpanded_orbit_slot"),
                 dtype=np.int64,
             )
             if slots.shape != (atom_array.shape[0],) or np.any(slots < 0):
@@ -326,9 +309,7 @@ class AddSymmetryFeats(Transform):
                     "nonnegative value per atom"
                 )
             for entity_id in (
-                int(value)
-                for value in np.unique(entity_ids)
-                if int(value) >= 0
+                int(value) for value in np.unique(entity_ids) if int(value) >= 0
             ):
                 entity_mask = entity_ids == entity_id
                 expected = None
@@ -368,9 +349,7 @@ class AddSymmetryFeats(Transform):
             # orbit sampling rejects that flag before diffusion.
             slots = np.full(atom_array.shape[0], -1, dtype=np.int64)
             for entity_id in sorted(
-                int(value)
-                for value in np.unique(entity_ids)
-                if int(value) >= 0
+                int(value) for value in np.unique(entity_ids) if int(value) >= 0
             ):
                 entity_mask = entity_ids == entity_id
                 expected_count: int | None = None
@@ -385,22 +364,14 @@ class AddSymmetryFeats(Transform):
                     if expected_count is None:
                         expected_count = len(indices)
                     elif len(indices) != expected_count:
-                        raise ValueError(
-                            "Symmetry copies must have equal atom counts"
-                        )
+                        raise ValueError("Symmetry copies must have equal atom counts")
                     slots[indices] = np.arange(
                         len(indices),
                         dtype=np.int64,
                     )
             result = torch.from_numpy(slots)
-            return (
-                (result, False)
-                if return_verification
-                else result
-            )
-        source_components = np.asarray(
-            atom_array.get_annotation("src_component")
-        )
+            return (result, False) if return_verification else result
+        source_components = np.asarray(atom_array.get_annotation("src_component"))
         residue_ids = (
             np.asarray(atom_array.get_annotation("res_id"))
             if "res_id" in categories
@@ -411,14 +382,10 @@ class AddSymmetryFeats(Transform):
             if "ins_code" in categories
             else None
         )
-        atom_names = np.asarray(
-            atom_array.get_annotation("atom_name")
-        )
+        atom_names = np.asarray(atom_array.get_annotation("atom_name"))
         slots = np.full(atom_array.shape[0], -1, dtype=np.int64)
         for entity_id in sorted(
-            int(value)
-            for value in np.unique(entity_ids)
-            if int(value) >= 0
+            int(value) for value in np.unique(entity_ids) if int(value) >= 0
         ):
             entity_mask = entity_ids == entity_id
             reference_keys: tuple[tuple[str, ...], ...] | None = None
@@ -427,9 +394,7 @@ class AddSymmetryFeats(Transform):
                 for value in np.unique(transform_ids[entity_mask])
                 if int(value) >= 0
             ):
-                indices = np.flatnonzero(
-                    entity_mask & (transform_ids == transform_id)
-                )
+                indices = np.flatnonzero(entity_mask & (transform_ids == transform_id))
                 keys = []
                 for index in indices:
                     key_parts = [str(source_components[index])]
@@ -458,9 +423,7 @@ class AddSymmetryFeats(Transform):
                         f"correspondence keys: entity={entity_id}, "
                         f"transform={transform_id}"
                     )
-                slot_by_key = {
-                    key: slot for slot, key in enumerate(reference_keys)
-                }
+                slot_by_key = {key: slot for slot, key in enumerate(reference_keys)}
                 slots[indices] = np.asarray(
                     [slot_by_key[key] for key in keys],
                     dtype=np.int64,
@@ -495,16 +458,10 @@ class AddSymmetryFeats(Transform):
                 f"annotations {sorted(missing)}"
             )
 
-        source_components = np.asarray(
-            atom_array.get_annotation("src_component")
-        )
-        transform_ids = np.asarray(
-            atom_array.get_annotation("sym_transform_id")
-        )
+        source_components = np.asarray(atom_array.get_annotation("src_component"))
+        transform_ids = np.asarray(atom_array.get_annotation("sym_transform_id"))
         fixed = np.asarray(
-            atom_array.get_annotation(
-                "is_motif_atom_with_fixed_coord"
-            ),
+            atom_array.get_annotation("is_motif_atom_with_fixed_coord"),
             dtype=bool,
         )
         membership = np.zeros(
@@ -512,9 +469,7 @@ class AddSymmetryFeats(Transform):
             dtype=bool,
         )
         for group_index, group in enumerate(groups):
-            constraint_kind = str(
-                group.get("constraint_kind", "interface")
-            )
+            constraint_kind = str(group.get("constraint_kind", "interface"))
             expected_roles = {
                 "interface": {"left", "right"},
                 "fixed_motif": {"motif"},
@@ -531,10 +486,7 @@ class AddSymmetryFeats(Transform):
                         source_components,
                         member["src_components"],
                     )
-                    & (
-                        transform_ids
-                        == int(member["sym_transform_id"])
-                    )
+                    & (transform_ids == int(member["sym_transform_id"]))
                     & fixed
                 )
                 if not np.any(member_mask):
@@ -556,13 +508,10 @@ class AddSymmetryFeats(Transform):
 
         assigned = membership.any(axis=0)
         if np.any(assigned & ~fixed):
-            raise ValueError(
-                "Motif constraint groups resolved non-fixed atoms"
-            )
+            raise ValueError("Motif constraint groups resolved non-fixed atoms")
         if np.any(fixed & ~assigned):
             raise ValueError(
-                "Runtime motif constraint groups do not cover every fixed "
-                "motif atom"
+                "Runtime motif constraint groups do not cover every fixed " "motif atom"
             )
         return torch.from_numpy(membership)
 
@@ -575,19 +524,11 @@ class AddSymmetryFeats(Transform):
     ) -> dict[str, object]:
         """Build stable atom slots and numeric orbit-control metadata."""
 
-        source_components = np.asarray(
-            atom_array.get_annotation("src_component")
-        )
-        atom_names = np.asarray(
-            atom_array.get_annotation("atom_name")
-        )
-        transform_ids = np.asarray(
-            atom_array.get_annotation("sym_transform_id")
-        )
+        source_components = np.asarray(atom_array.get_annotation("src_component"))
+        atom_names = np.asarray(atom_array.get_annotation("atom_name"))
+        transform_ids = np.asarray(atom_array.get_annotation("sym_transform_id"))
         fixed = np.asarray(
-            atom_array.get_annotation(
-                "is_motif_atom_with_fixed_coord"
-            ),
+            atom_array.get_annotation("is_motif_atom_with_fixed_coord"),
             dtype=bool,
         )
 
@@ -597,15 +538,11 @@ class AddSymmetryFeats(Transform):
         for group_index, group in enumerate(groups):
             group_id = str(group["group_id"])
             if group_id in group_id_to_index:
-                raise ValueError(
-                    f"Duplicate motif constraint group ID {group_id!r}"
-                )
+                raise ValueError(f"Duplicate motif constraint group ID {group_id!r}")
             group_id_to_index[group_id] = group_index
             key_to_index: dict[tuple[str, ...], int] = {}
             for member in group.get("members", ()):
-                actual_components = [
-                    str(value) for value in member["src_components"]
-                ]
+                actual_components = [str(value) for value in member["src_components"]]
                 correspondence_components = [
                     str(value)
                     for value in member.get(
@@ -630,19 +567,14 @@ class AddSymmetryFeats(Transform):
                         source_components,
                         actual_components,
                     )
-                    & (
-                        transform_ids
-                        == int(member["sym_transform_id"])
-                    )
+                    & (transform_ids == int(member["sym_transform_id"]))
                     & fixed
                 )
                 for atom_index in np.flatnonzero(member_mask):
                     key = (
                         str(member["role"]),
                         str(member["source_fragment_id"]),
-                        correspondence_by_actual[
-                            str(source_components[atom_index])
-                        ],
+                        correspondence_by_actual[str(source_components[atom_index])],
                         str(atom_names[atom_index]),
                     )
                     if key in key_to_index:
@@ -652,14 +584,14 @@ class AddSymmetryFeats(Transform):
                         )
                     key_to_index[key] = int(atom_index)
             ordered_keys = tuple(sorted(key_to_index))
-            ordered_indices = [
-                key_to_index[key] for key in ordered_keys
-            ]
+            ordered_indices = [key_to_index[key] for key in ordered_keys]
             if set(ordered_indices) != set(
                 torch.nonzero(
                     membership[group_index],
                     as_tuple=False,
-                ).flatten().tolist()
+                )
+                .flatten()
+                .tolist()
             ):
                 raise ValueError(
                     f"Stable atom slots for group {group_id!r} do not "
@@ -713,27 +645,20 @@ class AddSymmetryFeats(Transform):
                 orbit.get("constraint_orbit_id") or f"orbit_{orbit_index}"
             )
             coupling_group_id = str(
-                orbit.get("coupling_group_id")
-                or constraint_orbit_id
+                orbit.get("coupling_group_id") or constraint_orbit_id
             )
             if not constraint_orbit_id or not coupling_group_id:
                 raise ValueError(
-                    "Constraint orbit and coupling-group identifiers cannot "
-                    "be empty"
+                    "Constraint orbit and coupling-group identifiers cannot " "be empty"
                 )
             constraint_orbit_ids.append(constraint_orbit_id)
             coupling_group_ids.append(coupling_group_id)
-            orbit_group_ids = [
-                str(group_id) for group_id in orbit["group_ids"]
-            ]
+            orbit_group_ids = [str(group_id) for group_id in orbit["group_ids"]]
             try:
                 orbit_group_indices = [
-                    group_id_to_index[group_id]
-                    for group_id in orbit_group_ids
+                    group_id_to_index[group_id] for group_id in orbit_group_ids
                 ]
-                master_group_index = group_id_to_index[
-                    str(orbit["master_group_id"])
-                ]
+                master_group_index = group_id_to_index[str(orbit["master_group_id"])]
             except KeyError as error:
                 raise ValueError(
                     "Motif constraint orbit references an unknown group"
@@ -747,9 +672,7 @@ class AddSymmetryFeats(Transform):
                     )
             transform_values = orbit["group_transform_ids"]
             if len(transform_values) != len(orbit_group_indices):
-                raise ValueError(
-                    "Constraint orbit group/action counts do not match"
-                )
+                raise ValueError("Constraint orbit group/action counts do not match")
             for group_index, transform_id in zip(
                 orbit_group_indices,
                 transform_values,
@@ -794,24 +717,22 @@ class AddSymmetryFeats(Transform):
                 "denoiser_fit" if is_mobile else None,
             )
             if subspace not in subspace_codes:
-                raise ValueError(
-                    f"Unknown mobility subspace {subspace!r}"
-                )
+                raise ValueError(f"Unknown mobility subspace {subspace!r}")
             if proposal not in proposal_codes:
-                raise ValueError(
-                    f"Unknown mobility proposal {proposal!r}"
-                )
+                raise ValueError(f"Unknown mobility proposal {proposal!r}")
             mobility_subspaces.append(subspace_codes[subspace])
             mobility_proposals.append(proposal_codes[proposal])
             schedule = orbit.get("mobility_schedule") or {}
             if is_mobile and schedule:
-                mobility_schedules.append([
-                    float(schedule.get("start_fraction", 0.10)),
-                    float(schedule.get("end_fraction", 0.85)),
-                    float(schedule.get("response", 0.25)),
-                    float(schedule.get("max_step_translation", 0.25)),
-                    float(schedule.get("max_step_rotation_deg", 1.0)),
-                ])
+                mobility_schedules.append(
+                    [
+                        float(schedule.get("start_fraction", 0.10)),
+                        float(schedule.get("end_fraction", 0.85)),
+                        float(schedule.get("response", 0.25)),
+                        float(schedule.get("max_step_translation", 0.25)),
+                        float(schedule.get("max_step_rotation_deg", 1.0)),
+                    ]
+                )
             elif is_mobile:
                 # Negative sentinel means this legacy input inherits the
                 # sampler-level schedule rather than silently changing it.
@@ -819,27 +740,26 @@ class AddSymmetryFeats(Transform):
             else:
                 mobility_schedules.append([0.0] * 5)
             mobility_objectives.append(
-                tuple(str(value) for value in orbit.get(
-                    "mobility_objectives",
-                    (),
-                ))
+                tuple(
+                    str(value)
+                    for value in orbit.get(
+                        "mobility_objectives",
+                        (),
+                    )
+                )
             )
             if is_mobile:
                 mobile_orbit_indices.add(orbit_index)
             atoms_by_orbit.append(
                 set(
-                    group_atom_indices[
-                        orbit_group_indices
-                    ][
+                    group_atom_indices[orbit_group_indices][
                         group_atom_mask[orbit_group_indices]
                     ].tolist()
                 )
             )
 
         if torch.any(group_orbit_index < 0):
-            raise ValueError(
-                "Every motif constraint group must belong to an orbit"
-            )
+            raise ValueError("Every motif constraint group must belong to an orbit")
         for mobile_index in mobile_orbit_indices:
             for other_index, other_atoms in enumerate(atoms_by_orbit):
                 if (
@@ -855,9 +775,7 @@ class AddSymmetryFeats(Transform):
             "motif_constraint_group_atom_indices": group_atom_indices,
             "motif_constraint_group_atom_mask": group_atom_mask,
             "motif_constraint_group_orbit_index": group_orbit_index,
-            "motif_constraint_group_orbit_transform_id": (
-                group_orbit_transform_id
-            ),
+            "motif_constraint_group_orbit_transform_id": (group_orbit_transform_id),
             "motif_constraint_orbit_master_group_index": torch.tensor(
                 master_group_indices,
                 dtype=torch.long,
@@ -882,13 +800,9 @@ class AddSymmetryFeats(Transform):
                 mobility_schedules,
                 dtype=torch.float32,
             ),
-            "motif_constraint_orbit_objective_ids": tuple(
-                mobility_objectives
-            ),
+            "motif_constraint_orbit_objective_ids": tuple(mobility_objectives),
             "motif_constraint_orbit_ids": tuple(constraint_orbit_ids),
-            "motif_constraint_orbit_component_ids": tuple(
-                coupling_group_ids
-            ),
+            "motif_constraint_orbit_component_ids": tuple(coupling_group_ids),
         }
 
     @staticmethod
@@ -912,12 +826,8 @@ class AddSymmetryFeats(Transform):
                 "Assembly interface guidance requires AtomArray annotations "
                 f"{sorted(missing)}"
             )
-        source_components = np.asarray(
-            atom_array.get_annotation("src_component")
-        )
-        transform_ids = np.asarray(
-            atom_array.get_annotation("sym_transform_id")
-        )
+        source_components = np.asarray(atom_array.get_annotation("src_component"))
+        transform_ids = np.asarray(atom_array.get_annotation("sym_transform_id"))
         left_masks = []
         right_masks = []
         edge_ids = []
@@ -950,17 +860,14 @@ class AddSymmetryFeats(Transform):
                         f"source selector: {text!r}"
                     )
                 expanded.extend(
-                    f"{chain}{residue}"
-                    for residue in range(start, end + 1)
+                    f"{chain}{residue}" for residue in range(start, end + 1)
                 )
             return expanded
 
         for relation in relations:
             left = np.isin(
                 source_components,
-                expanded_source_components(
-                    relation["left_source_components"]
-                ),
+                expanded_source_components(relation["left_source_components"]),
             ) & (
                 transform_ids
                 == int(
@@ -971,9 +878,7 @@ class AddSymmetryFeats(Transform):
             )
             right = np.isin(
                 source_components,
-                expanded_source_components(
-                    relation["right_source_components"]
-                ),
+                expanded_source_components(relation["right_source_components"]),
             ) & (
                 transform_ids
                 == int(
@@ -995,9 +900,7 @@ class AddSymmetryFeats(Transform):
             geometry = relation["target_geometry"]
             mode = str(geometry["mode"])
             if mode == "reference_transform":
-                minimum_contacts = int(
-                    geometry.get("minimum_heavy_atom_contacts", 0)
-                )
+                minimum_contacts = int(geometry.get("minimum_heavy_atom_contacts", 0))
                 cutoff = float(geometry.get("contact_cutoff", 4.5))
                 distance_target = 0.0
                 distance_tolerance = 0.0
@@ -1010,16 +913,12 @@ class AddSymmetryFeats(Transform):
                 contacts = geometry.get("contacts") or {}
                 coverage = geometry.get("coverage") or {}
                 distance = geometry.get("distance") or {}
-                minimum_contacts = int(
-                    contacts.get("min_heavy_atom_contacts", 0)
-                )
+                minimum_contacts = int(contacts.get("min_heavy_atom_contacts", 0))
                 cutoff = float(contacts.get("cutoff", 8.0))
                 declared_distance_target = distance.get("target")
                 has_distance_target = declared_distance_target is not None
                 distance_target = (
-                    float(declared_distance_target)
-                    if has_distance_target
-                    else 0.0
+                    float(declared_distance_target) if has_distance_target else 0.0
                 )
                 distance_tolerance = (
                     float(distance.get("tolerance", 0.0))
@@ -1030,17 +929,12 @@ class AddSymmetryFeats(Transform):
                     coverage.get("minimum_contact_residues_per_side") or 0
                 )
                 minimum_contiguous = int(
-                    coverage.get(
-                        "minimum_contiguous_contact_residues_per_side"
-                    )
-                    or 0
+                    coverage.get("minimum_contiguous_contact_residues_per_side") or 0
                 )
                 automatic_quality = coverage.get("mode") == "auto"
                 mode_index = 1
             else:
-                raise ValueError(
-                    f"Unsupported runtime interface mode {mode!r}"
-                )
+                raise ValueError(f"Unsupported runtime interface mode {mode!r}")
             left_masks.append(left)
             right_masks.append(right)
             edge_ids.append(str(relation["edge_instance_id"]))
@@ -1060,9 +954,7 @@ class AddSymmetryFeats(Transform):
             distance_targets.append(distance_target)
             distance_tolerances.append(distance_tolerance)
             has_distance_targets.append(has_distance_target)
-            satisfaction_stages.append(
-                str(relation.get("satisfaction_stage", "input"))
-            )
+            satisfaction_stages.append(str(relation.get("satisfaction_stage", "input")))
 
         return {
             "assembly_interface_left_membership": torch.from_numpy(
@@ -1112,23 +1004,17 @@ class AddSymmetryFeats(Transform):
             ),
             "assembly_interface_ids": tuple(edge_ids),
             "assembly_interface_source_ids": tuple(source_interface_ids),
-            "assembly_interface_satisfaction_stages": tuple(
-                satisfaction_stages
-            ),
+            "assembly_interface_satisfaction_stages": tuple(satisfaction_stages),
         }
 
     def make_transforms_dict(self, atom_array):
-        transform_ids = np.asarray(
-            atom_array.get_annotation("sym_transform_id")
-        )
+        transform_ids = np.asarray(atom_array.get_annotation("sym_transform_id"))
         origins = atom_array.get_annotation("sym_transform_Ori")
         x_axes = atom_array.get_annotation("sym_transform_X")
         y_axes = atom_array.get_annotation("sym_transform_Y")
 
         unique_transform_ids = sorted(
-            int(value)
-            for value in np.unique(transform_ids)
-            if int(value) != -1
+            int(value) for value in np.unique(transform_ids) if int(value) != -1
         )
         frame_origins: list[list[float]] = []
         frame_x_axes: list[list[float]] = []

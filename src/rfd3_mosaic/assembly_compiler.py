@@ -96,9 +96,7 @@ def compile_audit_requirements(
                 ("--config", str(specification)),
             ]
             if base_directory is not None:
-                arguments.append(
-                    ("--base-directory", str(base_directory))
-                )
+                arguments.append(("--base-directory", str(base_directory)))
             audits.append(
                 CompiledAudit(
                     module="rfd3_mosaic.rfd3_seed_audit",
@@ -117,10 +115,7 @@ def compile_audit_requirements(
         elif requirement == AuditRequirement.GRAPH_INTERFACE_GUIDANCE:
             audits.append(
                 CompiledAudit(
-                    module=(
-                        "rfd3_mosaic."
-                        "rfd3_graph_interface_guidance_audit"
-                    ),
+                    module=("rfd3_mosaic." "rfd3_graph_interface_guidance_audit"),
                     report_name="graph_interface_guidance_audit.json",
                     input_arguments=(("--compiled-input", str(input_path)),),
                 )
@@ -146,15 +141,11 @@ def compile_audit_requirements(
                 CompiledAudit(
                     module="rfd3_mosaic.rfd3_cylindrical_audit",
                     report_name="cylindrical_coordinate_audit.json",
-                    input_arguments=(
-                        ("--compiled-input", str(input_path)),
-                    ),
+                    input_arguments=(("--compiled-input", str(input_path)),),
                 )
             )
         else:
-            raise ValueError(
-                f"Unsupported audit requirement {requirement!r}"
-            )
+            raise ValueError(f"Unsupported audit requirement {requirement!r}")
     return tuple(audits)
 
 
@@ -183,9 +174,7 @@ def compile_experiment_assembly(
         experiment_name=experiment_name,
         pose_seed=pose_seed,
     )
-    effective_pose_seed = (
-        request.pose_seed if pose_seed is None else pose_seed
-    )
+    effective_pose_seed = request.pose_seed if pose_seed is None else pose_seed
     effective_example_id = example_id or request.example_id
     artifacts = compile_assembly_rfd3_input(
         request.specification_path,

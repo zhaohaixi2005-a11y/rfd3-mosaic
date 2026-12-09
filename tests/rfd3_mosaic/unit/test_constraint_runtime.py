@@ -124,9 +124,7 @@ class ConstraintRuntimeTestCase(unittest.TestCase):
             proposal_source="scaffold_boundary",
             proposal_interval=2,
             proposal_hook=proposal,
-            synchronize_conditioning=(
-                lambda value: synchronized.append(value.clone())
-            ),
+            synchronize_conditioning=(lambda value: synchronized.append(value.clone())),
         )
         runtime.synchronize_initial_conditioning()
         runtime.initialize_state(target)
@@ -182,9 +180,11 @@ class ConstraintRuntimeTestCase(unittest.TestCase):
     def test_failed_projection_cannot_publish_a_proposed_target(self):
         target = torch.zeros((1, 2, 3))
         synchronized = []
+
         def validate(coordinates, label):
             if torch.any(coordinates[:, 0] != 0):
                 raise ValueError("candidate violates closure")
+
         projector = UnifiedJointProjector(
             project_symmetry=lambda value: value,
             restore_constraints=lambda value, target, mask: torch.where(
@@ -193,10 +193,12 @@ class ConstraintRuntimeTestCase(unittest.TestCase):
             validate_closure=validate,
         )
         runtime = MosaicConstraintRuntime(
-            projector=projector, fixed_target=target,
+            projector=projector,
+            fixed_target=target,
             fixed_mask=torch.tensor([True, False]),
             proposal_hook=lambda value, progress: ConstraintProposalResult(
-                target=torch.ones_like(target), applied=True,
+                target=torch.ones_like(target),
+                applied=True,
             ),
             synchronize_conditioning=lambda value: synchronized.append(value.clone()),
         )
@@ -317,9 +319,7 @@ class ConstraintRuntimeTestCase(unittest.TestCase):
 
     def test_cylindrical_dofs_are_projected_at_every_runtime_phase(self) -> None:
         labels: list[str] = []
-        reference = torch.tensor(
-            [[[2.0, 0.0, 3.0], [0.0, 4.0, -1.0], [1.0, 1.0, 1.0]]]
-        )
+        reference = torch.tensor([[[2.0, 0.0, 3.0], [0.0, 4.0, -1.0], [1.0, 1.0, 1.0]]])
         keep = torch.tensor(
             [
                 [True, False, False],
@@ -339,9 +339,7 @@ class ConstraintRuntimeTestCase(unittest.TestCase):
             fixed_mask=torch.zeros(3, dtype=torch.bool),
             cylindrical_projector=cylindrical,
         )
-        state = torch.tensor(
-            [[[0.0, 8.0, 9.0], [6.0, 0.0, 7.0], [5.0, 5.0, 5.0]]]
-        )
+        state = torch.tensor([[[0.0, 8.0, 9.0], [6.0, 0.0, 7.0], [5.0, 5.0, 5.0]]])
         initialized = runtime.initialize_state(state)
         # Token 0 keeps radius=2 but retains its post-symmetry azimuth/axial.
         self.assertAlmostEqual(
@@ -363,9 +361,7 @@ class ConstraintRuntimeTestCase(unittest.TestCase):
         output = runtime.project_post_guidance(output, step_num=0)
         output = runtime.finalize(output)
         self.assertLessEqual(cylindrical.maximum_error(output), 1.0e-6)
-        self.assertTrue(
-            runtime.diagnostics()["cylindrical_projector_active"]
-        )
+        self.assertTrue(runtime.diagnostics()["cylindrical_projector_active"])
         self.assertEqual(len(labels), 10)
 
     def test_cylindrical_projection_composes_independent_dofs(self) -> None:

@@ -27,10 +27,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
         self.root = Path(self.temporary_directory.name)
         self.structure = self.root / "motif.pdb"
         self.structure.write_text(
-            "".join(
-                _atom_line(index, index, float(index * 5))
-                for index in range(1, 7)
-            )
+            "".join(_atom_line(index, index, float(index * 5)) for index in range(1, 7))
             + "END\n",
             encoding="utf-8",
         )
@@ -236,9 +233,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
                     "face_alpha" if index % 2 == 0 else "face_beta",
                     "face_gamma",
                 ],
-                "copy_relation": {
-                    "transform": "C3:r1" if index % 2 == 0 else "C3:r2"
-                },
+                "copy_relation": {"transform": "C3:r1" if index % 2 == 0 else "C3:r2"},
                 "relation": {"mode": "preserve_input"},
             }
             for index in range(6)
@@ -294,10 +289,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
         self.assertEqual(resolution.interface_id, "three_way")
         self.assertEqual(resolution.physical_instance_count, 3)
         self.assertEqual(
-            {
-                edge.hyperedge_id
-                for edge in lowered.specification.interfaces.values()
-            },
+            {edge.hyperedge_id for edge in lowered.specification.interfaces.values()},
             {"three_way"},
         )
         instances = expand_symmetry_instances(lowered.specification)
@@ -340,10 +332,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
         )
         self.assertEqual(len(lowered.specification.interfaces), 2)
         self.assertEqual(
-            {
-                edge.hyperedge_id
-                for edge in lowered.specification.interfaces.values()
-            },
+            {edge.hyperedge_id for edge in lowered.specification.interfaces.values()},
             {"three_way"},
         )
         runtime_port_endpoints = [
@@ -475,9 +464,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
 
     def test_lowering_rejects_noncanonical_named_neighbour(self) -> None:
         payload = self._multi_face_payload()
-        payload["interfaces"][0]["copy_relation"] = {
-            "transform": "C3:r01"
-        }
+        payload["interfaces"][0]["copy_relation"] = {"transform": "C3:r01"}
         design = UserDesignSpec.model_validate(payload)
 
         with self.assertRaisesRegex(
@@ -489,9 +476,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
     def test_lowers_three_component_graph_into_common_assembly_ir(
         self,
     ) -> None:
-        lowered = lower_user_design(
-            UserDesignSpec.model_validate(self._payload())
-        )
+        lowered = lower_user_design(UserDesignSpec.model_validate(self._payload()))
         spec = lowered.specification
 
         self.assertEqual(len(spec.fragments), 4)
@@ -509,9 +494,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
             "reference_transform",
         )
         self.assertEqual(
-            spec.interfaces[
-                "alpha_beta"
-            ].target_geometry.minimum_heavy_atom_contacts,
+            spec.interfaces["alpha_beta"].target_geometry.minimum_heavy_atom_contacts,
             1,
         )
         self.assertEqual(
@@ -542,9 +525,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
         payload = self._payload()
         payload["interfaces"][1]["relation"] = {"mode": "contact"}
 
-        spec = lower_user_design(
-            UserDesignSpec.model_validate(payload)
-        ).specification
+        spec = lower_user_design(UserDesignSpec.model_validate(payload)).specification
         geometry = spec.interfaces["beta_gamma"].target_geometry
 
         self.assertEqual(geometry.contacts.min_heavy_atom_contacts, 0)
@@ -554,9 +535,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
     def test_graph_components_compile_as_fixed_constraint_components(
         self,
     ) -> None:
-        lowered = lower_user_design(
-            UserDesignSpec.model_validate(self._payload())
-        )
+        lowered = lower_user_design(UserDesignSpec.model_validate(self._payload()))
 
         self.assertEqual(
             tuple(
@@ -618,9 +597,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
 
     def test_rejects_mixing_graph_and_legacy_frontends(self) -> None:
         payload = self._payload()
-        payload["constraints"] = [
-            {"kind": "fixed_xyz", "selector": "A1-2"}
-        ]
+        payload["constraints"] = [{"kind": "fixed_xyz", "selector": "A1-2"}]
 
         with self.assertRaisesRegex(
             ValidationError,
@@ -715,8 +692,7 @@ class PublicAssemblyGraphTestCase(unittest.TestCase):
             text,
         )
         self.assertIn(
-            "alpha_to_beta_neighbour: requested=auto "
-            "physical_instances=3",
+            "alpha_to_beta_neighbour: requested=auto " "physical_instances=3",
             text,
         )
 

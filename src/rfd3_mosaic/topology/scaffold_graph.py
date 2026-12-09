@@ -44,9 +44,7 @@ class ScaffoldGraph(StrictModel):
 
     def _require_node(self, fragment_instance_id: str) -> None:
         if fragment_instance_id not in self.nodes:
-            raise KeyError(
-                f"Unknown scaffold node {fragment_instance_id!r}"
-        )
+            raise KeyError(f"Unknown scaffold node {fragment_instance_id!r}")
 
 
 def compiled_scaffold_links(
@@ -60,9 +58,7 @@ def compiled_scaffold_links(
             continue
         previous = links.get(segment.id)
         if previous is not None and previous != segment:
-            raise ValueError(
-                f"Compiled scaffold link ID {segment.id!r} is ambiguous"
-            )
+            raise ValueError(f"Compiled scaffold link ID {segment.id!r} is ambiguous")
         links[segment.id] = segment
     return links
 

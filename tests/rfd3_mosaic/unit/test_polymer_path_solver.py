@@ -40,22 +40,14 @@ class DirectedPolymerPathCoverTestCase(unittest.TestCase):
         )
 
         self.assertTrue(hypotheses)
-        expected_sides = {
-            side_id for seed in seeds for side_id in seed.side_ids
-        }
-        owner = {
-            side_id: seed.seed_id
-            for seed in seeds
-            for side_id in seed.side_ids
-        }
+        expected_sides = {side_id for seed in seeds for side_id in seed.side_ids}
+        owner = {side_id: seed.seed_id for seed in seeds for side_id in seed.side_ids}
         for hypothesis in hypotheses:
             self.assertEqual(hypothesis.unit_count, 2)
             self.assertEqual(len(hypothesis.ordered_paths), 2)
             self.assertEqual(len(hypothesis.ordered_links), 4)
             flattened = [
-                side_id
-                for path in hypothesis.ordered_paths
-                for side_id in path
+                side_id for path in hypothesis.ordered_paths for side_id in path
             ]
             self.assertEqual(set(flattened), expected_sides)
             self.assertEqual(len(flattened), len(set(flattened)))
@@ -115,9 +107,7 @@ class DirectedPolymerPathCoverTestCase(unittest.TestCase):
 
         # Every alpha side must pair with one beta side: 3! bijections.
         self.assertEqual(len(hypotheses), 6)
-        expected_sides = {
-            side_id for seed in seeds for side_id in seed.side_ids
-        }
+        expected_sides = {side_id for seed in seeds for side_id in seed.side_ids}
         for hypothesis in hypotheses:
             endpoints = [
                 side_id
@@ -185,8 +175,7 @@ class DirectedPolymerPathCoverTestCase(unittest.TestCase):
             self.assertEqual(len(endpoints), len(set(endpoints)))
             self.assertTrue(
                 all(
-                    side_owner[link.source_side_id]
-                    != side_owner[link.target_side_id]
+                    side_owner[link.source_side_id] != side_owner[link.target_side_id]
                     for link in hypothesis.ordered_links
                 )
             )
