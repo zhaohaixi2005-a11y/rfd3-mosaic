@@ -1000,6 +1000,9 @@ def _print_execution_plan(plan: dict, *, output_format: str) -> None:
     print(f"preset:     {sampling['preset']}")
     print(f"backend:    {sampling['execution_backend']}")
     print(f"memory:     {'low-memory' if sampling['low_memory_mode'] else 'standard'}")
+    cache_enabled = (sampling.get("cache_static_atom_pair_bias", False)
+                     and not sampling["low_memory_mode"] and sampling["preset"] != "official_rfd3")
+    print(f"pair cache: {'on' if cache_enabled else 'off'}")
     print(f"profile:    {execution['profile']}")
     print(f"executor:   {execution['executor']}")
     print(f"partitions: {execution['slurm']['partition']}")
@@ -1545,6 +1548,8 @@ def _print_public_design_summary(
     print(f"task:       {task}")
     print(f"designs:    {design.sampling.designs} (one shared initial pose)")
     print(f"memory:     {'low-memory' if design.sampling.low_memory_mode else 'standard'}")
+    cache_enabled = design.sampling.cache_static_atom_pair_bias and not design.sampling.low_memory_mode
+    print(f"pair cache: {'on' if cache_enabled else 'off'}")
     if "complete_scaffold" in payload:
         print(f"initial pose: declared reference scaffold ({design.sampling.scaffold_artifact})")
     elif design.sampling.initial_pose is not None or design.sampling.initial_poses:

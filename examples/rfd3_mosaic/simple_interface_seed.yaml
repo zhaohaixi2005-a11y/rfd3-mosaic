@@ -30,6 +30,9 @@ constraints:
 sampling:
   timesteps: 50
   seed: 42
+  execution_backend: explicit_all_copy
+  low_memory_mode: false
+  cache_static_atom_pair_bias: true
 
 resources:
   profile: local
