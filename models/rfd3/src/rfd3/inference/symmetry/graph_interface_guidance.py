@@ -2573,7 +2573,7 @@ def graph_interface_proposal_acceptable(
         not check(
             "finite_strict_energy_descent",
             (
-                torch.isfinite(after.total)
+                bool(torch.isfinite(after.total))
                 and float(after.total.detach().cpu().item())
                 < float(before.total.detach().cpu().item()) - 1e-10
             ),

@@ -918,7 +918,9 @@ class AddSymmetryFeats(Transform):
                 declared_distance_target = distance.get("target")
                 has_distance_target = declared_distance_target is not None
                 distance_target = (
-                    float(declared_distance_target) if has_distance_target else 0.0
+                    float(declared_distance_target)
+                    if declared_distance_target is not None
+                    else 0.0
                 )
                 distance_tolerance = (
                     float(distance.get("tolerance", 0.0))

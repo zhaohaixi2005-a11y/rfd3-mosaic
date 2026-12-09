@@ -1060,7 +1060,10 @@ def propose_bounded_se3_step(
         for v in (translation_step_size, rotation_step_size_degrees)
     ):
         raise ValueError("proposal step sizes must be finite and nonnegative")
-    search_rounds = ((1.0, 0.5, 0.25), tuple(2.0**-i for i in range(3, 9)))
+    search_rounds: tuple[tuple[float, ...], ...] = (
+        (1.0, 0.5, 0.25),
+        tuple(2.0**-i for i in range(3, 9)),
+    )
     if line_search_scales is not None:
         if not line_search_scales or any(
             not math.isfinite(s) or not 0.0 < s <= 1.0 for s in line_search_scales

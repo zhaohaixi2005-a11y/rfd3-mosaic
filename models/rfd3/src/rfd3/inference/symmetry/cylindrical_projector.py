@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import torch
 
@@ -25,6 +25,7 @@ class CylindricalCoordinateProjector:
     atom_to_token_map: torch.Tensor | None = None
     is_ca: torch.Tensor | None = None
     fixed_mask: torch.Tensor | None = None
+    _transport_anchors: torch.Tensor = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         reference = torch.as_tensor(self.reference)

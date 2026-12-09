@@ -186,7 +186,7 @@ def reference_scaffold_deficits(coordinates, reference: ReferenceScaffold):
                         - limits["contact_distance"]
                     )
     if reference.contract["schema_version"] == 2:
-        neighbours = {name: set() for name in reference.blocks}
+        neighbours: dict[str, set[str]] = {name: set() for name in reference.blocks}
         for edge in reference.contract["support_edges"]:
             neighbours[edge["left"]].add(edge["right"])
             neighbours[edge["right"]].add(edge["left"])
@@ -260,6 +260,7 @@ def reference_backbone_deficits(coordinates, reference: ReferenceScaffold):
     bt = policy["bond_length_tolerance_angstrom"]
     at = policy["bond_angle_tolerance_degrees"]
     pt = math.radians(policy["peptide_planarity_tolerance_degrees"])
+    assert reference.reference_backbone is not None
     target = reference.reference_backbone.to(dtype=xyz.dtype)
     add(
         norm(xyz[generated] - target[generated])

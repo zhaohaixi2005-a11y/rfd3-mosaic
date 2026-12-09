@@ -10,7 +10,7 @@ correspondence, group actions, mobility modes, and bounds.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import torch
 
@@ -439,16 +439,20 @@ class ConstraintOrbitLayout:
             if mode == "orbit_rigid":
                 if schedule is not None:
                     schedule_row = schedule[orbit_index]
+                    orbit_schedule_row: torch.Tensor | None = schedule_row
                     if torch.all(schedule_row == -1.0):
-                        schedule_row = None
+                        orbit_schedule_row = None
                     elif torch.any(schedule_row < 0.0):
                         raise ValueError(
                             "Constraint-orbit mobility schedule sentinel is "
                             "malformed"
                         )
-                    if schedule_row is not None:
-                        orbit_schedule = tuple(
-                            float(value) for value in schedule_row.tolist()
+                    if orbit_schedule_row is not None:
+                        orbit_schedule = cast(
+                            tuple[float, float, float, float, float],
+                            tuple(
+                                float(value) for value in orbit_schedule_row.tolist()
+                            ),
                         )
                 if orbit_schedule is not None:
                     start, end, response, step_translation, step_rotation = (
