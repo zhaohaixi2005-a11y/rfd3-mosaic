@@ -477,14 +477,15 @@ def _sampler_dispatch_overrides(
 ) -> dict[str, Any]:
     """Resolve the same sampler overrides for CPU preflight and inference.
 
-    In particular, the official control must retain legacy/independent flags;
-    the preflight must not silently substitute public exact-Mosaic defaults.
-    Compiler guidance overrides are applied last, as in the inference command.
+    Preserve the native sampler settings for the official RFD3 control.
+    Apply compiler guidance last so preflight and inference use the same
+    order of precedence.
     """
 
     rfd3_input = _sampler_example(rfd3_input)
     mobility_enabled, proposal = _motif_mobility_runtime(rfd3_input)
-    # The native sampler still uses its original internal argument name.
+    # Prefer the public key, including an explicit false value, when both
+    # spellings occur in a saved configuration.
     drag = sampling.get(
         "enable_rigid_drag", sampling.get("enable_hoyeung_rigid_drag", False)
     )
@@ -724,11 +725,9 @@ def _verify_render_identity(
     records = identity.get("files")
     if not isinstance(records, list) or not records:
         raise RuntimeError("render_identity lacks frozen runtime dependencies")
-    # Authoring inputs are provenance once their values have been resolved;
-    # they are not runtime dependencies.  In particular, editing an
-    # experiment/profile while an older job is queued must not invalidate the
-    # already frozen job.  Keep compatibility with schema-v1 render records
-    # that still placed these roles in ``files``.
+    # Schema v1 included authoring files in the dependency list. A queued
+    # job uses the frozen configuration, so subsequent edits to the source
+    # experiment or profile must not invalidate its runtime identity.
     runtime_records = [
         record
         for record in records
