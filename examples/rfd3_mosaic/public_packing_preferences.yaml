@@ -4,8 +4,8 @@ input: inputs/Prism_C3_G2_fixed_motif.pdb
 symmetry: C3
 task: create_symmetric_interface
 
-# Ordinary users select physical design intent.  Mosaic resolves these into
-# calibrated sampler settings and records the exact values in every run.
+# Mosaic converts packing preferences into sampler settings and records
+# the resolved values for each run.
 preferences:
   packing: balanced
   interface_area: large

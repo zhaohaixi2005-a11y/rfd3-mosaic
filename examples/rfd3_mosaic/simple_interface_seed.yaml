@@ -4,22 +4,19 @@ input: lhd101_c3/inputs/7mwr_interface.pdb
 symmetry: C3
 task: preserve_supplied_geometry
 
-# Ordinary-user mode: the two chains are one experimentally supplied rigid
-# interface seed. Mosaic may place that whole seed away from a degenerate
-# symmetry origin before diffusion, but it never changes the relative seed
-# geometry. RFD3 generates only the intervening protein region.
+# The two input fragments form a single rigid interface. Initial placement
+# can move both fragments together while preserving their relative geometry.
 generation:
   - kind: between
     from_selector: B211-241
     to_selector: A165-194
-    # Keep A/B as a non-covalent same-copy interface. The generated protomer
-    # links B(k) only to the nearer adjacent A(k+1) or A(k-1), never A(k).
+    # The linker connects B(k) to the nearer of A(k+1) and A(k-1).
+    # A(k) and B(k) retain their noncovalent interface.
     orbit_offset: nearest_adjacent
     length: {minimum: 70, maximum: 100}
 
 constraints:
-  # Both fragments share one fixed coupling group, so their complete
-  # cross-fragment interface geometry and orbit pose remain unchanged.
+  # The shared coupling group preserves the geometry across both fragments.
   - kind: fixed_xyz
     selector: A165-194
     coupling_group: supplied_interface
