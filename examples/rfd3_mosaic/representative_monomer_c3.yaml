@@ -1,4 +1,5 @@
-# Experimental representative-output inference with updated neighbour context. See docs/rfd3_mosaic/REPRESENTATIVE_MONOMER.md.
+# C3 decoder pruning with full-chain context.
+# See docs/rfd3_mosaic/REPRESENTATIVE_MONOMER.md for supported inputs.
 schema_version: 1
 name: representative-monomer-lhd101-c3
 input: lhd101_c3/inputs/7mwr_interface.pdb

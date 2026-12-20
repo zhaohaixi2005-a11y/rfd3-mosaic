@@ -3,9 +3,9 @@ name: hoyeung-contig-c3
 input: lhd101_c3/inputs/7mwr_interface.pdb
 symmetry: C3
 
-# N-to-C order. X aliases input chain A; Y aliases input chain B.
-# The linker joins B(k) to the automatically chosen adjacent A(k+/-1).
-# Other input chain names can be written directly, e.g. D10-30/70-100/C5-25.
+# Fragments appear in N-to-C order. X and Y denote input chains A and B.
+# The linker joins B(k) to an adjacent copy of A. Other chain identifiers
+# can be used directly, as in D10-30/70-100/C5-25.
 contig: Y211-241/70-100/X165-194
 
 sampling:

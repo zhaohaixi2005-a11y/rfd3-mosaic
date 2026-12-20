@@ -3,8 +3,8 @@ name: experimental-lhd101-d3-decoder-drag
 input: lhd101_c3/inputs/7mwr_interface.pdb
 symmetry: D3
 task: preserve_supplied_geometry
-# Explicit cyclic-subgroup routing: two seed-connected components.
-# No inter-component binding interface is prescribed by this example.
+# The connections form two cyclic components. This example leaves the
+# interface between the components unspecified.
 generation:
   - kind: between
     from_selector: B211-241
