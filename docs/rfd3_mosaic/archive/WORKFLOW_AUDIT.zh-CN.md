@@ -1,5 +1,7 @@
 # 完整工作流检查记录
 
+> 本文保留当时的检查结果。当前支持范围和操作方式请看[使用指南](../README.md)。
+
 ## 2026-09-22：统一公开入口和完整 CPU 预检
 
 默认使用流程为 `init → run → report`。`run` 已负责预检、冻结任务和调用执行器；
@@ -20,7 +22,7 @@ pose、刚体移动策略及连接长度；`--details` 和 `--format json` 保�
 没有提供已解析训练配置时，报告明确使用 `shipped_source_configuration`；提供配置时
 记录 `provided_training_configuration`，并保存解析后变换及 SHA256。这不加载权重，
 不验证 checkpoint 兼容性或神经网络 forward，也不证明 GPU 内存足够或生成质量达标。
-判定逻辑见 [公式与判定文档第 26 节](DECISION_RULES.zh-CN.md#26-统一入口与预检的判定边界)。
+判定逻辑见 [公式与判定文档第 26 节](../DECISION_RULES.zh-CN.md#26-统一入口与预检的判定边界)。
 
 本次 11 个定向测试文件合计 **208 tests、35 subtests 通过**，覆盖入口语义等价、
 旧命令兼容、简短/详细计划、普通及 mobile scaffold 的完整特征处理、错误 sampler 和
@@ -61,8 +63,8 @@ flowchart LR
 | 批次异常 | 每个 design 隔离；普通异常继续，连续三次或致命异常停止 | 保存 generated / failed / not_run，保留已有输出的审计 |
 | 汇总与后处理 | 验证冻结预期身份、数量、当前元数据和结构是否存在；不沿用缺失报告的旧通过状态 | 部分结果保持 partial；重审不能补出尚未生成的设计 |
 
-公式、系数、来源及触发条件集中在 [DECISION_RULES 第 25 节](DECISION_RULES.zh-CN.md#25-完整骨架的联合构建partial-diffusion-与-v2-验收)，
-入口见 [完整骨架使用说明](COMPLETE_SCAFFOLD.zh-CN.md)。
+公式、系数、来源及触发条件集中在 [DECISION_RULES 第 25 节](../DECISION_RULES.zh-CN.md#25-完整骨架的联合构建partial-diffusion-与-v2-验收)，
+入口见 [完整骨架使用说明](../COMPLETE_SCAFFOLD.zh-CN.md)。
 
 ## 验证证据
 

@@ -1,13 +1,14 @@
 schema_version: 1
-name: public-c3-contig-inferred-interface-t50-s930
+name: public-c3-interface-continuity-v100-t50-s942
 
-input: ../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
+input: ../../../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
 symmetry: C3
 task: create_symmetric_interface
 
-# Ordinary-user path: declare only the fixed central motif and the two
-# generated terminal regions. The compiler infers the symmetry-neighbour
-# interface and the sampler derives packing targets automatically.
+# Regression canary for the all-guided-peptide continuity contract.  The
+# ordinary user declares only a fixed motif and generated N/C regions; Mosaic
+# chooses the physical interface patch and must preserve every peptide edge
+# touched by that patch while forming the three C3-related interfaces.
 generation:
   - kind: terminal
     anchor: A12-20
@@ -24,7 +25,7 @@ constraints:
 
 sampling:
   timesteps: 50
-  seed: 930
+  seed: 942
   preset: exact_mosaic
   low_memory_mode: true
   execution_backend: explicit_all_copy
@@ -37,4 +38,4 @@ resources:
 
 output:
   root: /path/to/rfd3-mosaic-runs
-  campaign: public-contig-inferred-interface-packing-v5-8_10
+  campaign: public-c3-interface-continuity-canary-8_11

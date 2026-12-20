@@ -5,7 +5,7 @@ name: ordinary-two-seed-c3-t50-s940
 # Engineering canary: two disjoint contact patches cut from one real 7mwr
 # A/B interface. This validates the multi-seed resolver/runtime bridge; it is
 # not evidence for discovering two independent biological interface types.
-input: ../examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb
+input: ../../../examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb
 
 goal:
   architecture: ring

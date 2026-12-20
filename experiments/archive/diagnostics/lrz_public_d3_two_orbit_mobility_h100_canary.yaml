@@ -1,10 +1,11 @@
 schema_version: 1
-name: public-relative-seed-mobility-c3-v100-s909
+name: public-d3-two-orbit-mobility-h100-s916
 
-input: ../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
+input: ../../../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
 symmetry:
-  id: C3
+  id: D3
   axis: [0.0, 0.0, 1.0]
+  secondary_axis: [1.0, 0.0, 0.0]
   center: [0.0, 0.0, 0.0]
 
 generation:
@@ -14,14 +15,13 @@ generation:
     length: 85
 
 constraints:
-  # This complete left seed orbit remains internally rigid, but its master
-  # pose may translate and rotate in response to the generated scaffold.
   - kind: fixed_xyz
     selector: A12-20
     atoms: all
-    coupling_group: mobile_left
-    pose:
+    coupling_group: d3_mobile_orbit_alpha
+    pose: &d3_mobile_pose
       mode: bounded_mobile
+      subspace: bounded_se3
       proposal: scaffold_objectives
       max_translation: 3.0
       max_rotation_deg: 10.0
@@ -31,23 +31,22 @@ constraints:
       max_step_translation: 0.25
       max_step_rotation_deg: 1.0
 
-  # The right seed orbit defines the laboratory-frame reference.  Anchoring
-  # one component removes the meaningless common rigid-body gauge.
   - kind: fixed_xyz
     selector: A26-37
     atoms: all
-    coupling_group: anchored_right
+    coupling_group: d3_mobile_orbit_beta
+    pose: *d3_mobile_pose
 
 sampling:
   timesteps: 50
-  seed: 909
+  seed: 916
   preset: exact_mosaic
   low_memory_mode: true
   execution_backend: explicit_all_copy
 
 resources:
-  profile: v100
+  profile: h100
 
 output:
   root: /path/to/rfd3-mosaic-runs
-  campaign: public-relative-seed-mobility-canary-8_6
+  campaign: public-d3-two-orbit-mobility-canary-8_6

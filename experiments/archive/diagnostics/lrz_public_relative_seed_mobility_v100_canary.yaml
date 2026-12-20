@@ -1,7 +1,7 @@
 schema_version: 1
-name: public-whole-interface-radial-c3-v100-s911
+name: public-relative-seed-mobility-c3-v100-s909
 
-input: ../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
+input: ../../../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
 symmetry:
   id: C3
   axis: [0.0, 0.0, 1.0]
@@ -14,29 +14,33 @@ generation:
     length: 85
 
 constraints:
+  # This complete left seed orbit remains internally rigid, but its master
+  # pose may translate and rotate in response to the generated scaffold.
   - kind: fixed_xyz
     selector: A12-20
     atoms: all
-    coupling_group: complete_interface_seed
-    pose: &whole_seed_pose
+    coupling_group: mobile_left
+    pose:
       mode: bounded_mobile
-      subspace: radial
       proposal: scaffold_objectives
       max_translation: 3.0
+      max_rotation_deg: 10.0
       start_fraction: 0.05
       end_fraction: 0.75
       response: 0.2
       max_step_translation: 0.25
+      max_step_rotation_deg: 1.0
 
+  # The right seed orbit defines the laboratory-frame reference.  Anchoring
+  # one component removes the meaningless common rigid-body gauge.
   - kind: fixed_xyz
     selector: A26-37
     atoms: all
-    coupling_group: complete_interface_seed
-    pose: *whole_seed_pose
+    coupling_group: anchored_right
 
 sampling:
   timesteps: 50
-  seed: 911
+  seed: 909
   preset: exact_mosaic
   low_memory_mode: true
   execution_backend: explicit_all_copy
@@ -46,4 +50,4 @@ resources:
 
 output:
   root: /path/to/rfd3-mosaic-runs
-  campaign: public-whole-interface-radial-canary-8_6
+  campaign: public-relative-seed-mobility-canary-8_6

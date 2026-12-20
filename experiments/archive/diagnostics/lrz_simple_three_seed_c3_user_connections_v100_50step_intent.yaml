@@ -5,7 +5,7 @@ name: ordinary-three-seed-user-connected-c3-t50-s952
 # Three complete A/B contact patches are treated as three authoritative
 # interface seed types. seed_layout=solve discards their mutual file-frame
 # placement while preserving each complete two-participant interface.
-input: ../examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb
+input: ../../../examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb
 seed_layout: solve
 
 goal:

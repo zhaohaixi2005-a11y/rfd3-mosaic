@@ -18,7 +18,13 @@ supports full Cn/Dn assemblies with bounded generated runs, in locked mode or
 with validated coupled seed/reference motion. It is not required for ordinary
 generation: RFD3 generates the new secondary structure without an H/L blueprint.
 
-## The three-command workflow
+## Choose a starting point
+
+For random starts, use the [cyclic contig guide](HOYEUNG_CONTIG_INPUT.md)
+or the [experimental dihedral guide](EXPERIMENTAL_DIHEDRAL.md).
+Each prepared YAML can go directly to `run`. Skip `init` for those files.
+
+## The three-command workflow for a supplied pose
 
 After installation and one-time checkpoint/profile setup, an ordinary design
 uses this lifecycle:
@@ -459,16 +465,12 @@ user decides whether to relax, refold, rank or discard them.
 | treating an advisory flag as deleted/failed output | inspect the retained CIF and audit details |
 | running a large campaign before a canary | run a small pilot before scaling; `run` already performs preflight |
 
-## Recommended campaign progression
+## Before a larger run
 
-1. Check the installation with `doctor`; use `plan` or `validate` when a
-   separate diagnostic is useful.
-2. Generate 2-10 designs at 50 timesteps as an engineering canary.
-3. Inspect fixed geometry, continuity, clashes, topology and output naming.
-4. Generate 20-50 designs at 200 timesteps for a scientific pilot.
-5. Compare fixed, masked and glycine conditioning only when relevant.
-6. Scale to the required campaign size after the task definition and output
-   behavior are frozen.
+Check the installation with `doctor` and review the task with `plan`. The
+default schedule is 50 noise levels. Keep the schedule and other settings
+consistent when comparing runs. Record the revision, input file, prepared
+task and output directory together.
 
 For common arguments, use `rfd3-mosaic init --help`; for all arguments, use
 `rfd3-mosaic init --help-all`. For expert graph

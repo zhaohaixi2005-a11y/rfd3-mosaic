@@ -3,6 +3,13 @@
 RFD3-Mosaic is a research extension of Foundry/RFdiffusion3. Contributions are
 welcome while the project is under active development.
 
+## Repository guide
+
+- **User entry points** · [First run](README.md#first-c3-example) and [workflow table](docs/rfd3_mosaic/PROJECT_STATUS.md).
+- **Validation** · The checkout keeps experiment inputs under `experiments/` and site profiles under `configs/rfd3_mosaic/sites/`. See `experiments/README.md` for their roles. Both directories are excluded from distributions.
+- **History** · [Archived comparisons](docs/rfd3_mosaic/archive/README.md) and `experiments/archive/` preserve earlier evidence. New examples belong in `examples/rfd3_mosaic/`.
+- **Release checks** · [Validation limits](DEVELOPMENT_STATUS.md) and [release checklist](PUBLIC_RELEASE_CHECKLIST.md).
+
 ## Development setup
 
 ```bash
