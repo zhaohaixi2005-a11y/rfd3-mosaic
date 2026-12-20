@@ -1,8 +1,9 @@
-"""Experimental representative queries with full, geometry-aware neighbour context.
+"""Identify representative queries within one complete protein orbit.
 
-This changes the pretrained network's information flow. It is not an exact
-factorization of all-copy inference. Only one complete protein Cn chain orbit
-is supported; no atom-prefix or chain-name assumptions are used.
+The layout supports cyclic symmetry and experimental dihedral symmetry.
+Orbit membership follows the symmetry transforms and atom correspondence,
+independent of chain names and storage order. Representative predictions
+can differ from the full-copy average.
 """
 
 from dataclasses import dataclass

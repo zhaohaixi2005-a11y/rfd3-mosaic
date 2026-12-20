@@ -10,7 +10,7 @@ class DnDragRefresh:
     pre-pooling token features are independent of motif_pos. Each move
     therefore changes only fixed x fixed atom pairs and their token pairs.
     Always repool whole tokens, including nonfixed atoms in partial tokens.
-    Outputs are private mutable scratch space owned by a single sampler run.
+    The output buffers are mutable and belong to a single trajectory.
     """
 
     def __init__(self, initializer):
