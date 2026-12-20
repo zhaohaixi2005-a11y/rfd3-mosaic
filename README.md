@@ -4,7 +4,7 @@ RFD3-Mosaic builds symmetric protein backbones around a supplied interface.
 Start with two fragments from a protein complex, choose the symmetry and
 linker length, then sample initial placements or use a pose you already have.
 
-[Get started](#getting-started) · [Configure sampling](#configure-sampling) · [Compare methods](#how-mosaic-works) · [Inspect results](#outputs-and-interpretation) · [Documentation](docs/rfd3_mosaic/README.md)
+[First run](#getting-started) · [Use your own input](#design-workflows) · [Settings](#configure-sampling) · [Methods](#how-mosaic-works) · [Results](#outputs-and-interpretation) · [All guides](docs/rfd3_mosaic/README.md)
 
 [![C3 sampling overview. Native RFD3 uses scheduled symmetry. Mosaic uses orbit-coupled noise with full-copy averaging or a pruned atom decoder.](docs/rfd3_mosaic/assets/c3-overview.png)](docs/rfd3_mosaic/assets/c3-overview.png)
 
@@ -30,7 +30,7 @@ For inference, place an authorized RFdiffusion3 checkpoint at
 profile. Check the environment with `rfd3-mosaic doctor --profile local`.
 See [installation and Slurm profiles](docs/rfd3_mosaic/INSTALLATION.md).
 
-### Try the included C₃ example
+### First C3 example
 
 From the repository root, prepare one random starting pose on CPU in a new
 directory. The [LHD101 template](examples/rfd3_mosaic/hoyeung_contig_cn.yaml)
@@ -42,8 +42,9 @@ rfd3-mosaic prepare-poses examples/rfd3_mosaic/hoyeung_contig_cn.yaml \
 rfd3-mosaic plan ./c3-poses/trial-0000/mosaic.yaml
 ```
 
-Check the reported backend and drag setting. On a machine with a compatible GPU,
-run the prepared task. Use the run directory printed by the command for the report.
+Preparation stops after writing the task. Check the backend and drag setting
+in the plan. On a machine with a compatible GPU, run the prepared task.
+Replace `RUN_DIRECTORY` with the path printed by `run` once it finishes.
 
 ```bash
 rfd3-mosaic run ./c3-poses/trial-0000/mosaic.yaml --run-root ./runs
@@ -51,6 +52,10 @@ rfd3-mosaic report RUN_DIRECTORY
 ```
 
 ## Design workflows
+
+Choose one of the following starting points. The examples in
+[examples/rfd3_mosaic](examples/rfd3_mosaic/) use portable settings.
+The developer validation files are separate.
 
 | Starting point | What to change |
 | --- | --- |
@@ -139,7 +144,9 @@ without repairing coordinates. Sequence design and refolding are separate steps.
 
 ## Documentation and attribution
 
-[Workflow guide](docs/rfd3_mosaic/WORKFLOW_GUIDE.md) · [CLI reference](docs/rfd3_mosaic/USER_CLI.md) · [Metric definitions](docs/rfd3_mosaic/STRUCTURE_METRIC_PROVENANCE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+**Users** · [Workflow guide](docs/rfd3_mosaic/WORKFLOW_GUIDE.md) · [CLI reference](docs/rfd3_mosaic/USER_CLI.md) · [Metric definitions](docs/rfd3_mosaic/STRUCTURE_METRIC_PROVENANCE.md)
+
+**Developers** · [Contributing](CONTRIBUTING.md) · [Validation scope](DEVELOPMENT_STATUS.md) · [Security](SECURITY.md)
 
 RFD3-Mosaic is a research extension of [Foundry](https://github.com/RosettaCommons/foundry)
 and [RFdiffusion3](models/rfd3/README.md). The random initializer adapts

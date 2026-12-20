@@ -1,8 +1,7 @@
 # Installing RFD3-Mosaic
 
-> **Release status:** research preview. The supported Cn/Dn paths are usable,
-> but APIs and experimental assembly capabilities may still change before the
-> first stable release.
+> **Research preview.** Start with the [included C3 example](../../README.md#first-c3-example).
+> The [dihedral initializer](EXPERIMENTAL_DIHEDRAL.md) is experimental.
 
 RFD3-Mosaic supports two execution layouts without changing the scientific
 compiler or sampler:
@@ -16,10 +15,7 @@ available. The bundled `local` and Slurm executors only describe how a process
 is launched; they do not restrict the underlying machine. Additional
 scheduler adapters can be added without changing the scientific design path.
 
-The supported product scope is the validated Cn/Dn constraint,
-supplied-interface, generated-interface packing and bounded-mobility path.
-Polyhedral compiler paths and advanced automatic cage solving remain research
-features and are not installation prerequisites.
+See [current workflows](PROJECT_STATUS.md) for input and validation limits.
 
 ## Install from the current checkout
 

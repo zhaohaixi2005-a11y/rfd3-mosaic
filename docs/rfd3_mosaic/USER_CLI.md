@@ -19,6 +19,9 @@ settings, audit evidence and references to per-step proposal decisions.
 > public interface, but compatibility is not guaranteed until the first stable
 > release.
 
+For a new batch of random starts, go to [Prepare starting poses](#prepare-starting-poses).
+For one prepared task, use `run` on its YAML file.
+
 ## Installation check
 
 ```bash

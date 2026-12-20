@@ -1,6 +1,6 @@
 schema_version: 1
 name: public-three-component-graph-c3-v100-s923
-input: ../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
+input: ../../../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
 symmetry: C3
 
 components:

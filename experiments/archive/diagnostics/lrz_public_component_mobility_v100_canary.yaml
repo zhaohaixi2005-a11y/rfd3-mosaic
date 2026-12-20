@@ -1,7 +1,7 @@
 schema_version: 1
-name: public-two-orbit-joint-mobility-c3-v100-s914
+name: public-component-mobility-c3-v100-s908
 
-input: ../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
+input: ../../../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
 symmetry:
   id: C3
   axis: [0.0, 0.0, 1.0]
@@ -17,10 +17,9 @@ constraints:
   - kind: fixed_xyz
     selector: A12-20
     atoms: all
-    coupling_group: mobile_orbit_alpha
-    pose: &joint_pose
+    coupling_group: mobile_left
+    pose:
       mode: bounded_mobile
-      proposal: scaffold_objectives
       max_translation: 3.0
       max_rotation_deg: 10.0
       start_fraction: 0.05
@@ -32,12 +31,11 @@ constraints:
   - kind: fixed_xyz
     selector: A26-37
     atoms: all
-    coupling_group: mobile_orbit_beta
-    pose: *joint_pose
+    coupling_group: fixed_right
 
 sampling:
   timesteps: 50
-  seed: 914
+  seed: 908
   preset: exact_mosaic
   low_memory_mode: true
   execution_backend: explicit_all_copy
@@ -47,4 +45,4 @@ resources:
 
 output:
   root: /path/to/rfd3-mosaic-runs
-  campaign: public-two-orbit-joint-mobility-50step-8_6
+  campaign: public-component-mobility-canary-8_5

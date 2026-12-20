@@ -15,7 +15,7 @@ PUBLIC_DOCUMENTS = (
     REPOSITORY / "SECURITY.md",
     REPOSITORY / "PUBLIC_RELEASE_CHECKLIST.md",
     REPOSITORY / "examples" / "rfd3_mosaic" / "inputs" / "README.md",
-    *(sorted((REPOSITORY / "docs" / "rfd3_mosaic").glob("*.md"))),
+    *(sorted((REPOSITORY / "docs" / "rfd3_mosaic").rglob("*.md"))),
 )
 FORBIDDEN_TRACKED_FILES = {".env"}
 FORBIDDEN_TRACKED_PREFIXES = (
@@ -73,7 +73,9 @@ def main() -> None:
                 )
 
     if failures:
-        raise SystemExit("Public-surface validation failed:\n- " + "\n- ".join(failures))
+        raise SystemExit(
+            "Public-surface validation failed:\n- " + "\n- ".join(failures)
+        )
     print(f"RFD3-Mosaic public surface: PASSED ({len(PUBLIC_DOCUMENTS)} documents)")
 
 

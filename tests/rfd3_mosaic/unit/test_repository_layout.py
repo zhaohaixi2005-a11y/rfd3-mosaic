@@ -5,6 +5,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import yaml
+
 REPOSITORY = Path(__file__).resolve().parents[3]
 SCRIPT_ROOT = REPOSITORY / "scripts" / "rfd3_mosaic"
 SCRIPT_ARCHIVE = SCRIPT_ROOT / "archive" / "legacy_direct"
@@ -85,17 +87,18 @@ class RepositoryLayoutTestCase(unittest.TestCase):
             with self.subTest(gate=gate_name):
                 self.assertTrue(gate.get("acceptance"))
 
-    def test_superseded_experiments_are_not_in_active_directory(self) -> None:
-        superseded = EXPERIMENT_ROOT / "archive" / "superseded"
-        self.assertTrue(superseded.is_dir())
-        archived_names = {
-            path.name for path in superseded.glob("*.yaml") if path.is_file()
-        }
-        active_names = {
-            path.name for path in EXPERIMENT_ROOT.glob("*.yaml") if path.is_file()
-        }
-        self.assertTrue(archived_names)
-        self.assertTrue(archived_names.isdisjoint(active_names))
+    def test_archived_experiments_are_separate_and_resolve_inputs(self) -> None:
+        archive = EXPERIMENT_ROOT / "archive"
+        for group in ("diagnostics", "superseded"):
+            designs = list((archive / group).glob("*.yaml"))
+            self.assertTrue(designs, group)
+            for path in designs:
+                with self.subTest(design=path.name):
+                    self.assertFalse((EXPERIMENT_ROOT / path.name).exists())
+                    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+                    source = (path.parent / data["input"]).resolve()
+                    self.assertTrue(source.is_file(), source)
+                    self.assertTrue(source.is_relative_to(REPOSITORY / "examples"))
 
 
 if __name__ == "__main__":

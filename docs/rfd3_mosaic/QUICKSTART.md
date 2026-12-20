@@ -1,9 +1,11 @@
 # RFD3-Mosaic quick start
 
-The ordinary workflow is **`init → run → report`**. One task is one editable
-YAML and one starting pose; `sampling.designs` controls how many diffusion
-trajectories start from that pose. RFD3 generates the new backbone and its
-secondary structure. A secondary-structure blueprint is not required.
+**First time using Mosaic?** Follow the [included C3 example](../../README.md#first-c3-example)
+to try a random start with the bundled input.
+
+**Already have a pose?** Use the three steps below to create a task from your
+own input. One task shares a starting pose across its diffusion samples.
+If you already have a prepared YAML file, [go directly to step 2](#2-run).
 
 This guide assumes the [installation and checkpoint setup](INSTALLATION.md)
 are complete. It does not depend on a particular institution or GPU model.
@@ -19,16 +21,6 @@ checkpoint without running inference. `local` means direct execution on the
 current compatible machine or allocated compute node.
 
 ## 1. Create a task
-
-For Ho-Yeung random initialization with a two-fragment interface seed, see the
-[contig input guide](HOYEUNG_CONTIG_INPUT.md). Its `prepare-poses --count N`
-option chooses the number of random starting poses (currently 1–4,096 per
-batch); 1,000 is only the default benchmark-sized setting. Each prepared task
-has one diffusion sample by default. New standard-memory Cn and experimental Dn random starts use rigid drag
-during diffusion by default with the full-copy and pruned decoder backends.
-To keep seed positions fixed, set `enable_rigid_drag: false` under
-`sampling` before preparing the batch. Direct runs keep their existing settings.
-Check the reported drag state in the CLI or `pose_tasks.json` before launch.
 
 For a supplied interface whose internal geometry must remain fixed:
 
@@ -75,7 +67,7 @@ optimization and all geometry diagnostics:
 | Path | Sampling configuration |
 | --- | --- |
 | All-copy (default) | `execution_backend: explicit_all_copy` |
-| Decoder dependency pruning (optional, supported Cn inputs) | `execution_backend: representative_monomer` and `representative_hidden_policy: decoder_dependencies` |
+| Decoder dependency pruning (optional, [scope](REPRESENTATIVE_MONOMER.md)) | `execution_backend: representative_monomer` and `representative_hidden_policy: decoder_dependencies` |
 
 Both use `low_memory_mode: false` and `cache_static_atom_pair_bias: true`.
 The cache reuses fixed atom-pair projections within each trajectory; neighbour
@@ -84,10 +76,11 @@ GPU memory limit. Ready-to-edit examples are
 [all-copy](../../examples/rfd3_mosaic/simple_interface_seed.yaml) and
 [decoder pruning](../../examples/rfd3_mosaic/simple_interface_seed_decoder_cached.yaml);
 set `output.root` before running. See the
-[matched timing and numerical checks](REPRESENTATIVE_MONOMER.md#shared-cache-integration-2026-12-09)
+[matched timing and numerical checks](archive/INFERENCE_2026-12-09.md#shared-cache-integration-2026-12-09)
 for the tested scope.
 
-Opt into the memory-saving path only when needed:
+For a task with rigid drag, set `sampling.enable_rigid_drag` to `false`
+before using low-memory mode. For the direct example above, use
 
 ```bash
 rfd3-mosaic run my-design.yaml --low-memory
@@ -136,7 +129,10 @@ these two inference paths. MPNN is a subsequent stage, not automatically run by
 this command. Backbone, fixed-motif, symmetry and clash diagnostics remain
 available; this policy does not mark failed geometry as passed.
 
-## Choose motion and diversity when needed
+## Motion for tasks created by `init`
+
+The switches below apply to `init`. For random starts, see
+[the separate drag setting](HOYEUNG_CONTIG_INPUT.md#choose-whether-the-interface-can-move).
 
 - `--component-motion locked` is the default: the chosen seed pose stays fixed.
 - `--component-motion guided` allows bounded, guided motion of the whole seed.

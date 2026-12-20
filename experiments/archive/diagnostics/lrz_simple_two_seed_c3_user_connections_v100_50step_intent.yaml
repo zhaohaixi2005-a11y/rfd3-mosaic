@@ -4,7 +4,7 @@ name: ordinary-two-seed-user-connected-c3-t50-s951
 
 # Two complete supplied interface seeds. Their internal contact geometry is
 # authoritative, but their mutual file-frame pose is deliberately discarded.
-input: ../examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb
+input: ../../../examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb
 seed_layout: solve
 
 goal:
