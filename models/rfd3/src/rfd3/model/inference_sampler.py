@@ -2991,6 +2991,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
 
             if (
                 constraint_runtime is None
+                or self._exact_symmetry_orbit_layout is None
                 or feature_initializer is None
                 or self.allow_realignment
                 or self.enable_orbit_rigid_motif_mobility
@@ -3042,6 +3043,10 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             assert not X_L.requires_grad, "X_L should not require gradients"
 
             if hoyeung_drag is not None and step_num > 0:
+                if constraint_runtime is None:
+                    raise RuntimeError(
+                        "Rigid drag requires an active constraint runtime"
+                    )
                 candidate, target = hoyeung_drag.step(
                     X_L, step_num=step_num, timesteps=self.num_timesteps
                 )
