@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the maintained public documentation boundary."""
+"""Check tracked files, deployment references and local documentation links."""
 
 from __future__ import annotations
 
