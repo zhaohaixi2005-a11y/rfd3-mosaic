@@ -919,15 +919,12 @@ def _write_public_experiment(
         mode="json",
         exclude_none=True,
     )
-    # Initial-pose sampling is compiled from the public design into the
-    # AssemblySpecification.  The internal experiment envelope contains only
-    # diffusion-loop settings.
+    # AssemblySpecification owns the initial pose. The experiment records
+    # the settings used during diffusion.
     sampling = design.sampling.model_dump(
         mode="json",
-        # These fields are compiler/audit inputs carried by the frozen public
-        # design, not controls for the generic diffusion-loop envelope.  In
-        # particular, forwarding ``scaffold_core_quality`` here made a valid
-        # public design fail later as an unknown internal sampling field.
+        # The frozen design retains these compiler and audit fields.
+        # The diffusion schema rejects them as unknown sampling options.
         exclude={
             "initial_pose",
             "initial_poses",
@@ -1084,7 +1081,7 @@ def _print_execution_plan(plan: dict, *, output_format: str) -> None:
 
 
 def _load_public_design_if_present(path: Path) -> UserDesignSpec | None:
-    """Recognize the new public schema without misreading legacy configs."""
+    """Distinguish public design files from legacy experiment configurations."""
 
     source = path.expanduser().resolve()
     if not source.is_file():

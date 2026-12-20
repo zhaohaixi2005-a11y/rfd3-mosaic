@@ -131,7 +131,7 @@ def xyz_rotation(degrees):
 def draw_geometry(
     key_xyz, rng, minimum, maximum, *, order=3, from_chain="B", to_chain="A"
 ):
-    """Port of sample_init's geometry, not the author's RFD1 model or sampler."""
+    """Compute the initial placement using the geometry from ``sample_init``."""
     if type(order) is not int or order < 3:
         raise ValueError("Ho-Yeung preparation requires Cn with n >= 3")
     return _draw_cyclic_geometry(
@@ -245,8 +245,8 @@ def _scope(design: UserDesignSpec, *, dihedral=False):
     legacy_mobility = any(
         c.get("pose", {}).get("mode", "fixed") != "fixed" for c in fixed
     )
-    # Only newly prepared random poses opt in. Preserve explicit false and
-    # never change the meaning of existing direct-run tasks or native jobs.
+    # Apply the default during random pose preparation only. Preserve
+    # explicit overrides and the settings of previously prepared tasks.
     if "enable_rigid_drag" not in design.sampling.model_fields_set:
         sampling["enable_rigid_drag"] = (
             supported_backend
@@ -284,9 +284,8 @@ def prepare_dihedral_poses(
 ):
     """Experimental Dn geometry with two cyclic seed-connected components.
 
-    This extends the initialization geometry, not Ho-Yeung's ring drag law.
-    It does not prescribe or guarantee a connecting interface between the two
-    cyclic components. Downstream contact/connectivity auditing is required.
+    Initialization leaves the interface between the two cyclic components
+    unspecified. Assess their contacts and connectivity after generation.
     """
     if not math.isfinite(axial_offset) or axial_offset < 0:
         raise ValueError("Dihedral axial offset must be finite and nonnegative")

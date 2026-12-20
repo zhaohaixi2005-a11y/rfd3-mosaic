@@ -1,4 +1,4 @@
-"""Compile public sampling declarations into backend-neutral runtime intent."""
+"""Compile sampling settings into a backend-independent execution plan."""
 
 from __future__ import annotations
 
@@ -94,12 +94,10 @@ def pose_plan_is_stochastic(plan: SamplingPlan) -> bool:
 def design_sampling_assignments(
     plan: SamplingPlan,
 ) -> tuple[DesignSamplingAssignment, ...]:
-    """Expand ``designs`` without confusing pose and diffusion randomness.
+    """Assign diffusion samples to the single starting pose of a task.
 
-    One task realizes one input pose, shared by every diffusion trajectory.
-    Runtime component mobility is an independent choice: shared starting
-    coordinates do not imply shared final coordinates for movable tasks.
-    Different input poses belong to separate tasks, never to design indices.
+    A design index selects a trajectory within the task. Components that
+    can move during diffusion may finish at different positions.
     """
 
     diffusion = plan.diffusion
