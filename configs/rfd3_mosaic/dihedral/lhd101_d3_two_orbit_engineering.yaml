@@ -3,9 +3,9 @@ interface_seed:
   mode: se3_static
   random_seed: 83
 
-  # This deliberately duplicates the LHD101 reference interface into two
-  # disjoint motif orbits.  It validates multi-orbit plumbing; it is not a
-  # claim that the resulting geometry is a biologically meaningful cage.
+  # This regression fixture assigns the same LHD101 interface to two
+  # disjoint motif orbits. It tests orbit handling only. Assembly stability
+  # has not been evaluated.
   fragments:
     first_left:
       source: examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb

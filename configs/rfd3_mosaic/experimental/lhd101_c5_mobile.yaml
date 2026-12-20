@@ -68,8 +68,8 @@ interface_seed:
         from_reference_seed: true
         translation_tolerance: 2.0
         rotation_tolerance_deg: 10.0
-      # Experimental local refinement only.  These cumulative bounds are
-      # intentionally too small to rescue a badly oriented starting pose.
+      # The cumulative limits restrict motion to a local neighborhood of
+      # the initial pose.
       mobility:
         mode: orbit_rigid
         proposal: scaffold_objectives
