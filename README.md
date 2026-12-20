@@ -15,6 +15,8 @@ clouds are schematic.*
 
 ## Getting started
 
+[Install from scratch](docs/rfd3_mosaic/INSTALLATION.md) · [Worked C3 example](docs/rfd3_mosaic/WORKED_EXAMPLE.md) · [Batch runs](docs/rfd3_mosaic/BATCH_RUNS.md) · [Troubleshooting](docs/rfd3_mosaic/TROUBLESHOOTING.md)
+
 Run the following commands from the repository root with Python 3.12.
 GPU inference requires a CUDA-compatible PyTorch installation and an
 RFdiffusion3 checkpoint.
@@ -44,13 +46,13 @@ rfd3-mosaic prepare-poses examples/rfd3_mosaic/hoyeung_contig_cn.yaml \
 rfd3-mosaic plan ./c3-poses/trial-0000/mosaic.yaml
 ```
 
-Preparation stops after writing the task. Check the backend and drag setting
-in the plan. On a machine with a compatible GPU, run the prepared task.
-Replace `RUN_DIRECTORY` with the path printed by `run` once it finishes.
+Preparation stops after writing the task. Check the backend in the preparation
+output and the drag setting in the plan. Run the prepared task on a GPU host.
+Replace `RECEIPT_PATH` with the `submission.json` path printed by `run`.
 
 ```bash
 rfd3-mosaic run ./c3-poses/trial-0000/mosaic.yaml --run-root ./runs
-rfd3-mosaic report RUN_DIRECTORY
+rfd3-mosaic report RECEIPT_PATH
 ```
 
 ## Design workflows

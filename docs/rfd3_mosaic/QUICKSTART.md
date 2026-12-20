@@ -1,6 +1,6 @@
 # RFD3-Mosaic quick start
 
-**First time using Mosaic?** Follow the [included C3 example](../../README.md#first-c3-example)
+**First time using Mosaic?** Follow the [worked C3 example](WORKED_EXAMPLE.md)
 to try a random start with the bundled input.
 
 **Already have a pose?** Use the three steps below to create a task from your

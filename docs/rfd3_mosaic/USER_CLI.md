@@ -720,6 +720,9 @@ active development and should be pinned to a commit for reproducibility.
 
 ## Prepare starting poses
 
+For a step-by-step example, see [one C3 task](WORKED_EXAMPLE.md) or
+[preparing and tracking a batch](BATCH_RUNS.md).
+
 `prepare-poses` defaults to 1,000 independent [two-fragment Cn draws](HOYEUNG_CONTIG_INPUT.md).
 Choose a smaller batch with `--count`. Use `--method experimental-dihedral`
 for [Dn starts](EXPERIMENTAL_DIHEDRAL.md) or `--method geometry` for ranked
