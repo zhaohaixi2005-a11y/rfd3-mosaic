@@ -20,6 +20,16 @@ current compatible machine or allocated compute node.
 
 ## 1. Create a task
 
+For Ho-Yeung random initialization with a two-fragment interface seed, see the
+[contig input guide](HOYEUNG_CONTIG_INPUT.md). Its `prepare-poses --count N`
+option chooses the number of random starting poses (currently 1–4,096 per
+batch); 1,000 is only the default benchmark-sized setting. Each prepared task
+has one diffusion sample by default. New standard-memory Cn and experimental Dn random starts use rigid drag
+during diffusion by default with the full-copy and pruned decoder backends.
+To keep seed positions fixed, set `enable_rigid_drag: false` under
+`sampling` before preparing the batch. Direct runs keep their existing settings.
+Check the reported drag state in the CLI or `pose_tasks.json` before launch.
+
 For a supplied interface whose internal geometry must remain fixed:
 
 ```bash
@@ -153,8 +163,18 @@ workflow. For an explicitly supplied complete backbone, experimental
 partial diffusion with locked or coupled mobile seeds; this is an optional
 workflow with its own supported scope.
 
-Public runs use 50 timesteps and `sampling.geometry_postprocess: check_only` by
-default: generate, restore hard constraints, audit and export. Iterative C-alpha,
+Public runs default to 50 timesteps. Set `sampling.timesteps` to an integer
+from 2 to 200 to change the schedule. For example, this configuration uses
+75 timesteps and keeps the seed in place.
+
+```yaml
+sampling:
+  timesteps: 75
+  enable_rigid_drag: false
+```
+
+The default `sampling.geometry_postprocess: check_only` restores hard constraints,
+audits the result and exports it. Iterative C-alpha,
 peptide and covalent repair has been removed; `geometry_postprocess: repair`
 is rejected. See the [archive record](archive/iterative_geometry_repair/README.md).
 Failed geometry remains flagged in output metadata; removing repair does not

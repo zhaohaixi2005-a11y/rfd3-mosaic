@@ -3,8 +3,11 @@
 This branch ports the starting-layout algorithm from the [public Ho-Yeung
 interface-seed source](https://github.com/Khmelinskaia-Lab/RFdiffusion_interfaceseed/blob/e429babbd32ba64394eb1039a3ff952c0f0560c9/rfdiffusion/inference/model_runners.py#L311-L445).
 The BSD notice is in [HO_YEUNG_INITIALIZER_BSD_NOTICE.txt](HO_YEUNG_INITIALIZER_BSD_NOTICE.txt).
-It is scoped to the published LHD101 C3 interface and two exact input-file
-encodings. The public source revision is not the historical `1479db7` variant.
+The original benchmark was scoped to the published LHD101 C3 interface and two
+exact input-file encodings. The public preparation route now also accepts
+[two-fragment Cn contigs](HOYEUNG_CONTIG_INPUT.md), while retaining the original
+LHD101/C3 draw sequence. The public source revision is not the historical
+`1479db7` variant.
 
 ```sh
 rfd3-mosaic prepare-poses examples/rfd3_mosaic/simple_interface_seed.yaml --output-dir ./lhd101-poses --count 1000 --seed 0
@@ -25,7 +28,9 @@ Preparation writes 1000 independent pose tasks and a ledger; it does not launch
 1000 GPU jobs. Explicit smaller counts are supported for smoke checks. Counts up
 to 4096 are supported. This is 1000 unranked draws, not a best-of-1000 shortlist.
 
-For other structures/symmetries, select the retained generic geometry method:
+For other two-fragment protein seeds with cyclic symmetry, use the
+[contig input guide](HOYEUNG_CONTIG_INPUT.md). For the separate geometry-ranking
+workflow, select the retained generic method (subject to its own capabilities):
 
 ```sh
 rfd3-mosaic prepare-poses design.yaml --method geometry --output-dir ./poses --candidates 1000 --count 4
@@ -54,6 +59,17 @@ explicitly selects the same decoder pruning policy and cache. Earlier head-only,
 hidden-state-sharing and shared-FFN modes are historical experiments, not the
 recommended pipeline. See [the two inference paths](REPRESENTATIVE_MONOMER.md).
 MPNN and downstream folding validation remain subsequent stages.
+
+## Optional rigid drag
+
+New standard-memory C3 pose tasks use drag by default with both supported
+backends. For a fixed placement set `sampling.enable_rigid_drag` to
+`false` in the template. The switch affects diffusion only. Existing direct
+runs and the initial random draw are unchanged. The standard dense checkpoint refreshes
+the moved atom pairs and cached attention biases at each update. The model
+reuses fixed sequence-neighbour information within a trajectory and repeats
+the spatial search at each step. See the [cache diagnostics and reference
+settings](EXPERIMENTAL_DIHEDRAL.md#inference-options) for Cn and Dn.
 
 ## Preparation readiness check (2026-12-08)
 

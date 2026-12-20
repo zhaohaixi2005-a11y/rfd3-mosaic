@@ -35,6 +35,7 @@ _SAMPLER_DIAGNOSTIC_KEYS = (
     "representative_monomer_diagnostics",
     "geometry_postprocess_diagnostics",
     "motif_mobility_diagnostics",
+    "hoyeung_drag_diagnostics",
     "graph_interface_guidance_diagnostics",
     "scaffold_core_guidance_diagnostics",
     "generated_polymer_continuity_diagnostics",

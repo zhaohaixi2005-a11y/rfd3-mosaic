@@ -182,6 +182,26 @@ class MosaicConstraintRuntime:
         self.synchronize_conditioning(self.fixed_target)
         self.conditioning_refresh_count += 1
 
+    def publish_pre_model_target(self, coordinates, target, projector) -> None:
+        """Publish a rigid drag target before the next denoiser call.
+
+        The caller synchronizes its private conditioning and fails the entire
+        attempt on errors. This path never silently vetoes a drag proposal.
+        """
+        self._require_running("pre_model_drag")
+        if self.proposal_hook is not None or self.cylindrical_projector is not None:
+            raise ValueError("Pre-model drag cannot be mixed with other pose proposals")
+        value = self._validated_target(target)
+        if not torch.equal(coordinates[:, self.fixed_mask], value[:, self.fixed_mask]):
+            raise ValueError("Pre-model fixed coordinates do not match the drag target")
+        projector.validate_closure(coordinates, "Ho-Yeung pre-model drag")
+        self.fixed_target = value.clone()
+        self.projector = projector
+        self.conditioning_refresh_count += 1
+        self._phase_counts["pre_model_drag"] = (
+            self._phase_counts.get("pre_model_drag", 0) + 1
+        )
+
     def _require_running(self, phase: str) -> None:
         if self._state != "running":
             raise RuntimeError(

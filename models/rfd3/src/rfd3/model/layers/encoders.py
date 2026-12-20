@@ -164,10 +164,70 @@ class TokenInitializer(nn.Module):
         #     linearNoBias(c_z, c_z),
         # )
 
-    def forward(self, f):
+    def _dense_atom_pairs(self, f, C_L, Z_init_II, tok_idx, drag_cache=None):
+        projections = (
+            self.process_single_l(C_L),
+            self.process_single_m(C_L),
+            self.process_z(Z_init_II),
+        )
+        if drag_cache is not None:
+            drag_cache.capture(f, Z_init_II, projections)
+        return self._pairs_from_projections(f, tok_idx, projections)
+
+    def _pairs_from_projections(self, f, tok_idx, projections):
+        # Embed motif coordinates
+        valid_mask = (
+            f["is_motif_atom_with_fixed_coord"].unsqueeze(-1)
+            & f["is_motif_atom_with_fixed_coord"].unsqueeze(-2)
+        ).unsqueeze(-1)
+        P_LL = self.motif_pos_embedder(f["motif_pos"], valid_mask)  # (L, L, c_atompair)
+
+        # Embed ref pos
+        atoms_in_same_token = (
+            f["ref_space_uid"].unsqueeze(-1) == f["ref_space_uid"].unsqueeze(-2)
+        ).unsqueeze(-1)
+        # Only consider ref_pos for atoms given seq (otherwise ref_pos is 0, doesn't make sense to compute)
+        atoms_has_seq = (
+            f["is_motif_atom_with_fixed_seq"].unsqueeze(-1)
+            & f["is_motif_atom_with_fixed_seq"].unsqueeze(-2)
+        ).unsqueeze(-1)
+        valid_mask = atoms_in_same_token & atoms_has_seq
+        P_LL = P_LL + self.ref_pos_embedder(f["ref_pos"], valid_mask)
+
+        left, right, token_pairs = projections
+        P_LL = P_LL + (left.unsqueeze(-2) + right.unsqueeze(-3))
+        P_LL = P_LL + token_pairs[..., tok_idx, :, :][..., tok_idx, :]
+        P_LL = P_LL + self.pair_mlp(P_LL)
+        P_LL = P_LL.contiguous()
+
+        return P_LL
+
+    def _pool_atom_pairs(self, P_LL, tok_idx):
+        # Pool P_LL to token level to provide atom-level resolution for token track
+        pooled_atom_level_features = pairwise_mean_pool(
+            pairwise_atom_features=self.process_pll(P_LL).unsqueeze(0),
+            atom_to_token_map=tok_idx,
+            I=int(tok_idx.max().item()) + 1,
+            dtype=P_LL.dtype,
+        ).squeeze(0)
+        return self.project_pll(pooled_atom_level_features)
+
+    def forward(self, f, *, drag_cache=None):
         """
         Provides initial representation for atom and token representations
         """
+        if drag_cache is not None:
+            if (
+                self.training
+                or torch.is_grad_enabled()
+                or self.use_chunked_pll
+                or self.atom_transformer is not None
+            ):
+                raise ValueError(
+                    "Dn pair refresh requires dense evaluation without an initializer atom transformer"
+                )
+            if drag_cache.outputs is not None:
+                return drag_cache.refresh(f)
         tok_idx = f["atom_to_token_map"]
         L = len(tok_idx)
         f["ref_atom_name_chars"] = f["ref_atom_name_chars"].reshape(L, -1)
@@ -238,50 +298,8 @@ class TokenInitializer(nn.Module):
                     "Z_II": Z_init_II,
                 }
             else:
-                # Original full P_LL computation
-                ##################################################################################
-                # Embed motif coordinates
-                valid_mask = (
-                    f["is_motif_atom_with_fixed_coord"].unsqueeze(-1)
-                    & f["is_motif_atom_with_fixed_coord"].unsqueeze(-2)
-                ).unsqueeze(-1)
-                P_LL = self.motif_pos_embedder(
-                    f["motif_pos"], valid_mask
-                )  # (L, L, c_atompair)
-
-                # Embed ref pos
-                atoms_in_same_token = (
-                    f["ref_space_uid"].unsqueeze(-1) == f["ref_space_uid"].unsqueeze(-2)
-                ).unsqueeze(-1)
-                # Only consider ref_pos for atoms given seq (otherwise ref_pos is 0, doesn't make sense to compute)
-                atoms_has_seq = (
-                    f["is_motif_atom_with_fixed_seq"].unsqueeze(-1)
-                    & f["is_motif_atom_with_fixed_seq"].unsqueeze(-2)
-                ).unsqueeze(-1)
-                valid_mask = atoms_in_same_token & atoms_has_seq
-                P_LL = P_LL + self.ref_pos_embedder(f["ref_pos"], valid_mask)
-
-                ##################################################################################
-
-                P_LL = P_LL + (
-                    self.process_single_l(C_L).unsqueeze(-2)
-                    + self.process_single_m(C_L).unsqueeze(-3)
-                )
-                P_LL = (
-                    P_LL
-                    + self.process_z(Z_init_II)[..., tok_idx, :, :][..., tok_idx, :]
-                )
-                P_LL = P_LL + self.pair_mlp(P_LL)
-                P_LL = P_LL.contiguous()
-
-                # Pool P_LL to token level to provide atom-level resolution for token track
-                pooled_atom_level_features = pairwise_mean_pool(
-                    pairwise_atom_features=self.process_pll(P_LL).unsqueeze(0),
-                    atom_to_token_map=tok_idx,
-                    I=int(tok_idx.max().item()) + 1,
-                    dtype=P_LL.dtype,
-                ).squeeze(0)
-                Z_init_II = Z_init_II + self.project_pll(pooled_atom_level_features)
+                P_LL = self._dense_atom_pairs(f, C_L, Z_init_II, tok_idx, drag_cache)
+                Z_init_II = Z_init_II + self._pool_atom_pairs(P_LL, tok_idx)
 
                 # Mix atom conditioning features via sequence-local attention
                 if exists(self.atom_transformer):

@@ -638,6 +638,10 @@ class UserSamplingSpec(StrictModel):
     preset: Literal["exact_mosaic"] = "exact_mosaic"
     low_memory_mode: bool = False
     cache_static_atom_pair_bias: bool = True
+    enable_rigid_drag: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("enable_rigid_drag", "enable_hoyeung_rigid_drag"),
+    )
     representative_hidden_policy: Literal["independent", "decoder_dependencies"] = (
         "independent"
     )
@@ -667,6 +671,14 @@ class UserSamplingSpec(StrictModel):
 
     @model_validator(mode="after")
     def reject_ambiguous_pose_declarations(self) -> "UserSamplingSpec":
+        if self.enable_rigid_drag and (
+            self.low_memory_mode
+            or self.scaffold_artifact is not None
+            or self.execution_backend == "local_neighbourhood"
+        ):
+            raise ValueError(
+                "Ho-Yeung drag requires standard memory and full-noise all-copy or decoder inference"
+            )
         if (
             self.scaffold_artifact is not None
             and self.execution_backend != "explicit_all_copy"
@@ -1029,6 +1041,11 @@ class UserDesignSpec(StrictModel):
     guidance: ExpertPackingGuidanceSpec | None = None
     conditioning: UserConditioningSpec = Field(default_factory=UserConditioningSpec)
     assembly_shape: UserAssemblyShapeSpec | None = None
+    contig: str | None = Field(
+        default=None,
+        exclude=True,
+        description="Ho-Yeung two-fragment contig, e.g. Y211-241/70-100/X165-194; X=A, Y=B.",
+    )
     generation: tuple[GenerationClause, ...] = ()
     constraints: tuple[ConstraintClause, ...] = ()
     components: dict[Identifier, UserAssemblyComponentSpec] = Field(
@@ -1040,6 +1057,13 @@ class UserDesignSpec(StrictModel):
     sampling: UserSamplingSpec = Field(default_factory=UserSamplingSpec)
     resources: UserResourceSpec = Field(default_factory=UserResourceSpec)
     output: UserOutputSpec | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def expand_interface_contig(cls, value: object) -> object:
+        from rfd3_mosaic.schema.hoyeung_contig import expand_interface_contig
+
+        return expand_interface_contig(value)
 
     @model_validator(mode="before")
     @classmethod

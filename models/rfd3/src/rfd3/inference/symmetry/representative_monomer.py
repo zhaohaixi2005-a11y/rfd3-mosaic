@@ -149,17 +149,20 @@ def build_representative_monomer(
         raise ValueError("representative_monomer requires full-noise diffusion")
     symmetry = str(f.get("symmetry_id", "")).upper()
     if (
-        not symmetry.startswith("C")
+        not symmetry.startswith(("C", "D"))
         or not symmetry[1:].isdigit()
         or int(symmetry[1:]) < 2
     ):
-        raise ValueError("representative_monomer requires protein Cn, n >= 2")
+        raise ValueError("representative_monomer requires protein Cn or Dn, n >= 2")
     layout = build_symmetry_orbit_layout(f, like=coordinates)
     if len(layout.entity_orbits) != 1:
         raise ValueError("representative_monomer requires one complete monomer orbit")
     _, master_id, orbit = layout.entity_orbits[0]
-    if len(orbit) != int(symmetry[1:]):
-        raise ValueError("representative_monomer requires every Cn copy")
+    copies_required = int(symmetry[1:]) * (2 if symmetry.startswith("D") else 1)
+    if len(orbit) != copies_required or {t for t, _ in orbit} != set(
+        layout.sym_transforms
+    ):
+        raise ValueError("representative_monomer requires every Cn or Dn copy")
     tok = f["atom_to_token_map"].long()
     if not bool(f["is_protein"].all()):
         raise ValueError(

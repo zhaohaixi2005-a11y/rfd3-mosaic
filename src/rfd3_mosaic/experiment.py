@@ -541,6 +541,7 @@ def build_execution_plan(experiment: ResolvedExperiment) -> dict[str, Any]:
             "execution_backend": sampling["execution_backend"],
             "representative_hidden_policy": sampling["representative_hidden_policy"],
             "cache_static_atom_pair_bias": sampling["cache_static_atom_pair_bias"],
+            "enable_rigid_drag": sampling.get("enable_rigid_drag", False),
             "geometry_postprocess": sampling["geometry_postprocess"],
             "neighbour_radius": sampling["neighbour_radius"],
             "dump_trajectories": sampling["dump_trajectories"],
@@ -709,6 +710,13 @@ def resolve_experiment(
     sampling = raw.get("sampling") or {}
     if not isinstance(sampling, dict):
         raise ValueError("sampling must be a mapping")
+    if "enable_hoyeung_rigid_drag" in sampling:
+        if "enable_rigid_drag" in sampling:
+            raise ValueError(
+                "Specify only sampling.enable_rigid_drag, not both drag keys"
+            )
+        sampling = sampling.copy()
+        sampling["enable_rigid_drag"] = sampling.pop("enable_hoyeung_rigid_drag")
     if low_memory_override is not None:
         sampling = {**sampling, "low_memory_mode": low_memory_override}
     _reject_unknown(
@@ -721,6 +729,7 @@ def resolve_experiment(
             "seed",
             "low_memory_mode",
             "cache_static_atom_pair_bias",
+            "enable_rigid_drag",
             "representative_hidden_policy",
             "execution_backend",
             "geometry_postprocess",
@@ -762,7 +771,20 @@ def resolve_experiment(
         raise ValueError(
             "Iterative geometry repair was removed; sampling.geometry_postprocess must be check_only"
         )
+    drag = _boolean(
+        sampling.get("enable_rigid_drag", False),
+        "sampling.enable_rigid_drag",
+    )
+    if drag and (
+        preset != "exact_mosaic"
+        or sampling.get("low_memory_mode", False)
+        or backend == "local_neighbourhood"
+    ):
+        raise ValueError(
+            "Ho-Yeung drag requires exact Mosaic in standard memory with full-copy or decoder inference"
+        )
     resolved_sampling = {
+        "enable_rigid_drag": drag,
         "preset": preset,
         "timesteps": timesteps,
         "designs": _positive_integer(sampling.get("designs", 1), "sampling.designs"),
