@@ -1,7 +1,9 @@
-# For docs / outputs from example notebooks;
+# Generated notebook and example outputs
 demo/*/**.cif*
 demo/*/**.json
 examples/*.cif
+
+# Local model weights
 **.ckpt
 **.pt
 
@@ -224,7 +226,7 @@ logs/
 *.sif
 *.out
 
-# Misc
+# Local notebooks, intermediate results and scheduler output
 **/notebooks/
 **/scratch/
 **/outputs/
