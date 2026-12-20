@@ -1,27 +1,29 @@
 # RFD3-Mosaic
 
-RFD3-Mosaic builds symmetric protein backbones around a supplied interface.
-Start with two fragments from a protein complex, choose the symmetry and
-linker length, then sample initial placements or use a pose you already have.
+RFD3-Mosaic extends RFdiffusion3 to generate symmetric protein backbones
+around a supplied interface. It supports cyclic assemblies and experimental
+dihedral assemblies. The input specifies the interface fragments, symmetry
+and linker length. Initial placements may be supplied or sampled.
 
-[First run](#getting-started) · [Use your own input](#design-workflows) · [Settings](#configure-sampling) · [Methods](#how-mosaic-works) · [Results](#outputs-and-interpretation) · [All guides](docs/rfd3_mosaic/README.md)
+[Installation](#getting-started) · [C3 example](#first-c3-example) · [Inputs](#design-workflows) · [Sampling](#configure-sampling) · [Methods](#how-mosaic-works) · [Outputs](#outputs-and-interpretation) · [Documentation](docs/rfd3_mosaic/README.md)
 
 [![C3 sampling overview. Native RFD3 uses scheduled symmetry. Mosaic uses orbit-coupled noise with full-copy averaging or a pruned atom decoder.](docs/rfd3_mosaic/assets/c3-overview.png)](docs/rfd3_mosaic/assets/c3-overview.png)
 
-*Three ways to sample the same C₃ interface. The colors identify chains A, B
-and C. The point clouds illustrate intermediate states. Open any figure at
-full resolution to read the equations.*
+*Figure 1. C₃ sampling with native RFD3, Mosaic full-copy and Mosaic
+decoder pruning. Colors identify chains A, B and C. Intermediate point
+clouds are schematic.*
 
 ## Getting started
 
-Use Python 3.12 and a checkout of this branch. Create a virtual environment
-and install PyTorch for your CUDA runtime before installing Mosaic.
+Run the following commands from the repository root with Python 3.12.
+GPU inference requires a CUDA-compatible PyTorch installation and an
+RFdiffusion3 checkpoint.
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-# Install the PyTorch build for your machine here.
+# Install a PyTorch build compatible with the local CUDA runtime.
 python -m pip install -e ".[rfd3]"
 ```
 
@@ -53,11 +55,9 @@ rfd3-mosaic report RUN_DIRECTORY
 
 ## Design workflows
 
-Choose one of the following starting points. The examples in
-[examples/rfd3_mosaic](examples/rfd3_mosaic/) use portable settings.
-The developer validation files are separate.
+The [example configurations](examples/rfd3_mosaic/) cover three input types.
 
-| Starting point | What to change |
+| Input | Configuration |
 | --- | --- |
 | A two-fragment interface and random cyclic poses | Copy the [Cn template](examples/rfd3_mosaic/hoyeung_contig_cn.yaml). Set `input`, `symmetry` and `contig`. The [contig guide](docs/rfd3_mosaic/HOYEUNG_CONTIG_INPUT.md) covers residue IDs and chain order for Cn with n ≥ 3. |
 | A dihedral assembly | Use the [experimental Dn guide](docs/rfd3_mosaic/EXPERIMENTAL_DIHEDRAL.md) and explicit fragment connections. D2 and D3 have four and six chains. Check whether the two cyclic components contact each other. |
@@ -69,12 +69,14 @@ In the C₃ example, `Y211-241/70-100/X165-194` specifies chain B residues
 
 ## Configure sampling
 
-**Starting poses and diffusion samples are separate controls.** Set `--count`
+Set `--count`
 to draw 1–4,096 initial poses. The default is 1,000 for Cn and 4 for
 experimental Dn. Each successful draw produces one task. Preparation records
 all attempts in `pose_tasks.json` and prints the first runnable command.
-Use `--list-commands` to print the entire list.
-Set `sampling.designs` in a prepared task to sample that placement more than once.
+Use `--list-commands` to display all runnable commands.
+
+Within a prepared task, `sampling.designs` sets the number of diffusion
+samples that share the same initial placement.
 
 Edit the template's `sampling` section before preparing poses. These are the
 defaults for standard-memory random starts with a compatible rigid interface.
@@ -133,8 +135,8 @@ position. The initial random draw is independent of this setting.
 
 ## Outputs and interpretation
 
-Open `generated_structures_cif/` in the run directory for the generated
-structures. The run also records the inputs, settings and structural audits.
+Each run stores the generated structures in `generated_structures_cif/`
+alongside the input records, resolved settings and structural audits.
 
 **Check the seed–linker junctions**, especially with rigid drag. A seed can
 retain its internal geometry while the adjacent backbone has unusual Cα
