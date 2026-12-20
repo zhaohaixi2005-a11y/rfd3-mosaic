@@ -39,9 +39,8 @@ class RepositoryLayoutTestCase(unittest.TestCase):
         ).stdout.splitlines()
         self.assertEqual(tracked, [])
 
-        # Historical submission scripts are deliberately local-only.  They are
-        # useful in long-lived development checkouts, but are excluded from the
-        # public repository and therefore absent from a clean CI checkout.
+        # A clean checkout omits the local archive. Check its contents only
+        # when a developer has retained the historical scripts.
         if not SCRIPT_ARCHIVE.exists():
             return
 
