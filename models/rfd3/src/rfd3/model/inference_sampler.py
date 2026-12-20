@@ -307,6 +307,12 @@ class SampleDiffusionConfig:
     ] = "explicit_all_copy"
     symmetry_neighbour_radius: int = 1
     cache_static_atom_pair_bias: bool = False
+    enable_hoyeung_rigid_drag: bool = False
+    incremental_dn_drag: bool = True
+    incremental_cn_drag: bool = True
+    cache_drag_sequence_neighbours: bool = True
+    hoyeung_drag_weight: float = 1.0
+    hoyeung_random_drag: bool = True
     representative_hidden_policy: Literal[
         "independent",
         "copy",
@@ -954,6 +960,18 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         ):
             raise ValueError(
                 "Experimental hidden synchronization requires representative_monomer"
+            )
+        if self.enable_hoyeung_rigid_drag and (
+            not exact_state
+            or not self.preserve_fixed_motif_during_symmetry
+            or self.allow_realignment
+            or self.enable_orbit_rigid_motif_mobility
+            or self.use_classifier_free_guidance
+            or self.enable_partial_cylindrical_network_conditioning
+            or self.symmetry_execution_backend == "local_neighbourhood"
+        ):
+            raise ValueError(
+                "Ho-Yeung drag requires exact fixed-group Mosaic without other mobility, realignment or CFG"
             )
         if self.symmetry_execution_backend not in valid_backends:
             raise ValueError(
@@ -1965,6 +1983,13 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 build_representative_monomer,
             )
 
+            if (
+                str(f.get("symmetry_id", "")).upper().startswith("D")
+                and self.representative_hidden_policy != "decoder_dependencies"
+            ):
+                raise ValueError(
+                    "Dn representative_monomer requires decoder_dependencies"
+                )
             representative_context = build_representative_monomer(
                 f, coord_atom_lvl_to_be_noised
             )
@@ -2013,7 +2038,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             diffusion_batch_size=D,
             initializer_outputs=initializer_outputs,
         )
-        if mobile_orbit_count:
+        if mobile_orbit_count or self.enable_hoyeung_rigid_drag:
             f = self._copy_motif_mobility_runtime_features(f)
         # Bind after detaching runtime conditioning: accepted pose updates
         # replace motif_pos in this mapping, and the chunked denoiser must
@@ -2960,6 +2985,41 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     **extra,
                 )
 
+        hoyeung_drag = None
+        if self.enable_hoyeung_rigid_drag:
+            from rfd3.inference.symmetry.hoyeung_drag import HoyeungRigidDrag
+
+            if (
+                constraint_runtime is None
+                or feature_initializer is None
+                or self.allow_realignment
+                or self.enable_orbit_rigid_motif_mobility
+                or f_ref is not None
+                or "partial_t" in f
+                or local_symmetry_context is not None
+                or "chunked_pairwise_embedder" in initializer_outputs
+            ):
+                raise ValueError(
+                    "Ho-Yeung drag requires full-noise, dense, exact Cn/Dn without legacy mobility or CFG"
+                )
+            hoyeung_drag = HoyeungRigidDrag(
+                f,
+                fixed_target,
+                self._exact_symmetry_orbit_layout.sym_transforms,
+                seed=torch.initial_seed(),
+                weight=self.hoyeung_drag_weight,
+                random_drag=self.hoyeung_random_drag,
+            )
+            hoyeung_drag.initialize(X_L)
+            if self.cache_drag_sequence_neighbours:
+                from rfd3.model.layers.block_utils import SequenceNeighbourCache
+
+                f["_sequence_neighbour_cache"] = SequenceNeighbourCache()
+            from rfd3.model.layers.drag_refresh import DnDragRefresh
+
+            if isinstance(feature_initializer, DnDragRefresh):
+                feature_initializer.pair_bias_cache = atom_pair_bias_cache
+
         record_feasibility("initial_noisy_state", X_L)
         X_noisy_L_traj = []
         X_denoised_L_traj = []
@@ -2980,6 +3040,29 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             # Assert no grads on X_L
             assert not torch.is_grad_enabled(), "Computation graph should not be active"
             assert not X_L.requires_grad, "X_L should not require gradients"
+
+            if hoyeung_drag is not None and step_num > 0:
+                candidate, target = hoyeung_drag.step(
+                    X_L, step_num=step_num, timesteps=self.num_timesteps
+                )
+                self._synchronize_mobile_motif_conditioning(
+                    f, target, is_motif_atom_with_fixed_coord
+                )
+                refreshed_projector = self._joint_projector(f)
+                constraint_runtime.publish_pre_model_target(
+                    candidate, target, refreshed_projector
+                )
+                X_L = candidate
+                fixed_target = constraint_runtime.fixed_target
+                # The incremental path updates projections with the paired
+                # atom features. Dense replacement must clear every entry.
+                if atom_pair_bias_cache is not None and not isinstance(
+                    feature_initializer, DnDragRefresh
+                ):
+                    atom_pair_bias_cache.entries.clear()
+                    hoyeung_drag.cache_invalidations += 1
+                initializer_outputs = feature_initializer(f)
+                hoyeung_drag.conditioning_refreshes += 1
 
             # Apply a random rotation and translation to the structure
             if self.allow_realignment:
@@ -3547,12 +3630,28 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             result["representative_monomer_diagnostics"] = (
                 representative_context.diagnostics()
             )
+        if hoyeung_drag is not None:
+            result["hoyeung_drag_diagnostics"] = hoyeung_drag.diagnostics(X_L)
+            if self.cache_drag_sequence_neighbours:
+                cache = f["_sequence_neighbour_cache"]
+                result["hoyeung_drag_diagnostics"].update(
+                    sequence_cache_hits=cache.hits, sequence_cache_misses=cache.misses
+                )
+            result["hoyeung_drag_diagnostics"]["incremental_refreshes"] = getattr(
+                feature_initializer, "refreshes", 0
+            )
         result["static_atom_pair_bias_cache_diagnostics"] = {
             "requested": bool(self.cache_static_atom_pair_bias),
             "legacy_policy_requested": legacy_pair_cache,
             "enabled": atom_pair_bias_cache is not None,
             "reason": (
-                "sampling_run_static_initializer"
+                "drag_pair_block_refresh"
+                if hoyeung_drag is not None
+                and atom_pair_bias_cache is not None
+                and atom_pair_bias_cache.block_updates
+                else "per_step_invalidation_for_hoyeung_drag"
+                if hoyeung_drag is not None and atom_pair_bias_cache is not None
+                else "sampling_run_static_initializer"
                 if atom_pair_bias_cache is not None
                 else "low_memory_mode"
                 if self.cache_static_atom_pair_bias

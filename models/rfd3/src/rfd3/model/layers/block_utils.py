@@ -198,6 +198,43 @@ def _batched_gather(values: torch.Tensor, idx: torch.Tensor) -> torch.Tensor:
     return torch.gather(src, 1, idx)  # dim=1 is the L-axis
 
 
+class SequenceNeighbourCache:
+    """Bounded per-trajectory cache of forced sequence keys, never spatial keys."""
+
+    def __init__(self):
+        self.entries = {}
+        self.hits = self.misses = 0
+
+    def get(self, res_idx, chain_id, base_mask, n_seq, k, distances):
+        inputs = (res_idx, chain_id, base_mask)
+        key = (n_seq, k, len(res_idx), distances.device, distances.dtype)
+        entry = self.entries.get(key)
+        if entry is not None and all(
+            (a is None and b is None)
+            or (
+                a is not None
+                and b is not None
+                and a.dtype == b.dtype
+                and a.device == b.device
+                and torch.equal(a, b)
+            )
+            for a, b in zip(inputs, entry[0], strict=True)
+        ):
+            self.hits += 1
+            return entry[1]
+        self.misses += 1
+        mask = build_index_mask(res_idx, n_seq, k, chain_id, base_mask)
+        forced = _forced_indices(mask, distances, k).contiguous()
+        value = (mask, forced)
+        if len(self.entries) >= 4:
+            self.entries.clear()
+        self.entries[key] = (
+            tuple(t.clone() if t is not None else None for t in inputs),
+            value,
+        )
+        return value
+
+
 @torch.no_grad()
 def create_attention_indices(
     f, n_attn_keys, n_attn_seq_neighbours, X_L=None, tok_idx=None
@@ -247,6 +284,7 @@ def create_attention_indices(
             k_inter=k_inter_chain,
             chain_id=chain_ids,
             base_mask=base_mask,
+            cache=f.get("_sequence_neighbour_cache"),
         )
     else:
         # Regular attention for single chain or small structures
@@ -257,6 +295,7 @@ def create_attention_indices(
             k_max=k_actual,
             chain_id=chain_ids,
             base_mask=base_mask,
+            cache=f.get("_sequence_neighbour_cache"),
         )  # [B, L, k] | indices[b, i, j] = atom index for atom i to j-th attn query
 
     return attn_indices
@@ -264,7 +303,7 @@ def create_attention_indices(
 
 @torch.no_grad()
 def get_sparse_attention_indices_with_inter_chain(
-    tok_idx, D_LL, n_seq_neighbours, k_intra, k_inter, chain_id, base_mask
+    tok_idx, D_LL, n_seq_neighbours, k_intra, k_inter, chain_id, base_mask, cache=None
 ):
     """
     Create attention indices that guarantee inter-chain interactions for clash avoidance.
@@ -285,57 +324,57 @@ def get_sparse_attention_indices_with_inter_chain(
 
     # Get regular intra-chain indices (limited to k_intra)
     intra_indices = get_sparse_attention_indices(
-        tok_idx, D_LL, n_seq_neighbours, k_intra, chain_id, base_mask
+        tok_idx, D_LL, n_seq_neighbours, k_intra, chain_id, base_mask, cache=cache
     )  # [B, L, k_intra]
 
-    # Get inter-chain indices for clash avoidance
-    inter_indices = torch.zeros(B, L, k_inter, dtype=torch.long, device=D_LL.device)
-    for b in range(B):
-        for query_index in range(L):
-            query_chain = chain_id[query_index]
-
-            # Find atoms from different chains
-            other_chain_mask = (chain_id != query_chain) & base_mask[query_index, :]
-            other_chain_atoms = torch.where(other_chain_mask)[0]
-
-            if len(other_chain_atoms) > 0:
-                # Get distances to other chains
-                distances_to_other = D_LL[
-                    b,
-                    query_index,
-                    other_chain_atoms,
-                ]
-
-                # Select k_inter closest atoms from other chains
-                n_select = min(k_inter, len(other_chain_atoms))
-                _, closest_idx = torch.topk(distances_to_other, n_select, largest=False)
-                selected_atoms = other_chain_atoms[closest_idx]
-
-                # Fill inter-chain indices
-                inter_indices[
-                    b,
-                    query_index,
-                    :n_select,
-                ] = selected_atoms
-                # Preserve the inter-chain guarantee even for very small
-                # structures by deterministically repeating valid keys.
-                if n_select < k_inter:
-                    repeat_count = (k_inter - n_select + n_select - 1) // n_select
-                    padding = selected_atoms.repeat(repeat_count)[: k_inter - n_select]
-                    inter_indices[
-                        b,
-                        query_index,
-                        n_select:,
-                    ] = padding
-            else:
-                # Some unindexed atoms can have no valid cross-chain pair.
-                # Keep their row well-defined without inventing a permitted
-                # cross-chain edge.
-                inter_indices[
-                    b,
-                    query_index,
-                    :,
-                ] = query_index
+    # Bound temporary distance/mask storage while selecting all query rows in
+    # parallel. Keep the existing intra-neighbour calculation and key budget.
+    inter_indices = torch.empty(B, L, k_inter, dtype=torch.long, device=D_LL.device)
+    if k_inter == 0:
+        return intra_indices
+    rank = torch.arange(k_inter, device=D_LL.device)
+    search_k = min(k_inter + 1, L)
+    for start in range(0, L, 256):
+        stop = min(start + 256, L)
+        allowed = (chain_id[start:stop, None] != chain_id[None, :]) & base_mask[
+            start:stop
+        ]
+        counts = allowed.sum(-1).clamp(max=k_inter)
+        values, keys = (
+            D_LL[:, start:stop]
+            .masked_fill(~allowed[None], float("inf"))
+            .topk(search_k, dim=-1, largest=False)
+        )
+        # Repeat the same nearest valid keys if fewer than k_inter exist.
+        positions = rank[None, :] % counts.clamp_min(1)[:, None]
+        selected = keys.gather(-1, positions[None].expand(B, -1, -1))
+        selected = torch.where(
+            counts[None, :, None] > 0,
+            selected,
+            torch.arange(start, stop, device=D_LL.device)[None, :, None],
+        )
+        # torch.topk does not specify tie ordering. Re-evaluate only ambiguous
+        # rows on the original compact candidate list, preserving the previous
+        # tie decisions and candidate-deficient padding exactly.
+        tied = (
+            (values[..., 1:] == values[..., :-1]) & torch.isfinite(values[..., 1:])
+        ).any(-1)
+        active = rank[None, :] < counts[:, None]
+        invalid_choice = ~allowed[None].expand(B, -1, -1).gather(-1, selected)
+        ambiguous = tied | (invalid_choice & active[None]).any(-1)
+        for batch, local_row in ambiguous.nonzero(as_tuple=False).tolist():
+            candidates = allowed[local_row].nonzero(as_tuple=False).flatten()
+            n_select = min(k_inter, candidates.numel())
+            if not n_select:
+                continue
+            nearest = (
+                D_LL[batch, start + local_row, candidates]
+                .topk(n_select, largest=False)
+                .indices
+            )
+            compact = candidates[nearest]
+            selected[batch, local_row] = compact[rank % n_select]
+        inter_indices[:, start:stop] = selected
 
     # Combine intra and inter chain indices
     combined_indices = torch.cat(
@@ -418,8 +457,27 @@ def build_index_mask(
     return mask
 
 
+def _forced_indices(mask, D_LL, k):
+    L = mask.shape[0]
+    device = D_LL.device
+    inf = torch.tensor(float("inf"), dtype=D_LL.dtype, device=device)
+    # 1. Selection of sequence neighbours
+    # MPS does not handle non-contiguous inputs to torch.where correctly,
+    # so use .repeat() (allocates) there; .expand() (zero-copy view) elsewhere.
+    if device.type == "mps":
+        all_idx_row = torch.arange(L, device=device).unsqueeze(0).repeat(L, 1)
+    else:
+        all_idx_row = torch.arange(L, device=device).unsqueeze(0).expand(L, L)
+    indices = torch.where(
+        mask.contiguous(), all_idx_row, inf
+    )  # sentinel inf if not-forced
+    indices = indices.sort(dim=1)[0][:, :k]  # (L, k)
+
+    return indices
+
+
 def extend_index_mask_with_neighbours(
-    mask: torch.Tensor, D_LL: torch.Tensor, k: int
+    mask: torch.Tensor, D_LL: torch.Tensor, k: int, *, indices=None
 ) -> torch.Tensor:
     """
     Parameters
@@ -447,17 +505,8 @@ def extend_index_mask_with_neighbours(
     device = D_LL.device
     inf = torch.tensor(float("inf"), dtype=D_LL.dtype, device=device)
 
-    # 1. Selection of sequence neighbours
-    # MPS does not handle non-contiguous inputs to torch.where correctly,
-    # so use .repeat() (allocates) there; .expand() (zero-copy view) elsewhere.
-    if device.type == "mps":
-        all_idx_row = torch.arange(L, device=device).unsqueeze(0).repeat(L, 1)
-    else:
-        all_idx_row = torch.arange(L, device=device).unsqueeze(0).expand(L, L)
-    indices = torch.where(
-        mask.contiguous(), all_idx_row, inf
-    )  # sentinel inf if not-forced
-    indices = indices.sort(dim=1)[0][:, :k]  # (L, k)
+    if indices is None:
+        indices = _forced_indices(mask, D_LL, k)
 
     # 2. Find k-nn excluding forced indices
     D_LL = torch.where(mask.contiguous(), inf, D_LL)
@@ -476,12 +525,18 @@ def extend_index_mask_with_neighbours(
 
 
 def get_sparse_attention_indices(
-    res_idx, D_LL, n_seq_neighbours, k_max, chain_id=None, base_mask=None
+    res_idx, D_LL, n_seq_neighbours, k_max, chain_id=None, base_mask=None, *, cache=None
 ):
-    mask = build_index_mask(
-        res_idx, n_seq_neighbours, k_max, chain_id=chain_id, base_mask=base_mask
-    )
-    indices = extend_index_mask_with_neighbours(mask, D_LL, k_max)
+    if cache is None:
+        mask = build_index_mask(
+            res_idx, n_seq_neighbours, k_max, chain_id=chain_id, base_mask=base_mask
+        )
+        forced = None
+    else:
+        mask, forced = cache.get(
+            res_idx, chain_id, base_mask, n_seq_neighbours, k_max, D_LL
+        )
+    indices = extend_index_mask_with_neighbours(mask, D_LL, k_max, indices=forced)
 
     # Sort and assert no duplicates (optional but good practise)
     indices, _ = torch.sort(indices, dim=-1)

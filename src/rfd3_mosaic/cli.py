@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shlex
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -309,21 +310,29 @@ def _parser() -> argparse.ArgumentParser:
 
     prepare = commands.add_parser(
         "prepare-poses",
-        help="Prepare fresh Ho-Yeung LHD101 C3 starts for Mosaic, one draw per design.",
+        help="Prepare fresh Ho-Yeung two-fragment Cn starts, one draw per design.",
     )
     prepare.add_argument("config", type=Path)
+    prepare.add_argument(
+        "--list-commands",
+        action="store_true",
+        help="Print a run command for every prepared task instead of only the first.",
+    )
     prepare.add_argument("--output-dir", required=True, type=Path)
     prepare.add_argument(
         "--method",
-        choices=("hoyeung", "geometry"),
+        choices=("hoyeung", "geometry", "experimental-dihedral"),
         default="hoyeung",
-        help="Ho-Yeung LHD101/C3 draws (default), or generic geometry ranking.",
+        help="Ho-Yeung Cn draws (default), geometry ranking, or experimental Dn draws. Compatible random starts default to rigid drag during diffusion. Set sampling.enable_rigid_drag=false in YAML to opt out.",
     )
     prepare.add_argument(
         "--count",
         type=int,
         default=None,
-        help="Number of poses: default 1000 for hoyeung, 4 for geometry.",
+        help=(
+            "Requested pose count. Ho-Yeung: 1..4096 draws (default 1000), "
+            "not guaranteed successful structures. Geometry/experimental-dihedral: default 4."
+        ),
     )
     prepare.add_argument(
         "--candidates",
@@ -338,6 +347,12 @@ def _parser() -> argparse.ArgumentParser:
         help="Geometry method only: pose separation in angstroms (default 1).",
     )
     prepare.add_argument("--seed", type=int, default=0)
+    prepare.add_argument(
+        "--dihedral-height",
+        type=float,
+        default=None,
+        help="Required for experimental-dihedral: seed-centroid planes at +/- this height in angstroms; not a binding guarantee.",
+    )
 
     scaffold = commands.add_parser(
         "prepare-scaffold",
@@ -1042,6 +1057,8 @@ def _print_execution_plan(plan: dict, *, output_format: str) -> None:
     print("replicates/pose: " f"{sampling['replicates_per_pose']} requested")
     print(f"preset:     {sampling['preset']}")
     print(f"backend:    {sampling['execution_backend']}")
+    if sampling.get("enable_rigid_drag"):
+        print("Rigid drag enabled. Conditioning refreshes on every move.")
     print(f"memory:     {'low-memory' if sampling['low_memory_mode'] else 'standard'}")
     cache_enabled = (
         sampling.get("cache_static_atom_pair_bias", False)
@@ -1596,6 +1613,8 @@ def _print_public_design_summary(
     print(
         f"memory:     {'low-memory' if design.sampling.low_memory_mode else 'standard'}"
     )
+    if design.sampling.enable_rigid_drag:
+        print("Rigid drag enabled. Conditioning refreshes on every move.")
     cache_enabled = (
         design.sampling.cache_static_atom_pair_bias
         and not design.sampling.low_memory_mode
@@ -1615,11 +1634,12 @@ def _print_public_design_summary(
         print("initial pose: supplied coordinates, shared by all designs")
     for component in payload["rigid_components"]:
         pose = component["pose"]
-        mobility = (
-            "locked"
-            if pose["mode"] == "fixed"
-            else "bounded movement of the whole component; final pose may differ per design"
-        )
+        if design.sampling.enable_rigid_drag:
+            mobility = "rigid translation with internal geometry preserved"
+        elif pose["mode"] == "fixed":
+            mobility = "locked"
+        else:
+            mobility = "bounded movement of the whole component, final pose may differ per design"
         print(
             f"seed {component['component_id']}: "
             f"{', '.join(component['selectors'])}; "
@@ -2056,6 +2076,15 @@ def _print_capabilities(*, output_format: str) -> None:
         print(f"  {item['summary']}")
 
 
+def _print_pose_commands(tasks: Sequence[dict], *, list_commands: bool) -> None:
+    for task in tasks if list_commands else tasks[:1]:
+        print(shlex.join(["rfd3-mosaic", "run", str(task["task"])]))
+    if not list_commands and len(tasks) > 1:
+        print(
+            f"Showing the first of {len(tasks)} commands. Use --list-commands for all."
+        )
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = _parser()
     arguments = parser.parse_args(argv)
@@ -2088,6 +2117,20 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"Evidence: {arguments.output_dir / 'preparation_report.json'}")
         return
     if arguments.command == "prepare-poses":
+        if (
+            arguments.method == "experimental-dihedral"
+            and arguments.dihedral_height is None
+        ):
+            raise SystemExit(
+                "--method experimental-dihedral requires --dihedral-height"
+            )
+        if (
+            arguments.method != "experimental-dihedral"
+            and arguments.dihedral_height is not None
+        ):
+            raise SystemExit(
+                "--dihedral-height requires --method experimental-dihedral"
+            )
         if arguments.method == "geometry":
             from rfd3_mosaic.pose_tasks import prepare_pose_tasks
 
@@ -2110,8 +2153,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             print(
                 f"Prepared {result['selected_tasks']}/{result['requested_tasks']} pose tasks"
             )
-            for task in result["tasks"]:
-                print(f"rfd3-mosaic run {task['task']}")
+            _print_pose_commands(result["tasks"], list_commands=arguments.list_commands)
             print(f"Evidence: {arguments.output_dir / 'pose_tasks.json'}")
             if result["selected_tasks"] < result["requested_tasks"]:
                 print(
@@ -2122,21 +2164,36 @@ def main(argv: Sequence[str] | None = None) -> None:
             raise SystemExit(
                 "--candidates and --minimum-separation require --method geometry; Ho-Yeung retains every draw"
             )
-        from rfd3_mosaic.hoyeung_initialization import prepare_hoyeung_poses
+        from rfd3_mosaic.hoyeung_initialization import (
+            prepare_dihedral_poses,
+            prepare_hoyeung_poses,
+        )
 
+        dihedral = arguments.method == "experimental-dihedral"
+        prepare_random = prepare_dihedral_poses if dihedral else prepare_hoyeung_poses
+        default_count = 4 if dihedral else 1000
         try:
-            result = prepare_hoyeung_poses(
+            result = prepare_random(
                 arguments.config,
                 arguments.output_dir,
-                count=1000 if arguments.count is None else arguments.count,
+                count=default_count if arguments.count is None else arguments.count,
                 seed=arguments.seed,
+                **({"axial_offset": arguments.dihedral_height} if dihedral else {}),
             )
         except (OSError, ValueError) as error:
             raise SystemExit(str(error)) from error
         ready = [row for row in result["attempts"] if row["status"] == "staged"]
-        print(f"Prepared {len(ready)}/{result['requested_count']} Ho-Yeung pose tasks")
-        for row in ready:
-            print(f"rfd3-mosaic run {row['task']}")
+        label = "experimental Dn" if dihedral else "Ho-Yeung"
+        print(f"Prepared {len(ready)}/{result['requested_count']} {label} pose tasks")
+        if dihedral:
+            print(
+                "Dn geometry only. Two seed-connected components with no guaranteed inter-component interface."
+            )
+        print(
+            f"Drag {'enabled' if result.get('drag_enabled') else 'disabled'}. "
+            f"Backend {result.get('execution_backend', 'explicit_all_copy')}."
+        )
+        _print_pose_commands(ready, list_commands=arguments.list_commands)
         print(f"Evidence: {arguments.output_dir / 'pose_tasks.json'}")
         if len(ready) != result["requested_count"]:
             raise SystemExit(2)

@@ -4,19 +4,20 @@ import torch
 
 
 class StaticAtomPairBiasCache:
-    """One sampling run's immutable initializer P_LL projections, in eval only.
+    """One run's initializer P_LL projections, in eval only.
 
     This cache must never receive time-dependent token pair features. Normal
     tensor/weight mutations invalidate entries; inference tensors have no version
-    counter and rely on the sampler's immutable-initializer contract. Keeping the
+    counter and require explicit block replacement or invalidation. Keeping the
     tensor itself prevents allocator-address reuse from producing a false hit.
     """
 
     def __init__(self):
         self.entries = {}
-        self.hits = self.misses = 0
+        self.hits = self.misses = self.block_updates = 0
 
-    def project(self, module, pairs):
+    @staticmethod
+    def _signature(module, pairs):
         if module.training or torch.is_grad_enabled():
             raise ValueError(
                 "Static atom pair-bias caching requires eval and no gradients"
@@ -26,7 +27,7 @@ class StaticAtomPairBiasCache:
         except RuntimeError:  # torch.inference_mode tensors
             version = None
         autocast = torch.is_autocast_enabled(pairs.device.type)
-        signature = (
+        return (
             version,
             id(module.to_b.weight),
             module.to_b.weight._version,
@@ -35,6 +36,30 @@ class StaticAtomPairBiasCache:
             autocast,
             torch.get_autocast_dtype(pairs.device.type) if autocast else None,
         )
+
+    def replace_block(self, pairs, atoms, block):
+        """Replace a private initializer block and its pointwise projections.
+
+        Validate versions before writing. Drop stale entries and re-key after
+        the write, since ordinary tensors increment their version in place.
+        """
+        if torch.is_grad_enabled() or pairs.ndim != 3:
+            raise ValueError("Block refresh requires unbatched inference pairs")
+        current = {
+            layer: bias
+            for layer, (source, signature, bias) in self.entries.items()
+            if source is pairs and signature == self._signature(layer, pairs)
+        }
+        self.entries.clear()
+        index = (atoms[:, None], atoms)
+        pairs[index] = block
+        for layer, bias in current.items():
+            bias[index] = layer.to_b(block)
+            self.entries[layer] = (pairs, self._signature(layer, pairs), bias)
+            self.block_updates += 1
+
+    def project(self, module, pairs):
+        signature = self._signature(module, pairs)
         entry = self.entries.get(module)
         if entry is None or entry[0] is not pairs or entry[1] != signature:
             entry = (pairs, signature, module.to_b(pairs))
@@ -48,6 +73,7 @@ class StaticAtomPairBiasCache:
         return {
             "hits": self.hits,
             "misses": self.misses,
+            "block_updates": self.block_updates,
             "projected_bias_bytes": sum(
                 e[2].numel() * e[2].element_size() for e in self.entries.values()
             ),

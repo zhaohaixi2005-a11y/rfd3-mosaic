@@ -715,8 +715,17 @@ Run `rfd3-mosaic COMMAND --help` for common arguments and
 version. Expert schema and implementation details remain under
 active development and should be pinned to a commit for reproducibility.
 
-`prepare-poses` defaults to Ho-Yeung LHD101/C3 initialization with 1000 independent draws. See [initializer scope and usage](HO_YEUNG_LHD101_C3.md). Use `--method geometry` for the generic ranked pose preparation.
+## Prepare starting poses
 
-The optional [representative-monomer backend](REPRESENTATIVE_MONOMER.md) limits
-denoising queries to one monomer and retains full neighbour context. Its GPU
-performance and trained-model quality are not yet validated.
+`prepare-poses` defaults to 1,000 independent [two-fragment Cn draws](HOYEUNG_CONTIG_INPUT.md).
+Choose a smaller batch with `--count`. Use `--method experimental-dihedral`
+for [Dn starts](EXPERIMENTAL_DIHEDRAL.md) or `--method geometry` for ranked
+pose preparation. The command prints the first runnable task. Add
+`--list-commands` to print all commands. The complete preparation record is
+in `pose_tasks.json` in the output directory.
+
+For compatible standard-memory Cn and Dn random starts, both full-copy and
+[decoder-pruned inference](REPRESENTATIVE_MONOMER.md) default to rigid drag.
+Set `sampling.enable_rigid_drag` to `false` to keep the seed placement fixed.
+The pruned decoder retains the neighboring rows needed by the representative
+chain. Both the encoder and token transformer use all chains.

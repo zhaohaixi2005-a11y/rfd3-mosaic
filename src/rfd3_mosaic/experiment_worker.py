@@ -484,10 +484,23 @@ def _sampler_dispatch_overrides(
 
     rfd3_input = _sampler_example(rfd3_input)
     mobility_enabled, proposal = _motif_mobility_runtime(rfd3_input)
+    # The native sampler still uses its original internal argument name.
+    drag = sampling.get(
+        "enable_rigid_drag", sampling.get("enable_hoyeung_rigid_drag", False)
+    )
+    if drag and (
+        mobility_enabled
+        or sampling.get("preset") == "official_rfd3"
+        or sampling.get("low_memory_mode")
+    ):
+        raise ValueError(
+            "Ho-Yeung drag requires standard-memory Mosaic without legacy mobility"
+        )
     sampler = {
         **sampling["sampler"],
         **({"num_timesteps": sampling["timesteps"]} if "timesteps" in sampling else {}),
         "symmetry_execution_backend": sampling["execution_backend"],
+        **({"enable_hoyeung_rigid_drag": True} if drag else {}),
         "representative_hidden_policy": sampling.get(
             "representative_hidden_policy", "independent"
         ),

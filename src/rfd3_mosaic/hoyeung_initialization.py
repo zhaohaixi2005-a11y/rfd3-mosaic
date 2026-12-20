@@ -1,4 +1,4 @@
-"""Ho-Yeung LHD101 C3 initializer, before the unchanged Mosaic/RFD3 sampler.
+"""Prepare two-fragment cyclic and experimental dihedral poses for Mosaic.
 
 Based on the public Khmelinskaia-Lab/RFdiffusion_interfaceseed initializer
 (e429bab). See docs/rfd3_mosaic/HO_YEUNG_INITIALIZER_BSD_NOTICE.txt.
@@ -8,13 +8,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
+import re
 from pathlib import Path
 
 import numpy as np
 import yaml
 
 from rfd3_mosaic.schema import UserDesignSpec, load_user_design
+from rfd3_mosaic.structure.pdb import read_structure_atoms
+from rfd3_mosaic.structure.selection import select_atoms
 
 AUTHOR_COMMIT = "e429babbd32ba64394eb1039a3ff952c0f0560c9"
 LHD101_INPUTS = frozenset(
@@ -44,6 +48,73 @@ def read_lhd101(path: Path):
     return keys, np.array(xyz, dtype=np.float32)
 
 
+def _fragment(selector):
+    match = re.fullmatch(r"([A-Za-z]+)([1-9][0-9]*)(?:-([1-9][0-9]*))?", selector)
+    if match is None:
+        raise ValueError("Ho-Yeung preparation requires one contiguous range per chain")
+    chain, start, end = match.groups()
+    start, end = int(start), int(end or start)
+    if start > end:
+        raise ValueError("Reversed seed residue range")
+    return chain, start, end
+
+
+def read_interface_seed(path: Path, selectors):
+    """Read only the two selected fragments, using the compiler's atom parser."""
+    atoms = read_structure_atoms(path, mmcif_identifier_namespace="label")
+    selected_ids = set()
+    protein_residues = {
+        "ALA",
+        "ARG",
+        "ASN",
+        "ASP",
+        "CYS",
+        "GLN",
+        "GLU",
+        "GLY",
+        "HIS",
+        "ILE",
+        "LEU",
+        "LYS",
+        "MET",
+        "PHE",
+        "PRO",
+        "SER",
+        "THR",
+        "TRP",
+        "TYR",
+        "VAL",
+    }
+    for selector in selectors:
+        chain, start, end = _fragment(selector)
+        selected = select_atoms(atoms, f"{chain}/{start}-{end}/*")
+        for number in range(start, end + 1):
+            residue = [a for a in selected if a.residue_number == number]
+            if any(
+                a.insertion_code
+                or a.residue_name not in protein_residues
+                or a.record_type != "ATOM"
+                for a in residue
+            ):
+                raise ValueError(
+                    "Selected seed must contain standard protein residues without insertion codes"
+                )
+            if not {"N", "CA", "C", "O"}.issubset({a.atom_name for a in residue}):
+                raise ValueError(
+                    f"Incomplete backbone in {chain}{number}; require N, CA, C, O"
+                )
+        selected_ids.update(
+            (a.chain_id, a.residue_number, a.atom_name) for a in selected
+        )
+    selected = [
+        a for a in atoms if (a.chain_id, a.residue_number, a.atom_name) in selected_ids
+    ]
+    keys = [(a.chain_id, a.residue_number, a.atom_name) for a in selected]
+    if len(keys) != len(set(keys)):
+        raise ValueError("Ambiguous duplicate seed atom identities")
+    return keys, np.array([a.coordinate for a in selected], dtype=np.float32)
+
+
 def xyz_rotation(degrees):
     x, y, z = np.deg2rad(degrees)
     cx, cy, cz = np.cos((x, y, z))
@@ -57,8 +128,26 @@ def xyz_rotation(degrees):
     )
 
 
-def draw_geometry(key_xyz, rng, minimum, maximum):
+def draw_geometry(
+    key_xyz, rng, minimum, maximum, *, order=3, from_chain="B", to_chain="A"
+):
     """Port of sample_init's geometry, not the author's RFD1 model or sampler."""
+    if type(order) is not int or order < 3:
+        raise ValueError("Ho-Yeung preparation requires Cn with n >= 3")
+    return _draw_cyclic_geometry(
+        key_xyz,
+        rng,
+        minimum,
+        maximum,
+        order=order,
+        from_chain=from_chain,
+        to_chain=to_chain,
+    )
+
+
+def _draw_cyclic_geometry(
+    key_xyz, rng, minimum, maximum, *, order, from_chain, to_chain
+):
     keys, xyz = key_xyz
     angles = [rng.randint(-180, 180) for _ in range(3)]
     shift = rng.randint(20, 30)
@@ -68,17 +157,21 @@ def draw_geometry(key_xyz, rng, minimum, maximum):
     copies = np.stack(
         [
             np.einsum(
-                "nj,kj->nk", rotated, xyz_rotation((0, 0, 120 * i)).astype(np.float32)
+                "nj,kj->nk",
+                rotated,
+                xyz_rotation((0, 0, 360 / order * i)).astype(np.float32),
             )
-            for i in range(3)
+            for i in range(order)
         ]
     )
-    a = [i for i, (c, _, atom) in enumerate(keys) if c == "A" and atom == "N"]
-    b = [i for i, (c, _, atom) in enumerate(keys) if c == "B" and atom == "N"]
+    a = [i for i, (c, _, atom) in enumerate(keys) if c == to_chain and atom == "N"]
+    b = [i for i, (c, _, atom) in enumerate(keys) if c == from_chain and atom == "N"]
+    if not a or not b or from_chain == to_chain:
+        raise ValueError("Expected N atoms from two different seed fragments")
     a0 = copies[0, a].mean(axis=0)
     d_plus = float(np.sqrt(np.sum((a0 - copies[1, b].mean(axis=0)) ** 2)))
-    d_minus = float(np.sqrt(np.sum((a0 - copies[2, b].mean(axis=0)) ** 2)))
-    offset = -1 if d_plus < d_minus else 1  # B(k)→A(k±1), not A→B.
+    d_minus = float(np.sqrt(np.sum((a0 - copies[-1, b].mean(axis=0)) ** 2)))
+    offset = -1 if d_plus < d_minus else 1  # source(k) -> target(k+offset).
     length = rng.randint(minimum, maximum)
     center = r @ xyz.astype(np.float64).mean(axis=0) + np.array((shift, 0, 0))
     radial = np.hypot(*center[:2])
@@ -98,38 +191,84 @@ def draw_geometry(key_xyz, rng, minimum, maximum):
         "x_translation_angstrom": shift,
         "d_plus_angstrom": d_plus,
         "d_minus_angstrom": d_minus,
-        "B_to_A_orbit_offset": offset,
+        "orbit_offset": offset,
+        **(
+            {"B_to_A_orbit_offset": offset}
+            if (from_chain, to_chain) == ("B", "A")
+            else {}
+        ),
         "linker_length": length,
         "initial_pose": pose,
         "coordinates": copies,
     }
 
 
-def _scope(design: UserDesignSpec):
+def _scope(design: UserDesignSpec, *, dihedral=False):
     payload = design.model_dump(mode="json", exclude_none=True)
     segments = payload["generation"]
     fixed = [s for s in payload["constraints"] if s["kind"] == "fixed_xyz"]
     if (
-        payload["symmetry"] != "C3"
-        or payload["task"] != "preserve_supplied_geometry"
+        not isinstance(payload["symmetry"], str)
+        or re.fullmatch(
+            r"D[1-9][0-9]*" if dihedral else r"C[1-9][0-9]*", payload["symmetry"]
+        )
+        is None
+        or int(payload["symmetry"][1:]) < (2 if dihedral else 3)
+        or payload.get("task") != "preserve_supplied_geometry"
         or len(segments) != 1
         or segments[0]["kind"] != "between"
-        or segments[0]["from_selector"] != "B211-241"
-        or segments[0]["to_selector"] != "A165-194"
         or len(fixed) != 2
-        or {c["selector"] for c in fixed} != {"A165-194", "B211-241"}
+        or {c["selector"] for c in fixed}
+        != {segments[0]["from_selector"], segments[0]["to_selector"]}
         or not fixed[0].get("coupling_group")
         or fixed[0]["coupling_group"] != fixed[1].get("coupling_group")
     ):
         raise ValueError(
-            "Expected LHD101 C3 with a joint A/B rigid seed and B→A linker"
+            "Expected "
+            + ("Dn (n >= 2)" if dihedral else "Cn (n >= 3)")
+            + ", two jointly fixed protein fragments and one directed linker"
         )
+    source = _fragment(segments[0]["from_selector"])
+    target = _fragment(segments[0]["to_selector"])
+    if source[0] == target[0]:
+        raise ValueError("Interface fragments must belong to different chains")
+    if design.components or design.finite_orbit_action or design.conditioning.ligands:
+        raise ValueError("Ho-Yeung preparation supports one pure-protein seed orbit")
     sampling = payload["sampling"]
+    supported_backend = (
+        sampling["execution_backend"],
+        sampling["representative_hidden_policy"],
+    ) in {
+        ("explicit_all_copy", "independent"),
+        ("representative_monomer", "decoder_dependencies"),
+    }
+    legacy_mobility = any(
+        c.get("pose", {}).get("mode", "fixed") != "fixed" for c in fixed
+    )
+    # Only newly prepared random poses opt in. Preserve explicit false and
+    # never change the meaning of existing direct-run tasks or native jobs.
+    if "enable_rigid_drag" not in design.sampling.model_fields_set:
+        sampling["enable_rigid_drag"] = (
+            supported_backend
+            and not sampling["low_memory_mode"]
+            and not legacy_mobility
+        )
+    if dihedral or sampling["enable_rigid_drag"]:
+        if not supported_backend:
+            raise ValueError(
+                "Use explicit_all_copy with independent or representative_monomer with decoder_dependencies"
+            )
+        if legacy_mobility:
+            raise ValueError(
+                "Use fixed interface groups. Legacy pose mobility cannot be combined with Dn or drag"
+            )
     if sampling.get("initial_poses") or sampling.get("scaffold_artifact"):
         raise ValueError(
             "Multi-seed pose and complete scaffold modes are not supported here"
         )
     length = segments[0]["length"]
+    if type(length) is int:
+        length = {"minimum": length, "maximum": length}
     if type(length["minimum"]) is not int or type(length["maximum"]) is not int:
         raise ValueError("Expected integer linker length bounds")
     return payload, length["minimum"], length["maximum"]
@@ -137,45 +276,167 @@ def _scope(design: UserDesignSpec):
 
 def prepare_hoyeung_poses(config: Path, output: Path, *, count: int, seed: int):
     """Prepare every draw, without scoring, deduplication, or replacement."""
+    return _prepare_poses(config, output, count=count, seed=seed, dihedral=False)
+
+
+def prepare_dihedral_poses(
+    config: Path, output: Path, *, count: int, seed: int, axial_offset: float
+):
+    """Experimental Dn geometry with two cyclic seed-connected components.
+
+    This extends the initialization geometry, not Ho-Yeung's ring drag law.
+    It does not prescribe or guarantee a connecting interface between the two
+    cyclic components. Downstream contact/connectivity auditing is required.
+    """
+    if not math.isfinite(axial_offset) or axial_offset < 0:
+        raise ValueError("Dihedral axial offset must be finite and nonnegative")
+    return _prepare_poses(
+        config,
+        output,
+        count=count,
+        seed=seed,
+        dihedral=True,
+        axial_offset=axial_offset,
+    )
+
+
+def draw_dihedral_geometry(
+    key_xyz,
+    rng,
+    minimum,
+    maximum,
+    *,
+    order,
+    from_chain="B",
+    to_chain="A",
+    axial_offset=None,
+):
+    """Expand one rigid seed under the compiler's exact proper-rotation registry."""
+    from rfd3_mosaic.geometry.symmetry_registry import build_dihedral_registry
+
+    if type(order) is not int or order < 2:
+        raise ValueError("Experimental dihedral preparation requires n >= 2")
+    trial = _draw_cyclic_geometry(
+        key_xyz,
+        rng,
+        minimum,
+        maximum,
+        order=order,
+        from_chain=from_chain,
+        to_chain=to_chain,
+    )
+    registry = build_dihedral_registry(order, secondary_axis=(1.0, 0.0, 0.0))
+    master = trial["coordinates"][0].astype(np.float64)
+    if axial_offset is not None:
+        if not math.isfinite(axial_offset) or axial_offset < 0:
+            raise ValueError("Dihedral axial offset must be finite and nonnegative")
+        original = trial["initial_pose"]["axial_offset"]["minimum"]
+        master[:, 2] += axial_offset - original
+        trial["initial_pose"]["axial_offset"] = {
+            "minimum": axial_offset,
+            "maximum": axial_offset,
+        }
+        trial["dihedral_axial_offset_angstrom"] = axial_offset
+    trial["coordinates"] = np.stack(
+        [
+            master @ registry.transforms[name][:3, :3].T
+            + registry.transforms[name][:3, 3]
+            for name in registry.transform_ids
+        ]
+    )
+    trial["transform_ids"] = list(registry.transform_ids)
+    trial["seed_contact_components"] = [
+        list(range(order)),
+        list(range(order, 2 * order)),
+    ]
+    return trial
+
+
+def _prepare_poses(
+    config: Path,
+    output: Path,
+    *,
+    count: int,
+    seed: int,
+    dihedral: bool,
+    axial_offset=None,
+):
     if not 1 <= count <= 4096 or seed < 0:
         raise ValueError("Require 1 <= count <= 4096 and seed >= 0")
     design = load_user_design(config)
-    template, minimum, maximum = _scope(design)
-    key_xyz = read_lhd101(design.input)
+    template, minimum, maximum = _scope(design, dihedral=dihedral)
+    segment = template["generation"][0]
+    selectors = (segment["from_selector"], segment["to_selector"])
+    key_xyz = read_interface_seed(design.input, selectors)
+    order = int(template["symmetry"][1:])
+    from_chain, to_chain = (_fragment(s)[0] for s in selectors)
     output = output.expanduser().resolve()
     output.mkdir(parents=True, exist_ok=False)
-    seed_path = output / "7mwr_interface.pdb"
+    suffix = "".join(design.input.suffixes).lower()
+    seed_path = output / (
+        "7mwr_interface.pdb"
+        if digest(design.input) in LHD101_INPUTS
+        else "interface_seed" + suffix
+    )
     seed_path.write_bytes(design.input.read_bytes())
     input_sha = digest(seed_path)
-    if input_sha not in LHD101_INPUTS:
+    if input_sha != digest(design.input):
         raise ValueError("Copied seed failed input digest")
     plan = {
-        "mode": "hoyeung_lhd101_c3",
+        "mode": "experimental_dihedral_cyclic_subgroup"
+        if dihedral
+        else "hoyeung_lhd101_c3"
+        if input_sha in LHD101_INPUTS
+        and order == 3
+        and selectors == ("B211-241", "A165-194")
+        else "hoyeung_interface_cn",
+        "symmetry": template["symmetry"],
+        "from_selector": selectors[0],
+        "to_selector": selectors[1],
         "source_commit": AUTHOR_COMMIT,
         "source_input_sha256": input_sha,
         "template_sha256": digest(config),
         "requested_count": count,
-        "pairing_convention": "B(k) to A(k+offset)",
+        "pairing_convention": f"{from_chain}(k) to {to_chain}(k+offset)",
         "rng_convention": "separate Python random.Random(base seed + index) per design",
         "pose_scope": "one draw per design",
+        "drag_enabled": template["sampling"]["enable_rigid_drag"],
+        "execution_backend": template["sampling"]["execution_backend"],
         "atom_order": key_xyz[0],
         "attempts": [],
     }
+    if dihedral:
+        plan.update(
+            mode="experimental_dihedral_cyclic_subgroup",
+            scientific_scope="Dn geometric generation only; two seed-connected cyclic components; inter-component binding is not specified",
+            representative_hidden_policy=template["sampling"][
+                "representative_hidden_policy"
+            ],
+            seed_contact_component_count=2,
+        )
     path = output / "pose_tasks.json"
     with (output / "attempts.jsonl").open("x") as ledger:
         for idx in range(count):
             draw_seed = seed + idx
             row = {"index": idx, "pose_seed": draw_seed}
             try:
-                trial = draw_geometry(
-                    key_xyz, random.Random(draw_seed), minimum, maximum
+                draw = draw_dihedral_geometry if dihedral else draw_geometry
+                trial = draw(
+                    key_xyz,
+                    random.Random(draw_seed),
+                    minimum,
+                    maximum,
+                    order=order,
+                    from_chain=from_chain,
+                    to_chain=to_chain,
+                    **({"axial_offset": axial_offset} if dihedral else {}),
                 )
                 xyz = trial.pop("coordinates")
                 row.update(trial)
                 data = json.loads(json.dumps(template))
                 length = trial["linker_length"]
                 data["generation"][0].update(
-                    orbit_offset=trial["B_to_A_orbit_offset"],
+                    orbit_offset=trial["orbit_offset"],
                     length={"minimum": length, "maximum": length},
                 )
                 data["sampling"].update(

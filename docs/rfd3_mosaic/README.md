@@ -15,6 +15,15 @@ RFD3-Mosaic.
 5. For a supplied complete backbone prior, use the experimental
    [complete-scaffold preparation guide (中文)](COMPLETE_SCAFFOLD.zh-CN.md).
 
+## Interface sampling
+
+- [Compare the three C₃ sampling diagrams](../../README.md#how-mosaic-works)
+- [Prepare random Cn poses from a contig](HOYEUNG_CONTIG_INPUT.md)
+- [Prepare experimental Dn poses](EXPERIMENTAL_DIHEDRAL.md)
+- [Choose full-copy or decoder-pruned inference](REPRESENTATIVE_MONOMER.md)
+- [LHD101 initialization and source attribution](HO_YEUNG_LHD101_C3.md)
+- [Compiler and runtime architecture](assets/rfd3_mosaic_architecture.svg)
+
 ## Scientific scope
 
 - [Current project status](PROJECT_STATUS.md)

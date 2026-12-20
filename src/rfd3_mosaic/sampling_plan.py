@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 
 from rfd3_mosaic.schema.design import (
     ScaffoldPackingMode,
@@ -25,6 +25,10 @@ class DiffusionSamplingPlan(StrictModel):
     low_memory_mode: bool
     execution_backend: str
     cache_static_atom_pair_bias: bool = True
+    enable_rigid_drag: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("enable_rigid_drag", "enable_hoyeung_rigid_drag"),
+    )
     representative_hidden_policy: str = "independent"
     geometry_postprocess: str = "check_only"
     neighbour_radius: int
@@ -181,6 +185,7 @@ def compile_sampling_plan(design: UserDesignSpec) -> SamplingPlan:
             preset=sampling.preset,
             low_memory_mode=sampling.low_memory_mode,
             execution_backend=sampling.execution_backend,
+            enable_rigid_drag=sampling.enable_rigid_drag,
             cache_static_atom_pair_bias=sampling.cache_static_atom_pair_bias,
             representative_hidden_policy=sampling.representative_hidden_policy,
             geometry_postprocess=sampling.geometry_postprocess,

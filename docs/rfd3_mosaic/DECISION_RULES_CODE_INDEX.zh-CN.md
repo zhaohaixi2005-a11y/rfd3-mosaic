@@ -159,7 +159,7 @@
 | [rfd3/inference/symmetry/frames.py](../../models/rfd3/src/rfd3/inference/symmetry/frames.py) | 11.1、13 | 数值 frame 正交化和合法性 |
 | [rfd3/inference/symmetry/generated_routes.py](../../models/rfd3/src/rfd3/inference/symmetry/generated_routes.py) | 23 | 正余量、全部竞争路线、CA/中点违反量及逐 clean prediction 有界修正 |
 | [rfd3/inference/symmetry/graph_interface_guidance.py](../../models/rfd3/src/rfd3/inference/symmetry/graph_interface_guidance.py) | 5、6、16、23.4 | 接触势、全部 graph 损失、选片段、梯度和接受规则；联合更新共享同一有效目标 |
-| [rfd3/inference/symmetry/geometry_restoration.py](../../models/rfd3/src/rfd3/inference/symmetry/geometry_restoration.py) | 22、23.3 | 最终生成区域的有界可行性修正；记录残留违反，不保证任意固定 pose 可修复 |
+| [历史迭代几何修复归档](archive/iterative_geometry_repair/README.md) | 22、23.3 | 原 geometry_restoration.py 已归档；当前流程只检查几何，不运行迭代修复 |
 | [rfd3/inference/symmetry/interface_constraint_orbit.py](../../models/rfd3/src/rfd3/inference/symmetry/interface_constraint_orbit.py) | 11、13、21.1 | 界面组约束到轨道及运行原子身份的转换 |
 | [rfd3/inference/symmetry/joint_projector.py](../../models/rfd3/src/rfd3/inference/symmetry/joint_projector.py) | 4、13 | 对称与固定约束联合投影、恢复及验证 |
 | [rfd3/inference/symmetry/local_neighbourhood.py](../../models/rfd3/src/rfd3/inference/symmetry/local_neighbourhood.py) | 20.1 | 局部群索引邻域、特征裁剪和全轨道展开 |

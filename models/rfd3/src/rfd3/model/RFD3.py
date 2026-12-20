@@ -8,6 +8,7 @@ from rfd3.model.cfg_utils import (
     strip_f,
 )
 from rfd3.model.inference_sampler import ConditionalDiffusionSampler
+from rfd3.model.layers.drag_refresh import DnDragRefresh
 from rfd3.model.layers.encoders import TokenInitializer
 from torch import nn
 
@@ -103,7 +104,25 @@ class RFD3(nn.Module):
                         )
                     network_f = local_symmetry_context.feature_view.features
 
-        initializer_outputs = self.token_initializer(network_f)
+        initializer: TokenInitializer | DnDragRefresh = self.token_initializer
+        symmetry = str(network_f.get("symmetry_id", "")).upper()
+        if (
+            not self.training
+            and symmetry.startswith(("D", "C"))
+            and getattr(
+                self.inference_sampler.sampler, "enable_hoyeung_rigid_drag", False
+            )
+            and getattr(
+                self.inference_sampler.sampler,
+                "incremental_dn_drag"
+                if symmetry.startswith("D")
+                else "incremental_cn_drag",
+                True,
+            )
+            and DnDragRefresh.supported(self.token_initializer)
+        ):
+            initializer = DnDragRefresh(self.token_initializer)
+        initializer_outputs = initializer(network_f)
 
         if self.training:
             # Single denoising step
@@ -134,8 +153,10 @@ class RFD3(nn.Module):
                 self.inference_sampler.sampler,
                 "enable_partial_cylindrical_network_conditioning",
                 False,
+            ) or getattr(
+                self.inference_sampler.sampler, "enable_hoyeung_rigid_drag", False
             ):
-                local_kwargs["feature_initializer"] = self.token_initializer
+                local_kwargs["feature_initializer"] = initializer
             return self.inference_sampler.sample_diffusion_like_af3(
                 f=full_f,
                 f_ref=f_ref,  # for cfg

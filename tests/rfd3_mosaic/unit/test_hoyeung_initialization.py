@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import random
+import shlex
 import tempfile
 import unittest
 from pathlib import Path
@@ -89,6 +90,37 @@ class HoYeungInitializationTest(unittest.TestCase):
             self.assertEqual(draw.call_count, 4)
             self.assertEqual([a["pose_seed"] for a in report["attempts"]], [3, 4, 5, 6])
             self.assertTrue(all(a["status"] == "failed" for a in report["attempts"]))
+
+    def test_batch_commands_are_compact_and_shell_quoted(self):
+        with tempfile.TemporaryDirectory() as d:
+            for flags, expected in (([], 1), (["--list-commands"], 3)):
+                output = Path(d) / f"pose batch {expected}"
+                with contextlib.redirect_stdout(io.StringIO()) as capture:
+                    main(
+                        [
+                            "prepare-poses",
+                            str(EXAMPLE),
+                            "--output-dir",
+                            str(output),
+                            "--count",
+                            "3",
+                            *flags,
+                        ]
+                    )
+                report = json.loads((output / "pose_tasks.json").read_text())
+                self.assertEqual(len(report["attempts"]), 3)
+                commands = [
+                    shlex.split(line)
+                    for line in capture.getvalue().splitlines()
+                    if line.startswith("rfd3-mosaic run ")
+                ]
+                self.assertEqual(
+                    commands,
+                    [
+                        ["rfd3-mosaic", "run", r["task"]]
+                        for r in report["attempts"][:expected]
+                    ],
+                )
 
     def test_default_prepares_one_thousand_unranked_draws(self):
         with (

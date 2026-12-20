@@ -38,4 +38,3 @@ CA 默认阈值 3.2 Å；连续性使用该次 sampler 的实际 target/toleranc
 证据位于 `generated_polymer_continuity_diagnostics.geometry_restoration`：
 包含每类初始/最终违反数量、最大值、平方和，以及各轮回溯的接受条件。
 该记录与后续 continuity 的 `steps` 分开，不能把一次最终修正误报为逐步扩散投影。
-

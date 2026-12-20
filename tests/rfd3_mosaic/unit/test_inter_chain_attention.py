@@ -3,6 +3,7 @@ import unittest
 import torch
 from rfd3.model.layers.block_utils import (
     create_attention_indices,
+    get_sparse_attention_indices,
     get_sparse_attention_indices_with_inter_chain,
 )
 
@@ -68,6 +69,107 @@ class InterChainAttentionTestCase(unittest.TestCase):
         self.assertEqual(tuple(indices.shape), (1, atom_count, 8))
         reserved = indices[0, :, -7:]
         self.assertTrue(torch.all(chain_id[reserved] != chain_id.unsqueeze(-1)))
+
+
+class BatchedInterChainEquivalenceTests(unittest.TestCase):
+    @staticmethod
+    def reference_reserved(distances, chains, mask, budget):
+        batch, length, _ = distances.shape
+        result = torch.empty(
+            batch, length, budget, dtype=torch.long, device=distances.device
+        )
+        for b in range(batch):
+            for i in range(length):
+                candidates = torch.where((chains != chains[i]) & mask[i])[0]
+                count = min(budget, len(candidates))
+                if count:
+                    selected = candidates[
+                        distances[b, i, candidates].topk(count, largest=False).indices
+                    ]
+                    result[b, i] = selected[
+                        torch.arange(budget, device=distances.device) % count
+                    ]
+                else:
+                    result[b, i] = i
+        return result
+
+    def check_case(self, device, tied=False, budget=7, length=43):
+        torch.manual_seed(293)
+        chains = (torch.arange(length, device=device) % 5) * 3 + 7
+        tokens = torch.arange(length, device=device)
+        distances = torch.rand(2, length, length, device=device)
+        if tied:
+            distances = (distances * 4).floor()
+        mask = torch.rand(length, length, device=device) > 0.25
+        mask[0] = False
+        mask[1] = False
+        mask[1, 2] = True
+        mask[2] = False
+        mask[2, 0] = True
+        mask[2, 1] = True
+        expected = self.reference_reserved(distances, chains, mask, budget)
+        actual = get_sparse_attention_indices_with_inter_chain(
+            tokens, distances, 0, 3, budget, chains, mask
+        )
+        torch.testing.assert_close(actual[..., -budget:], expected, rtol=0, atol=0)
+        intra = get_sparse_attention_indices(tokens, distances, 0, 3, chains, mask)
+        torch.testing.assert_close(actual[..., :3], intra, rtol=0, atol=0)
+
+    def test_masks_padding_and_multiple_batches_cpu(self):
+        self.check_case("cpu")
+
+    def test_exact_tie_decisions_cpu(self):
+        self.check_case("cpu", tied=True)
+
+    def test_budget_above_atom_count_cpu(self):
+        self.check_case("cpu", budget=16, length=9)
+
+    def test_across_query_chunk_boundary_cpu(self):
+        self.check_case("cpu", length=270)
+
+    def test_zero_interchain_budget(self):
+        chains, distances, tokens, mask = InterChainAttentionTestCase._five_chain_case()
+        actual = get_sparse_attention_indices_with_inter_chain(
+            tokens, distances, 1, 4, 0, chains, mask
+        )
+        expected = get_sparse_attention_indices(tokens, distances, 1, 4, chains, mask)
+        torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+    def test_c3_route_unchanged(self):
+        from unittest.mock import patch
+
+        from rfd3.model.layers import block_utils
+
+        tokens = torch.arange(30)
+        chains = torch.arange(3).repeat_interleave(10)
+        xyz = torch.randn(1, 30, 3)
+        f = {
+            "atom_to_token_map": tokens,
+            "asym_id": chains,
+            "unindexing_pair_mask": torch.zeros(30, 30, dtype=torch.bool),
+        }
+        with patch.object(
+            block_utils,
+            "get_sparse_attention_indices_with_inter_chain",
+            side_effect=AssertionError("C3 entered Dn branch"),
+        ):
+            actual = create_attention_indices(f, 8, 1, X_L=xyz)
+        expected = get_sparse_attention_indices(
+            tokens,
+            torch.cdist(xyz, xyz),
+            1,
+            8,
+            chains,
+            torch.ones(30, 30, dtype=torch.bool),
+        )
+        torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA needed")
+    def test_cuda_equivalence_and_ties(self):
+        self.check_case("cuda")
+        self.check_case("cuda", tied=True)
+        self.check_case("cuda", budget=16, length=9)
+        self.check_case("cuda", length=270)
 
 
 if __name__ == "__main__":
