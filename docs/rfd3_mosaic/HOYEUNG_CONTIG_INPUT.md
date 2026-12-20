@@ -38,6 +38,9 @@ output:
 
 ## Prepare random starts, then run
 
+See the [worked C3 example](WORKED_EXAMPLE.md) for a single draw or
+[batch runs](BATCH_RUNS.md) for task records, submission and retries.
+
 From the repository root, after installing the Mosaic environment:
 
 ```bash

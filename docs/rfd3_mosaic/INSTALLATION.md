@@ -1,26 +1,39 @@
 # Installing RFD3-Mosaic
 
-> **Research preview.** Start with the [included C3 example](../../README.md#first-c3-example).
-> The [dihedral initializer](EXPERIMENTAL_DIHEDRAL.md) is experimental.
+The [C3 tutorial](WORKED_EXAMPLE.md) has two stopping points. You can prepare
+and inspect a task on CPU without model weights. Generating a backbone also
+requires a CUDA-capable GPU and the RFdiffusion3 checkpoint. The commands
+below use Bash, Git and Python 3.12.
 
-RFD3-Mosaic supports two execution layouts without changing the scientific
-compiler or sampler:
+## 1. Get the Mosaic branch
 
-- a source checkout with immutable source snapshots for Slurm;
-- an installed wheel with packaged profiles and compatibility metadata.
+Choose **one** checkout. The laboratory branch includes the CLI, examples
+and input files used in this guide.
 
-RFD3-Mosaic is not tied to any institution, hostname, partition or GPU model.
-It can run wherever its Python, PyTorch, RFD3 and checkpoint requirements are
-available. The bundled `local` and Slurm executors only describe how a process
-is launched; they do not restrict the underlying machine. Additional
-scheduler adapters can be added without changing the scientific design path.
+```bash
+git clone --single-branch --branch hx/rfd3-mosaic-product-core \
+  https://github.com/Khmelinskaia-Lab/foundry.git rfd3-mosaic
+```
 
-See [current workflows](PROJECT_STATUS.md) for input and validation limits.
+Alternatively, use the project repository.
 
-## Install from the current checkout
+```bash
+git clone --single-branch --branch refactor/product-core-v1 \
+  https://github.com/zhaohaixi2005-a11y/rfd3-mosaic.git rfd3-mosaic
+```
 
-Run these commands at the root of the checkout containing this guide.
-The examples and installed CLI will then use the same version of Mosaic.
+After either clone, enter the checkout and record the revision.
+
+```bash
+cd rfd3-mosaic
+git branch --show-current
+git rev-parse HEAD
+```
+
+If you already have the branch, start at its root. Keep the checkout in
+place while using an editable install.
+
+## 2. Install from the current checkout
 
 ```bash
 python3.12 -m venv .venv
@@ -28,69 +41,79 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 ```
 
-Install a PyTorch build compatible with the target CUDA runtime in this
-environment. Then install Mosaic and its RFD3 dependencies.
+Use the [PyTorch installation selector](https://pytorch.org/get-started/locally/)
+for your operating system and Pip. Choose CPU for preparation only or a CUDA
+build compatible with the GPU host. Run the suggested command in the active
+environment, then install Mosaic from this directory.
 
 ```bash
 python -m pip install -e ".[rfd3]"
-```
-
-For development and tests, use `python -m pip install -e ".[rfd3,dev]"`.
-When sharing a workflow, record the checkout revision with `git rev-parse HEAD`.
-
-## Checkpoint
-
-RFD3-Mosaic does not redistribute model weights. Place an authorized
-`rfd3_latest.ckpt` in `~/.foundry/checkpoints/`, or copy the bundled `local`
-profile and change its `checkpoint` and `foundry_checkpoint_dirs`.
-
-## Verify the installation
-
-```bash
-rfd3-mosaic doctor --profile local
+python -m pip check
+command -v rfd3-mosaic
 rfd3-mosaic capabilities
 ```
 
-`doctor` checks Python, PyTorch/CUDA, RFD3 imports, packaged compatibility
-metadata, the selected executor and checkpoint. It performs no inference and
-does not modify files.
+The executable should resolve inside `.venv/bin/`. In a new shell, return
+to the repository root and run `source .venv/bin/activate` again. You can
+now [prepare the example on CPU](WORKED_EXAMPLE.md#prepare-one-task).
 
-## Run directly
+## 3. Configure the checkpoint for inference
 
-Use a public design YAML and override its output root if needed:
+Mosaic distributes the code separately from the model weights. If you have
+access to the weights and need a local copy, use the bundled
+[Foundry installer](../../src/foundry_cli/download_checkpoints.py).
 
 ```bash
-rfd3-mosaic validate design.yaml
-rfd3-mosaic plan design.yaml --profile local
-rfd3-mosaic run design.yaml \
-  --profile local \
-  --run-root "$PWD/runs"
+foundry install rfd3 --checkpoint-dir "$HOME/.foundry/checkpoints"
+test -s "$HOME/.foundry/checkpoints/rfd3_latest.ckpt"
 ```
 
-The direct executor is synchronous: the command returns after inference and
-all required audits finish. Despite the historical profile name `local`, it
-may run on a laptop, workstation, shared GPU server or allocated compute node.
-It uses exactly the same frozen configuration, worker, compiler, sampler and
-result audits as a scheduler-backed run.
+If your group already provides the checkpoint, skip the download. Copy the
+[local profile](../../configs/rfd3_mosaic/execution/local.yaml) to a personal
+YAML file. Set `checkpoint` to the absolute path of the file and
+`foundry_checkpoint_dirs` to its directory. Use the same `--profile` path
+for diagnostics and execution.
+
+## 4. Verify the installation
+
+On the GPU host or in a GPU allocation, check the active environment.
+
+```bash
+rfd3-mosaic doctor --profile local
+python -c 'import torch; print(torch.__version__, torch.cuda.is_available())'
+```
+
+Check for `cuda=True` in the Torch diagnostic. An import can succeed with
+`cuda=False`. The checkpoint check verifies that the file exists and has
+content. Only inference tests model loading. Continue with the
+[worked example](WORKED_EXAMPLE.md) or see [troubleshooting](TROUBLESHOOTING.md).
 
 ## Run on Slurm
 
-If the target environment uses Slurm, its partitions, accounts, environment
-activation and checkpoint locations are site-specific. Copy the generic
-template and edit it for that cluster:
+The `local` profile runs directly on the current host. To submit through
+Slurm, copy the [example profile](../../configs/rfd3_mosaic/execution/slurm-example.yaml)
+and edit the copy for your site.
 
 ```bash
 cp configs/rfd3_mosaic/execution/slurm-example.yaml my-cluster.yaml
-# Edit partition, resources, setup_commands and checkpoint first.
-rfd3-mosaic doctor --profile "$PWD/my-cluster.yaml"
-rfd3-mosaic run design.yaml --profile "$PWD/my-cluster.yaml"
 ```
 
-Source checkouts continue to archive and hash the exact Mosaic/RFD3 source
-used by every queued job. Site-specific profiles are deployment configuration,
-not a requirement of the public software.
+Set the partition, GPU request, wall time and checkpoint paths. Configure
+`setup_commands` to activate the environment on the compute node. Use
+paths accessible to both submission and compute nodes. Keep site settings
+out of version control.
+
+```bash
+rfd3-mosaic doctor --profile "$PWD/my-cluster.yaml"
+```
+
+The submission host may lack a GPU. Check CUDA separately on a compute
+node. See [batch execution](BATCH_RUNS.md#run-one-task) for submission
+and tracking.
 
 ## Build and test a release
+
+For development, install `python -m pip install -e ".[rfd3,dev]"`.
 
 ```bash
 make local-test

@@ -1,6 +1,6 @@
 # RFD3-Mosaic documentation
 
-[Installation](INSTALLATION.md) · [First run](../../README.md#first-c3-example) · [Choose a workflow](PROJECT_STATUS.md)
+[Installation](INSTALLATION.md) · [First C3 task](WORKED_EXAMPLE.md) · [Batch runs](BATCH_RUNS.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Choose a workflow](PROJECT_STATUS.md)
 
 ## Workflow reference
 
