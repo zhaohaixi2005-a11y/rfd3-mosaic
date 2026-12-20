@@ -1,4 +1,4 @@
-"""Numerical CA-formula, rigid-interface, and target-lifecycle regressions."""
+"""Verify Cα displacement, interface rigidity and target updates."""
 
 import math
 import random
@@ -12,7 +12,8 @@ from rfd3.inference.symmetry.joint_projector import UnifiedJointProjector
 
 def fixture(symmetry="C3"):
     n = int(symmetry[1:])
-    # Each chain has two interface halves and two generated residues, CA+N.
+    # Each chain contains two interface fragments and two generated residues.
+    # The fixture retains only the Cα and backbone nitrogen atoms.
     rotations = []
     for j in range(n):
         a = 2 * math.pi * j / n

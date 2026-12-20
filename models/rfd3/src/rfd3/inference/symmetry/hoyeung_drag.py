@@ -1,8 +1,8 @@
-"""Ho-Yeung CA drag formula, lifted to rigid all-atom interface translations.
+"""Apply Ho Yeung Chim's Cα displacement rule to a rigid interface.
 
-The original RFD1 operation is atom-slot dependent. This adaptation agrees at
-CA for the same symmetric CA state and random multiplier; it deliberately
-preserves the complete interface geometry. No energy search or step rejection.
+For identical symmetric Cα coordinates and random multipliers, the Cα
+displacement matches the original RFD1 rule. All atoms in an interface
+share the same translation to preserve its internal geometry.
 """
 
 from __future__ import annotations
