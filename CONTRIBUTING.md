@@ -69,6 +69,20 @@ identified. Preserve upstream license and attribution. If a change is broadly
 useful outside Mosaic, consider proposing it independently to the upstream
 Foundry project.
 
+## Commit messages and code comments
+
+Use a concise English subject in the form `type(scope): summary`. Start
+the summary with an imperative verb and name the behavior or document
+affected. Keep independent changes in separate commits. Use the body for
+compatibility notes and the reason for a change.
+
+- `docs(config): describe local and Slurm execution profiles`
+- `test(packaging): verify the installed CLI resources`
+
+Explain assumptions, invariants and exceptions in code comments. Keep
+benchmark results and development history in the linked validation records.
+Preserve source attributions and license notices.
+
 ## Pull requests
 
 Create a descriptively named development branch in the
