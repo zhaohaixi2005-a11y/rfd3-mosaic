@@ -92,6 +92,9 @@ from rfd3_mosaic.topology.component_incidence import (
     enumerate_binary_interface_incidence_plans,
 )
 
+_DEFAULT_RANDOM_COUNT = 1000
+_DEFAULT_GEOMETRY_COUNT = 4
+
 
 def _add_memory_argument(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
@@ -311,7 +314,7 @@ def _parser() -> argparse.ArgumentParser:
 
     prepare = commands.add_parser(
         "prepare-poses",
-        help="Prepare fresh Ho-Yeung two-fragment Cn starts, one draw per design.",
+        help="Prepare random Cn or experimental Dn starts, or rank poses by geometry.",
     )
     prepare.add_argument("config", type=Path)
     prepare.add_argument(
@@ -331,8 +334,8 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help=(
-            "Requested pose count. Ho-Yeung: 1..4096 draws (default 1000), "
-            "not guaranteed successful structures. Geometry/experimental-dihedral: default 4."
+            f"Random Cn and experimental Dn: 1..4096 draws (default {_DEFAULT_RANDOM_COUNT}). "
+            f"Geometry ranking: selected poses (default {_DEFAULT_GEOMETRY_COUNT})."
         ),
     )
     prepare.add_argument(
@@ -2129,7 +2132,9 @@ def main(argv: Sequence[str] | None = None) -> None:
                 result = prepare_pose_tasks(
                     arguments.config,
                     arguments.output_dir,
-                    count=4 if arguments.count is None else arguments.count,
+                    count=_DEFAULT_GEOMETRY_COUNT
+                    if arguments.count is None
+                    else arguments.count,
                     candidates=1000
                     if arguments.candidates is None
                     else arguments.candidates,
@@ -2162,12 +2167,13 @@ def main(argv: Sequence[str] | None = None) -> None:
 
         dihedral = arguments.method == "experimental-dihedral"
         prepare_random = prepare_dihedral_poses if dihedral else prepare_hoyeung_poses
-        default_count = 4 if dihedral else 1000
         try:
             result = prepare_random(
                 arguments.config,
                 arguments.output_dir,
-                count=default_count if arguments.count is None else arguments.count,
+                count=_DEFAULT_RANDOM_COUNT
+                if arguments.count is None
+                else arguments.count,
                 seed=arguments.seed,
                 **({"axial_offset": arguments.dihedral_height} if dihedral else {}),
             )

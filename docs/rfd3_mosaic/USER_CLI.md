@@ -729,10 +729,12 @@ active development and should be pinned to a commit for reproducibility.
 For a step-by-step example, see [one C3 task](WORKED_EXAMPLE.md) or
 [preparing and tracking a batch](BATCH_RUNS.md).
 
-`prepare-poses` defaults to 1,000 independent [two-fragment Cn draws](HOYEUNG_CONTIG_INPUT.md).
-Choose a smaller batch with `--count`. Use `--method experimental-dihedral`
-for [Dn starts](EXPERIMENTAL_DIHEDRAL.md) or `--method geometry` for ranked
-pose preparation. The command prints the first runnable task. Add
+`prepare-poses` requests 1,000 random draws by default for both
+[Cn](HOYEUNG_CONTIG_INPUT.md) and [experimental Dn](EXPERIMENTAL_DIHEDRAL.md).
+Override the count with `--count` (1–4,096). Dn requires
+`--method experimental-dihedral` and `--dihedral-height`.
+The separate `--method geometry` mode selects four poses by default.
+The command prints the first runnable task. Add
 `--list-commands` to print all commands. The complete preparation record is
 in `pose_tasks.json` in the output directory.
 

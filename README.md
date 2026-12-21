@@ -75,13 +75,14 @@ In the C₃ example, `Y211-241/70-100/X165-194` specifies chain B residues
 
 ## Configure sampling
 
-Set `--count` to draw 1–4,096 initial poses. The default is 1,000 for Cn and 4 for
-experimental Dn. Each successful draw produces one task. Preparation records
-all attempts in `pose_tasks.json` and prints the first runnable command.
-Use `--list-commands` to display all runnable commands.
+For both Cn and experimental Dn, `prepare-poses` makes **1,000 random draws**
+by default. Use `--count` to request 1–4,096 draws. Each successful draw produces one
+task with `sampling.designs: 1`. To generate multiple samples from the same
+placement, change `sampling.designs` in the prepared task.
 
-Within a prepared task, `sampling.designs` sets the number of diffusion
-samples that share the same initial placement.
+`prepare-poses` records all attempts in `pose_tasks.json` and prints the first
+runnable command. Use `--list-commands` to display all runnable commands.
+Preparation stops before inference.
 
 Edit the template's `sampling` section before preparing poses. These are the
 defaults for standard-memory random starts with a compatible rigid interface.
