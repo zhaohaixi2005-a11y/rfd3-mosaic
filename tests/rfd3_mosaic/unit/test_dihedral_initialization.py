@@ -320,17 +320,18 @@ class DihedralInitializationTest(unittest.TestCase):
                 "rfd3_mosaic.hoyeung_initialization.prepare_dihedral_poses",
                 return_value={"attempts": [], "requested_count": 0},
             ) as prepare:
-                main(
-                    common
-                    + [
-                        "--method",
-                        "experimental-dihedral",
-                        "--dihedral-height",
-                        "25",
-                        "--count",
-                        "7",
-                    ]
+                args = common + [
+                    "--method",
+                    "experimental-dihedral",
+                    "--dihedral-height",
+                    "25",
+                ]
+                main(args)
+                self.assertEqual(
+                    prepare.call_args.kwargs,
+                    {"count": 1000, "seed": 0, "axial_offset": 25.0},
                 )
+                main(args + ["--count", "7"])
                 self.assertEqual(
                     prepare.call_args.kwargs,
                     {"count": 7, "seed": 0, "axial_offset": 25.0},

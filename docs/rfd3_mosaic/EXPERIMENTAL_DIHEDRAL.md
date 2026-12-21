@@ -8,15 +8,16 @@ Both paths are experimental. The geometry checks below apply to every mode.
 ```bash
 rfd3-mosaic prepare-poses examples/rfd3_mosaic/experimental_dihedral_seed.yaml \
   --method experimental-dihedral --dihedral-height 25 \
-  --count 4 --seed 0 --output-dir ./d3-pilot
+  --count 1 --seed 0 --output-dir ./d3-pilot
 ```
 
 Edit `symmetry: D2` in a copy of the example for the four-copy D2 case.
 D3 has six copies. Use the explicit `generation` and `constraints` syntax in
 this example; the Cn `contig` shorthand is not extended by this pilot.
 
-`--count` is the number of requested random draws (1–4,096); the experimental
-default is four. No failures are replaced. Each task starts with one diffusion
+Dn and Cn both default to 1,000 random draws. The example uses `--count 1`
+for a single trial. Set `--count` to any integer from 1 to 4,096. Failed draws
+are recorded without replacement. Each task starts with one diffusion
 sample and 50 timesteps. Preparation does not run inference. Run the resulting
 task with `rfd3-mosaic run ./d3-pilot/trial-0000/mosaic.yaml` in a configured
 GPU environment after validating its geometry.
