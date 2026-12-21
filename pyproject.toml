@@ -149,12 +149,34 @@ packages = [
 "configs/rfd3_mosaic/single_interface" = "rfd3_mosaic/resources/configs/rfd3_mosaic/single_interface"
 "configs/rfd3_mosaic/execution/local.yaml" = "rfd3_mosaic/resources/configs/rfd3_mosaic/execution/local.yaml"
 "configs/rfd3_mosaic/execution/slurm-example.yaml" = "rfd3_mosaic/resources/configs/rfd3_mosaic/execution/slurm-example.yaml"
-"examples/rfd3_mosaic" = "rfd3_mosaic/resources/examples/rfd3_mosaic"
+# Include only maintained examples. Local runs may share their parent directory.
+"examples/rfd3_mosaic/README.md" = "rfd3_mosaic/resources/examples/rfd3_mosaic/README.md"
+"examples/rfd3_mosaic/experimental_dihedral_decoder_drag.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/experimental_dihedral_decoder_drag.yaml"
+"examples/rfd3_mosaic/experimental_dihedral_seed.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/experimental_dihedral_seed.yaml"
+"examples/rfd3_mosaic/hoyeung_contig_cn.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/hoyeung_contig_cn.yaml"
+"examples/rfd3_mosaic/inputs/C4_C2_quotient_seed_backbone.pdb" = "rfd3_mosaic/resources/examples/rfd3_mosaic/inputs/C4_C2_quotient_seed_backbone.pdb"
+"examples/rfd3_mosaic/inputs/PI25_C3_three_participant_interface_seed.pdb" = "rfd3_mosaic/resources/examples/rfd3_mosaic/inputs/PI25_C3_three_participant_interface_seed.pdb"
+"examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb" = "rfd3_mosaic/resources/examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb"
+"examples/rfd3_mosaic/inputs/README.md" = "rfd3_mosaic/resources/examples/rfd3_mosaic/inputs/README.md"
+"examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb" = "rfd3_mosaic/resources/examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb"
+"examples/rfd3_mosaic/public_c3_cylindrical_design.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/public_c3_cylindrical_design.yaml"
+"examples/rfd3_mosaic/public_packing_preferences.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/public_packing_preferences.yaml"
+"examples/rfd3_mosaic/public_three_component_graph.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/public_three_component_graph.yaml"
+"examples/rfd3_mosaic/representative_monomer_c3.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/representative_monomer_c3.yaml"
+"examples/rfd3_mosaic/simple_central_motif.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/simple_central_motif.yaml"
+"examples/rfd3_mosaic/simple_interface_seed.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/simple_interface_seed.yaml"
+"examples/rfd3_mosaic/simple_interface_seed_decoder_cached.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/simple_interface_seed_decoder_cached.yaml"
+"examples/rfd3_mosaic/supplied_interface_higher_oligomer.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/supplied_interface_higher_oligomer.yaml"
 
 [tool.hatch.build.targets.sdist]
 exclude = [
   "configs/rfd3_mosaic/sites/",
   "experiments/",
+  "examples/rfd3_mosaic/runs/",
+  "/runs/",
+  "/c3-poses/",
+  "/c3-batch/",
+  "/d3-pilot/",
   "reports/",
   "scripts/",
   "models/*/tests/",

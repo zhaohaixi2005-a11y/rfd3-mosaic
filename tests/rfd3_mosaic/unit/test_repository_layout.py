@@ -14,6 +14,21 @@ EXPERIMENT_ROOT = REPOSITORY / "experiments"
 
 
 class RepositoryLayoutTestCase(unittest.TestCase):
+    def test_public_examples_have_local_inputs_and_outputs(self) -> None:
+        examples = REPOSITORY / "examples" / "rfd3_mosaic"
+        index = (examples / "README.md").read_text(encoding="utf-8")
+        for path in sorted(examples.glob("*.yaml")):
+            with self.subTest(example=path.name):
+                self.assertIn(f"({path.name})", index)
+                text = path.read_text(encoding="utf-8")
+                self.assertNotIn("/path/to/", text)
+                data = yaml.safe_load(text)
+                self.assertEqual(data["resources"]["profile"], "local")
+                self.assertEqual(data["output"]["root"], "./runs")
+                structure = (path.parent / data["input"]).resolve()
+                self.assertTrue(structure.is_relative_to(examples))
+                self.assertTrue(structure.is_file(), structure)
+
     def test_active_scripts_do_not_bypass_the_public_worker(self) -> None:
         forbidden = (
             "python -m rfd3.run_inference",

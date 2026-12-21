@@ -57,7 +57,11 @@ rfd3-mosaic report RECEIPT_PATH
 
 ## Design workflows
 
-The [example configurations](examples/rfd3_mosaic/) cover three input types.
+The [example index](examples/rfd3_mosaic/README.md) separates random starts,
+direct tasks and additional references. Run `rfd3-mosaic examples` to list
+the templates available from the installed CLI. Use `rfd3-mosaic examples
+--copy random-cn --output start.yaml` to create an editable copy with the
+input path resolved.
 
 | Input | Configuration |
 | --- | --- |
@@ -71,8 +75,7 @@ In the C₃ example, `Y211-241/70-100/X165-194` specifies chain B residues
 
 ## Configure sampling
 
-Set `--count`
-to draw 1–4,096 initial poses. The default is 1,000 for Cn and 4 for
+Set `--count` to draw 1–4,096 initial poses. The default is 1,000 for Cn and 4 for
 experimental Dn. Each successful draw produces one task. Preparation records
 all attempts in `pose_tasks.json` and prints the first runnable command.
 Use `--list-commands` to display all runnable commands.

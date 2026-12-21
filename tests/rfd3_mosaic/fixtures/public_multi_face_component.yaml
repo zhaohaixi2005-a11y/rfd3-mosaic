@@ -1,6 +1,6 @@
 schema_version: 1
 name: example-c3-multi-face-component
-input: inputs/Prism_C3_G2_fixed_motif.pdb
+input: ../../../examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb
 symmetry: C3
 
 # One rigid building block owns two distinct interface faces.  The selectors
@@ -46,8 +46,8 @@ sampling:
   seed: 42
 
 resources:
-  profile: v100
+  profile: local
 
 output:
-  root: /path/to/rfd3-mosaic-runs
+  root: ./runs
   campaign: public-multi-face-component

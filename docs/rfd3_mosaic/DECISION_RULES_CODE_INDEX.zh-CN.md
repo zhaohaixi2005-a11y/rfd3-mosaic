@@ -192,19 +192,19 @@
 | [collect_packing_campaign.py](../../scripts/rfd3_mosaic/collect_packing_campaign.py) | 9、19、21.3 | 收集已有 packing 运行与审计，保留测量/合同语义 |
 | [collect_scientific_breadth_campaign.py](../../scripts/rfd3_mosaic/collect_scientific_breadth_campaign.py) | 9、19、21.3 | 收集跨任务结果及完成/审计状态 |
 | [compare_hoyeung_lhd101_backbones.py](../../scripts/rfd3_mosaic/compare_hoyeung_lhd101_backbones.py) | 19.5 | 骨架比较入口；计算来自 backbone_comparison |
-| [hoyeung_lhd101_1000_array.sbatch](../../scripts/rfd3_mosaic/hoyeung_lhd101_1000_array.sbatch) | 21.2、21.3 | 基线数组任务、种子及调度执行 |
-| [lhd101_c3_pose_qd.sh](../../scripts/rfd3_mosaic/lhd101_c3_pose_qd.sh) | 14.3 | C3 pose 多样性工具包装，不定义另一套评分 |
-| [lhd101_cn_pose_qd.sh](../../scripts/rfd3_mosaic/lhd101_cn_pose_qd.sh) | 14.3 | Cn pose 多样性工具包装，不定义另一套评分 |
+| [hoyeung_lhd101_1000_array.sbatch](../../scripts/rfd3_mosaic/archive/hoyeung_lhd101_1000_array.sbatch) | 21.2、21.3 | 基线数组任务、种子及调度执行 |
+| [lhd101_c3_pose_qd.sh](../../scripts/rfd3_mosaic/archive/lhd101_c3_pose_qd.sh) | 14.3 | C3 pose 多样性工具包装，不定义另一套评分 |
+| [lhd101_cn_pose_qd.sh](../../scripts/rfd3_mosaic/archive/lhd101_cn_pose_qd.sh) | 14.3 | Cn pose 多样性工具包装，不定义另一套评分 |
 | [load_cif_ensemble.py](../../scripts/rfd3_mosaic/load_cif_ensemble.py) | 21.3 | PyMOL CIF 集合展示；状态按 ((state-1) mod N)+1 循环 |
 | [prepare_lhd101_benchmark.py](../../scripts/rfd3_mosaic/prepare_lhd101_benchmark.py) | 21.1–21.3 | 准备 benchmark 输入、共享来源及参数 |
 | [pymol_fixed_orbit_alignment.py](../../scripts/rfd3_mosaic/pymol_fixed_orbit_alignment.py) | 19.8 | 显示用匹配/共识选择和固定来源对齐 |
 | [release_smoke.sh](../../scripts/rfd3_mosaic/release_smoke.sh) | 21.3 | 发布流程检查编排；成功退出不等于科学有效 |
-| [screen_extracted_cn_structures.sh](../../scripts/rfd3_mosaic/screen_extracted_cn_structures.sh) | 9、19.5、19.7 | 结构批量筛选入口 |
+| [screen_extracted_cn_structures.sh](../../scripts/rfd3_mosaic/archive/screen_extracted_cn_structures.sh) | 9、19.5、19.7 | 结构批量筛选入口 |
 | [setup_local_cpu_dev.sh](../../scripts/rfd3_mosaic/setup_local_cpu_dev.sh) | 21.1 | 开发依赖安装；无科学公式 |
-| [submit_c3_packing_gpu_matrix.sh](../../scripts/rfd3_mosaic/submit_c3_packing_gpu_matrix.sh) | 6、21.2、21.3 | packing 参数组合实验与提交；具体参数以运行输入为准 |
-| [submit_c3_patch_capture_canaries.sh](../../scripts/rfd3_mosaic/submit_c3_patch_capture_canaries.sh) | 6、21.2、21.3 | 片段捕获小规模实验配置与提交 |
+| [submit_c3_packing_gpu_matrix.sh](../../scripts/rfd3_mosaic/archive/submit_c3_packing_gpu_matrix.sh) | 6、21.2、21.3 | packing 参数组合实验与提交；具体参数以运行输入为准 |
+| [submit_c3_patch_capture_canaries.sh](../../scripts/rfd3_mosaic/archive/submit_c3_patch_capture_canaries.sh) | 6、21.2、21.3 | 片段捕获小规模实验配置与提交 |
 | [submit_gpu_release_gates.py](../../scripts/rfd3_mosaic/submit_gpu_release_gates.py) | 9、21.2、21.3 | 发布门槛任务构造与提交，保留实际审计结果 |
-| [submit_hoyeung_lhd101_1000.sh](../../scripts/rfd3_mosaic/submit_hoyeung_lhd101_1000.sh) | 21.2、21.3 | 基线任务提交与输入/种子记录 |
+| [submit_hoyeung_lhd101_1000.sh](../../scripts/rfd3_mosaic/archive/submit_hoyeung_lhd101_1000.sh) | 21.2、21.3 | 基线任务提交与输入/种子记录 |
 | [submit_mosaic_lhd101_c3_1000.py](../../scripts/rfd3_mosaic/submit_mosaic_lhd101_c3_1000.py) | 14、21.2、21.3 | Mosaic 大批量任务准备，区分任务 pose 与 design 随机种子 |
 | [submit_packing_replicates.py](../../scripts/rfd3_mosaic/submit_packing_replicates.py) | 6、21.2、21.3 | packing 成对条件/重复实验配置与提交 |
 | [submit_scientific_breadth_campaign.py](../../scripts/rfd3_mosaic/submit_scientific_breadth_campaign.py) | 11–20、21.2、21.3 | 跨模式验证任务矩阵；定义实验不代表验证已经成功 |

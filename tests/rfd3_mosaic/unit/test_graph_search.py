@@ -14,7 +14,9 @@ from rfd3_mosaic.graph_search import (
 from rfd3_mosaic.schema import load_user_design
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-EXAMPLE = REPOSITORY_ROOT / "examples/rfd3_mosaic/public_multi_face_component.yaml"
+EXAMPLE = (
+    REPOSITORY_ROOT / "tests/rfd3_mosaic/fixtures/public_multi_face_component.yaml"
+)
 
 
 class GraphSearchTestCase(unittest.TestCase):

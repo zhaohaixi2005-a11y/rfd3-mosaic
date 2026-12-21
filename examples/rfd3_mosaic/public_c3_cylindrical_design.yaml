@@ -28,7 +28,8 @@ sampling:
   execution_backend: explicit_all_copy
 
 resources:
-  profile: v100
-  memory: 120G
-  cpus: 8
-  walltime: "02:00:00"
+  profile: local
+
+output:
+  root: ./runs
+  campaign: public-c3-cylindrical-design

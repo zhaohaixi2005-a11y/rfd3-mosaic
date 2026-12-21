@@ -191,16 +191,22 @@ and archive SHA256 without being placed inside the structure-only ZIP.
 
 ```bash
 rfd3-mosaic examples
+rfd3-mosaic examples --copy random-cn --output start.yaml
 rfd3-mosaic examples --copy supplied-interface --output design.yaml
 rfd3-mosaic examples --copy supplied-interface-oligomer --output oligomer.yaml
 rfd3-mosaic profiles
 rfd3-mosaic profiles --copy-slurm my-cluster.yaml
 ```
 
-These discovery commands work from both source checkouts and installed
-packages. Copied examples resolve their bundled input and run paths; copied
-Slurm profiles are generic site templates. Both support `--format json`, and
-neither overwrites an existing file unless `--force` is supplied.
+The [example index](../../examples/rfd3_mosaic/README.md) lists the copy
+identifiers. Use `prepare-poses` with `random-cn`, `experimental-dn` and
+`experimental-dn-decoder`. The remaining identifiers are direct tasks.
+
+These commands work in source checkouts and installed packages. A copied
+example points to the input in the current installation and writes under
+`runs/rfd3-mosaic` beside the copy. Update the input path when transferring
+the file to another host. Both commands support `--format json` and require
+`--force` to replace a file.
 
 ## Public YAML reference
 

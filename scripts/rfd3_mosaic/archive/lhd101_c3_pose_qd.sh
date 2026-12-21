@@ -7,7 +7,7 @@ if [[ $# -ne 1 ]]; then
     exit 2
 fi
 
-PROJECT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+PROJECT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 OUTPUT_DIR=$1
 SAMPLE_COUNT=${RFD3_POSE_SAMPLES:-256}
 SEED_START=${RFD3_POSE_SEED_START:-2000}

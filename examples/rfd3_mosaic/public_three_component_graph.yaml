@@ -64,8 +64,8 @@ sampling:
   seed: 42
 
 resources:
-  profile: v100
+  profile: local
 
 output:
-  root: /path/to/rfd3-mosaic-runs
+  root: ./runs
   campaign: public-assembly-graph

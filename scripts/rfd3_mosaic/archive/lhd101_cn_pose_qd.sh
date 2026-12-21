@@ -14,7 +14,7 @@ if [[ ! "$ORDER" =~ ^(5|6|7)$ ]]; then
     exit 2
 fi
 
-PROJECT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+PROJECT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 SAMPLE_COUNT=${RFD3_POSE_SAMPLES:-512}
 SEED_START=${RFD3_POSE_SEED_START:-3000}
 MAX_SELECTED=${RFD3_QD_MAX_SELECTED:-16}

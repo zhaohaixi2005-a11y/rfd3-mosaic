@@ -64,11 +64,34 @@ test -f "$PROFILE_ROOT/slurm-example.yaml"
 for private_profile in v100.yaml p100.yaml a100_80g.yaml h100.yaml; do
     test ! -e "$PROFILE_ROOT/$private_profile"
 done
-if grep -R -l -E '/dss/dssfs|pn57ki|re73rub2|/home/haixi|login\.ai\.lrz' \
+if grep -R -l -i -E '/dss/|dssfs|/scratch/[a-z]/|pn[0-9]{2}[a-z]{2}|re[0-9]{2}[a-z]{3}[0-9]|/(home|Users)/[a-z0-9_.-]+|login\.ai\.lrz' \
     "$SMOKE_ROOT/site-packages/rfd3_mosaic" >/dev/null; then
     echo "Wheel contains a private deployment path" >&2
     exit 1
 fi
+
+# Check the installed examples against the release manifest outside the checkout.
+"$PYTHON_BIN" - "$REPOSITORY" "$SMOKE_ROOT/site-packages" <<'PYTHON'
+import sys
+import tomllib
+from pathlib import Path
+
+source, installed = map(Path, sys.argv[1:])
+config = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))
+files = config["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
+root = "rfd3_mosaic/resources/examples/rfd3_mosaic/"
+expected = {dest for dest in files.values() if dest.startswith(root)}
+actual = {
+    path.relative_to(installed).as_posix()
+    for path in (installed / root).rglob("*")
+    if path.is_file()
+}
+if not expected or actual != expected:
+    raise SystemExit(f"Unexpected wheel example inventory: {actual ^ expected}")
+for path in (source / "examples/rfd3_mosaic").glob("*.yaml"):
+    if root + path.name not in actual:
+        raise SystemExit(f"Missing example in wheel: {path.name}")
+PYTHON
 
 printf 'release-smoke-checkpoint\n' > "$SMOKE_ROOT/rfd3_latest.ckpt"
 printf 'data_release_smoke\n' > "$SMOKE_ROOT/source.cif"
@@ -105,6 +128,11 @@ PYTHONPATH="$SMOKE_ROOT/site-packages" "$PYTHON_BIN" -m rfd3_mosaic.cli doctor \
     --format json >/dev/null
 PYTHONPATH="$SMOKE_ROOT/site-packages" "$PYTHON_BIN" -m rfd3_mosaic.cli \
     examples --format json >/dev/null
+PYTHONPATH="$SMOKE_ROOT/site-packages" "$PYTHON_BIN" -m rfd3_mosaic.cli \
+    examples --copy random-cn --output "$SMOKE_ROOT/random-cn.yaml" >/dev/null
+PYTHONPATH="$SMOKE_ROOT/site-packages" "$PYTHON_BIN" -m rfd3_mosaic.cli \
+    plan "$SMOKE_ROOT/random-cn.yaml" > "$SMOKE_ROOT/example-plan.txt"
+grep -q 'assembly lowering: ready' "$SMOKE_ROOT/example-plan.txt"
 PYTHONPATH="$SMOKE_ROOT/site-packages" "$PYTHON_BIN" -m rfd3_mosaic.cli \
     examples --copy central-motif \
     --output "$SMOKE_ROOT/example.yaml" >/dev/null

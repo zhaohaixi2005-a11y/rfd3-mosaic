@@ -29,5 +29,5 @@ sampling:
 resources:
   profile: local
 output:
-  root: /path/to/runs
+  root: ./runs
   campaign: representative-monomer

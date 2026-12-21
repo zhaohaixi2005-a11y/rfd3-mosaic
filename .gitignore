@@ -2,6 +2,11 @@
 demo/*/**.cif*
 demo/*/**.json
 examples/*.cif
+/examples/rfd3_mosaic/runs/
+/runs/
+/c3-poses/
+/c3-batch/
+/d3-pilot/
 
 # Local model weights
 **.ckpt
