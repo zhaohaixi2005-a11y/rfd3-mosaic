@@ -1,0 +1,9 @@
+schema_version: 1
+name: local
+executor: local
+
+# The local profile uses the default Foundry checkpoint directory.
+# Supply a separate profile for machine-specific paths or setup commands.
+setup_commands: []
+checkpoint: ~/.foundry/checkpoints/rfd3_latest.ckpt
+foundry_checkpoint_dirs: ~/.foundry/checkpoints

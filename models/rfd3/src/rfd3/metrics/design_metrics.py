@@ -22,6 +22,19 @@ def get_clash_metrics(
     ligand_clash_threshold=1.5,
     chainbreak_threshold=0.75,
 ):
+    """Return the native coarse geometry metrics with legacy-compatible keys.
+
+    ``max_ca_deviation`` measures adjacent CA spacing error from 3.8 A, not
+    motif or reference RMSD. Expected physical-chain boundaries are excluded.
+
+    The interresidue clash cutoff defaults to 1.5 A. Intra-residue and
+    adjacent-residue pairs are excluded only within the same physical chain.
+    ``...clashes_w_backbone`` historically selects N/CA/C, excluding O;
+    ``...clashes_w_sidechain`` selects all protein atoms, including O, rather
+    than sidechain atoms alone. Each counts upper-triangle row atoms with at
+    least one close partner, not all pairs or a MolProbity clashscore. These
+    legacy keys and atom subsets are retained for result compatibility.
+    """
     # HACK: For now, ligands are treated as any atomized residues
     is_ligand = np.logical_and(
         atom_array.is_ligand, ~atom_array.is_motif_atom_unindexed
@@ -44,26 +57,29 @@ def get_clash_metrics(
             "n_chainbreaks": int(is_chainbreak.sum()),
         }
 
-    def get_interresidue_clashes(backbone_only=False):
+    def get_interresidue_clashes():
         protein_array = atom_array[atom_array.is_protein]
         resid = protein_array.res_id - protein_array.res_id.min()
         xyz = protein_array.coord
-        dists = np.linalg.norm(xyz[:, None] - xyz[None], axis=-1)  # N_atoms x N_atoms
-
-        # Block out intra-residue distances
-        mask = np.triu(np.ones_like(dists), k=1).astype(bool)
-        block_mask = np.abs(resid[:, None] - resid[None, :]) <= 1
-        mask[block_mask] = False
-        dists[~mask] = 999
-
-        if backbone_only:
-            # Block out non-backbone atoms
-            backbone_mask = np.isin(protein_array.atom_name, ["N", "CA", "C"])
-            mask = backbone_mask[:, None] & backbone_mask[None, :]
-            dists[~mask] = 999
-
-        num_clashes_L = dists.min(axis=-1) < clash_threshold
-        return int(num_clashes_L.sum())
+        chain = protein_array.chain_iid
+        backbone = np.isin(protein_array.atom_name, ["N", "CA", "C"])
+        columns = np.arange(len(xyz))[None, :]
+        all_count = backbone_count = 0
+        # Reuse each distance block for both legacy metrics. Keep the exact
+        # norm, sentinel, row-count and physical-chain exclusion semantics;
+        # bounding temporary memory avoids two full N x N x 3 allocations.
+        for start in range(0, len(xyz), 256):
+            end = min(start + 256, len(xyz))
+            dists = np.linalg.norm(xyz[start:end, None] - xyz[None], axis=-1)
+            mask = np.arange(start, end)[:, None] < columns
+            local = (chain[start:end, None] == chain[None, :]) & (
+                np.abs(resid[start:end, None] - resid[None, :]) <= 1
+            )
+            dists[~mask | local] = 999
+            all_count += int((dists.min(axis=-1) < clash_threshold).sum())
+            dists[~(backbone[start:end, None] & backbone[None, :])] = 999
+            backbone_count += int((dists.min(axis=-1) < clash_threshold).sum())
+        return all_count, backbone_count
 
     def get_ligand_clash_metrics():
         if not is_ligand.any():
@@ -95,10 +111,9 @@ def get_clash_metrics(
     # Accumulate metrics
     o = {}
     o = o | get_chainbreaks()
-    o["n_clashing.interresidue_clashes_w_sidechain"] = get_interresidue_clashes()
-    o["n_clashing.interresidue_clashes_w_backbone"] = get_interresidue_clashes(
-        backbone_only=True
-    )
+    all_clashes, backbone_clashes = get_interresidue_clashes()
+    o["n_clashing.interresidue_clashes_w_sidechain"] = all_clashes
+    o["n_clashing.interresidue_clashes_w_backbone"] = backbone_clashes
     o |= get_ligand_clash_metrics()
     return {k: v for k, v in o.items() if exists(v)}
 

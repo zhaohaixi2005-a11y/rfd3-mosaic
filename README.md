@@ -1,199 +1,164 @@
-# Protein design with Foundry
+# RFD3-Mosaic
 
-Foundry provides tooling and infrastructure for using and training all classes of models for protein design, including design (RFD3), inverse folding (ProteinMPNN) and protein folding (RF3).
+RFD3-Mosaic extends RFdiffusion3 to generate symmetric protein backbones
+around a supplied interface. It supports cyclic assemblies and experimental
+dihedral assemblies. The input specifies the interface fragments, symmetry
+and linker length. Initial placements may be supplied or sampled.
 
-All models within Foundry rely on [AtomWorks](https://github.com/RosettaCommons/atomworks) - a unified framework for manipulating and processing biomolecular structures - for both training and inference. 
+[Installation](#getting-started) · [C3 example](#first-c3-example) · [Inputs](#design-workflows) · [Sampling](#configure-sampling) · [Methods](#how-mosaic-works) · [Outputs](#outputs-and-interpretation) · [Documentation](docs/rfd3_mosaic/README.md)
 
+[![C3 sampling overview. Native RFD3 uses scheduled symmetry. Mosaic uses orbit-coupled noise with full-copy averaging or a pruned atom decoder.](docs/rfd3_mosaic/assets/c3-overview.png)](docs/rfd3_mosaic/assets/c3-overview.png)
 
-> [!NOTE]
-> We have a slack now! Join for updates and to get your questions answered [here](https://join.slack.com/t/proteinmodelfoundry/shared_invite/zt-3pj032444-jC8MRqsV8nhpKX0PGowQ4A).
+*Figure 1. C₃ sampling with native RFD3, Mosaic full-copy and Mosaic
+decoder pruning. Colors identify chains A, B and C. Intermediate point
+clouds are schematic.*
 
-## Getting Started
-### Quickstart guide
-**Installation**
-```bash
-pip install "rc-foundry[all]"
-```
+## Getting started
 
-**Intel XPU Installation**
+[Install from scratch](docs/rfd3_mosaic/INSTALLATION.md) · [Worked C3 example](docs/rfd3_mosaic/WORKED_EXAMPLE.md) · [Batch runs](docs/rfd3_mosaic/BATCH_RUNS.md) · [Troubleshooting](docs/rfd3_mosaic/TROUBLESHOOTING.md)
 
-For Intel XPU devices, install PyTorch with XPU support first, then install Foundry.
-```bash
-pip install torch --index-url https://download.pytorch.org/whl/xpu
-pip install "rc-foundry[all]"
-```
-> [!NOTE]
-> Use `pip` (not `uv`) for XPU installs since UV re-resolves dependencies and may replace your XPU torch with the standard PyPI version.
-
-**macOS (Apple Silicon) Installation**
-
-MPS support is available via a community fork. Install PyTorch first, then install directly from the fork:
-```bash
-pip install torch
-pip install "rc-foundry[all] @ git+https://github.com/fnachon/foundry.git"
-```
-
-All three models — **RFD3**, **RF3**, and **ProteinMPNN/LigandMPNN** — run on Apple Silicon MPS.
-
-> [!NOTE]
-> - The `rf3` extra (cuEquivariance) is Linux-only and is automatically skipped on macOS.
-> - Use `float32` precision — `bfloat16` is not supported on MPS. The MPS accelerator is selected and float32 precision is enforced automatically.
-> - Inference only; multi-GPU training is not supported on MPS.
-> - For `rf3 fold`, pass an absolute path to the input CIF file.
-
-**Downloading weights** Models can be downloaded to a target folder with:
-```
-foundry install base-models --checkpoint-dir <path/to/ckpt/dir>
-```
-where `checkpoint-dir` will be `~/.foundry/checkpoints` by default. Foundry always searches `~/.foundry/checkpoints` plus any colon-separated entries in `$FOUNDRY_CHECKPOINT_DIRS` during inference or subsequent commands to find checkpoints. `base-models` installs the latest RFD3, RF3 and MPNN variants - you can also download all of the models supported (including multiple checkpoints of RF3) with `all`, or by listing the models sequentially (e.g. `foundry install rfd3 rf3 ...`).
-To list the registry of available checkpoints:
-```
-foundry list-available
-```
-To check what you already have downloaded (searches `~/.foundry/checkpoints` plus `$FOUNDRY_CHECKPOINT_DIRS` if set):
-```
-foundry list-installed
-```
-
->*See `examples/all.ipynb` for how to run each model and design proteins end-to-end in a notebook.*
-
-### Docker Image
-
-There is an official [Foundry image](https://hub.docker.com/r/rosettacommons/foundry) maintained by the [Rosetta Commons](https://rosettacommons.org/). The default image comes with the model weights for the available models, but you can use the `slim` tag to either use pre-exiting model weights or use the image to download the available model weights. 
-
-For more information and example syntax, see the [Overview on DockerHub](https://hub.docker.com/r/rosettacommons/foundry).
-
-The recipe to create the Docker image can be found in `foundry/examples/docker` and can be used as a "blue-print" for creating your own images. 
-
-### Google Colab
-For an interactive Google Colab notebook walking through a basic design pipeline with RFD3, MPNN, and RF3, please see the [IPD Design Pipeline Tutorial](https://colab.research.google.com/drive/1ZwIMV3n9h0ZOnIXX0GyKUuoiahgifBxh?usp=sharing).
-
-### RFdiffusion3 (RFD3)
-
-[RFdiffusion3](https://www.biorxiv.org/content/10.1101/2025.09.18.676967v2) is an all-atom generative model capable of designing protein structures under complex constraints. 
-
-<div align="center">
-  <img src="docs/_static/cover.png" alt="RFdiffusion3 generation trajectory." width="700">
-</div>
-
-> *See [models/rfd3/README.md](models/rfd3/README.md) for complete documentation.*
-
-### RFdiffusion3NA (RFD3NA)
-
-[RFdiffusion3NA](https://www.biorxiv.org/content/10.1101/2025.09.18.676967v3) is an extension of RFDiffusion3 capable of designing also nucleic acid structures under complex constraints. 
-
-<div align="center">
-  <img src="models/rfd3na/docs/.assets/multipolymer.png" alt="RFdiffusion3NA multi polymer" width="400">
-</div>
-
-> *See [models/rfd3na/README.md](models/rfd3na/README.md) for complete documentation.*
-
-### RosettaFold3 (RF3)
-
-[RF3](https://doi.org/10.1101/2025.08.14.670328) is a structure prediction neural network that narrows the gap between closed-source AF-3 and open-source alternatives.
-
-<div align="center">
-  <img src="docs/_static/prot_dna.png" alt="Protein-DNA complex prediction" width="400">
-</div>
-
-> *See [models/rf3/README.md](models/rf3/README.md) for complete documentation.*
-
-### ProteinMPNN
-[ProteinMPNN](https://www.science.org/doi/10.1126/science.add2187) and [LigandMPNN](https://www.nature.com/articles/s41592-025-02626-1) are lightweight inverse-folding models which can be use to design diverse sequences for backbones under constrained conditions.
-
-> *See [models/mpnn/README.md](models/mpnn/README.md) for complete documentation.*
-
----
-
-## Development
-
-### Code Organization
-
-**Strict dependency flow:** `foundry` → `atomworks`
-
-- **atomworks**: Structure I/O, preprocessing, featurization
-- **foundry**: Model architectures, training, inference endpoints
-- **models/\<model\>:** Released models.
-
-#### For Core Developers (Multiple Packages)
-
-Install both `foundry` and models in editable mode for development:
+Run the following commands from the repository root with Python 3.12.
+GPU inference requires a CUDA-compatible PyTorch installation and an
+RFdiffusion3 checkpoint.
 
 ```bash
-uv pip install -e '.[all,dev]'
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+# Install a PyTorch build compatible with the local CUDA runtime.
+python -m pip install -e ".[rfd3]"
 ```
 
-This approach allows you to:
-- Modify `foundry` shared utilities and see changes immediately
-- Work on specific models without installing all models
-- Add new models as independent packages in `models/`
+For inference, place an authorized RFdiffusion3 checkpoint at
+`~/.foundry/checkpoints/rfd3_latest.ckpt` or set its path in an execution
+profile. Check the environment with `rfd3-mosaic doctor --profile local`.
+See [installation and Slurm profiles](docs/rfd3_mosaic/INSTALLATION.md).
 
-> [!NOTE]
-> Running tests is not currently supported, test files may be missing.
+### First C3 example
 
-### Adding New Models
-
-To add a new model:
-
-1. Create `models/<model_name>/` directory with its own `pyproject.toml`
-2. Add `foundry` as a dependency
-3. Implement model-specific code in `models/<model_name>/src/`
-4. Users can install with: `uv pip install -e ./models/<model_name>`
-
-### Pre-commit Formatting
-
-We ship a `.pre-commit-config.yaml` that runs `make format` (via `ruff format`) before each commit. Enable it once per clone:
+From the repository root, prepare one random starting pose on CPU in a new
+directory. The [LHD101 template](examples/rfd3_mosaic/hoyeung_contig_cn.yaml)
+uses the interface supplied with the checkout.
 
 ```bash
-pip install pre-commit  # if not already installed
-pre-commit install
+rfd3-mosaic prepare-poses examples/rfd3_mosaic/hoyeung_contig_cn.yaml \
+  --count 1 --seed 0 --output-dir ./c3-poses
+rfd3-mosaic plan ./c3-poses/trial-0000/mosaic.yaml
 ```
 
-After installation the hook automatically formats the repo whenever you `git commit`. Use `pre-commit run --all-files` to apply it manually.
+Preparation stops after writing the task. Check the backend in the preparation
+output and the drag setting in the plan. Run the prepared task on a GPU host.
+Replace `RECEIPT_PATH` with the `submission.json` path printed by `run`.
 
-## Citation
-
-If you use this repository code or data in your work, please cite the relavant work as below:
-
-```bibtex
-@article{corley2025accelerating,
-  title={Accelerating biomolecular modeling with atomworks and rf3},
-  author={Corley, Nathaniel and Mathis, Simon and Krishna, Rohith and Bauer, Magnus S and Thompson, Tuscan R and Ahern, Woody and Kazman, Maxwell W and Brent, Rafael I and Didi, Kieran and Kubaney, Andrew and others},
-  journal={bioRxiv},
-  year={2025}
-}
-
-@article {butcher2025_rfdiffusion3,
-    author = {Butcher, Jasper and Krishna, Rohith and Mitra, Raktim and Brent, Rafael Isaac and Li, Yanjing and Corley, Nathaniel and Kim, Paul T and Funk, Jonathan and Mathis, Simon Valentin and Salike, Saman and Muraishi, Aiko and Eisenach, Helen and Thompson, Tuscan Rock and Chen, Jie and Politanska, Yuliya and Sehgal, Enisha and Coventry, Brian and Zhang, Odin and Qiang, Bo and Didi, Kieran and Kazman, Maxwell and DiMaio, Frank and Baker, David},
-    title = {De novo Design of All-atom Biomolecular Interactions with RFdiffusion3},
-    elocation-id = {2025.09.18.676967},
-    year = {2025},
-    doi = {10.1101/2025.09.18.676967},
-    publisher = {Cold Spring Harbor Laboratory},
-    URL = {https://www.biorxiv.org/content/early/2025/11/19/2025.09.18.676967},
-    eprint = {https://www.biorxiv.org/content/early/2025/11/19/2025.09.18.676967.full.pdf},
-    journal = {bioRxiv}
-}
-
-@article{dauparas2022robust,
-  title={Robust deep learning--based protein sequence design using ProteinMPNN},
-  author={Dauparas, Justas and Anishchenko, Ivan and Bennett, Nathaniel and Bai, Hua and Ragotte, Robert J and Milles, Lukas F and Wicky, Basile IM and Courbet, Alexis and de Haas, Rob J and Bethel, Neville and others},
-  journal={Science},
-  volume={378},
-  number={6615},
-  pages={49--56},
-  year={2022},
-  publisher={American Association for the Advancement of Science}
-}
-
-@article{dauparas2025atomic,
-  title={Atomic context-conditioned protein sequence design using LigandMPNN},
-  author={Dauparas, Justas and Lee, Gyu Rie and Pecoraro, Robert and An, Linna and Anishchenko, Ivan and Glasscock, Cameron and Baker, David},
-  journal={Nature Methods},
-  pages={1--7},
-  year={2025},
-  publisher={Nature Publishing Group US New York}
-}
+```bash
+rfd3-mosaic run ./c3-poses/trial-0000/mosaic.yaml --run-root ./runs
+rfd3-mosaic report RECEIPT_PATH
 ```
-## Acknowledgments
-We thank Rachel Clune and Hope Woods from the RosettaCommons for their collaboration on the codebase, documentation, tutorials and examples. 
+
+## Design workflows
+
+The [example index](examples/rfd3_mosaic/README.md) separates random starts,
+direct tasks and additional references. Run `rfd3-mosaic examples` to list
+the templates available from the installed CLI. Use `rfd3-mosaic examples
+--copy random-cn --output start.yaml` to create an editable copy with the
+input path resolved.
+
+| Input | Configuration |
+| --- | --- |
+| A two-fragment interface and random cyclic poses | Copy the [Cn template](examples/rfd3_mosaic/hoyeung_contig_cn.yaml). Set `input`, `symmetry` and `contig`. The [contig guide](docs/rfd3_mosaic/HOYEUNG_CONTIG_INPUT.md) covers residue IDs and chain order for Cn with n ≥ 3. |
+| A dihedral assembly | Use the [experimental Dn guide](docs/rfd3_mosaic/EXPERIMENTAL_DIHEDRAL.md) and explicit fragment connections. D2 and D3 have four and six chains. Check whether the two cyclic components contact each other. |
+| An existing placement or a single motif | Follow [init → run → report](docs/rfd3_mosaic/QUICKSTART.md). Direct runs keep the task's own settings. |
+
+In the C₃ example, `Y211-241/70-100/X165-194` specifies chain B residues
+211–241, a generated linker of 70–100 residues, then chain A residues
+165–194 from a neighboring copy. The template uses Y for B and X for A.
+
+## Configure sampling
+
+For both Cn and experimental Dn, `prepare-poses` makes **1,000 random draws**
+by default. Use `--count` to request 1–4,096 draws. Each successful draw produces one
+task with `sampling.designs: 1`. To generate multiple samples from the same
+placement, change `sampling.designs` in the prepared task.
+
+`prepare-poses` records all attempts in `pose_tasks.json` and prints the first
+runnable command. Use `--list-commands` to display all runnable commands.
+Preparation stops before inference.
+
+Edit the template's `sampling` section before preparing poses. These are the
+defaults for standard-memory random starts with a compatible rigid interface.
+
+```yaml
+sampling:
+  timesteps: 50
+  enable_rigid_drag: true
+  execution_backend: explicit_all_copy
+  representative_hidden_policy: independent
+  low_memory_mode: false
+  cache_static_atom_pair_bias: true
+```
+
+- **Schedule** — `timesteps` accepts integers from 2 to 200. The illustrated
+  50 noise levels give 49 denoising steps.
+- **Seed movement** — Rigid drag translates both interface fragments together
+  during diffusion. Set `enable_rigid_drag: false` to keep their initial
+  placement fixed. Use this setting for low-memory inference.
+- **Decoder pruning** — Set `execution_backend: representative_monomer` and
+  `representative_hidden_policy: decoder_dependencies` together. Both Mosaic
+  backends support rigid drag.
+
+## How Mosaic works
+
+The diagrams show the **fixed-seed** case. With drag enabled, Mosaic updates
+the seed target before denoising and restores the interface at that updated
+position. The initial random draw is independent of this setting.
+
+| Method | How each step uses the chains |
+| --- | --- |
+| Native RFD3 · reference | Jointly denoises the chains. In the illustrated schedule, it expands one asymmetric unit for steps 1–44 and keeps the three predictions for steps 45–49. |
+| Mosaic full-copy · default | Decodes every chain, maps their predictions into one reference frame, averages corresponding coordinates and expands the result by symmetry. |
+| Mosaic decoder-pruned · optional | Keeps all chains in the encoder and token transformer. The atom decoder computes the rows needed for chain A, including dependencies on its neighbors. Mosaic expands that prediction to the assembly. |
+
+<details>
+<summary><strong>Native RFD3</strong> · Scheduled symmetry</summary>
+
+[![Native C3 sampling with Gaussian noise, joint denoising, scheduled symmetry expansion and an Euler update.](docs/rfd3_mosaic/assets/c3-native.png)](docs/rfd3_mosaic/assets/c3-native.png)
+
+</details>
+
+<details>
+<summary><strong>Mosaic full-copy</strong> · Orbit averaging</summary>
+
+[![Full-copy C3 sampling with coupled noise, all-chain decoding, orbit averaging and a projected Euler step.](docs/rfd3_mosaic/assets/c3-full-copy.png)](docs/rfd3_mosaic/assets/c3-full-copy.png)
+
+</details>
+
+<details>
+<summary><strong>Mosaic decoder-pruned</strong> · Dependencies across chains</summary>
+
+[![The C3 atom decoder traces dependencies from chain A, computes retained rows and expands the representative coordinates.](docs/rfd3_mosaic/assets/c3-decoder-pruned.png)](docs/rfd3_mosaic/assets/c3-decoder-pruned.png)
+
+</details>
+
+## Outputs and interpretation
+
+Each run stores the generated structures in `generated_structures_cif/`
+alongside the input records, resolved settings and structural audits.
+
+**Check the seed–linker junctions**, especially with rigid drag. A seed can
+retain its internal geometry while the adjacent backbone has unusual Cα
+spacing or peptide C–N distances. Review clashes, chain continuity, symmetry
+and connectivity before selecting backbones. Geometry checks flag issues
+without repairing coordinates. Sequence design and refolding are separate steps.
+
+## Documentation and attribution
+
+**Users** · [Workflow guide](docs/rfd3_mosaic/WORKFLOW_GUIDE.md) · [CLI reference](docs/rfd3_mosaic/USER_CLI.md) · [Metric definitions](docs/rfd3_mosaic/STRUCTURE_METRIC_PROVENANCE.md)
+
+**Developers** · [Contributing](CONTRIBUTING.md) · [Validation scope](DEVELOPMENT_STATUS.md) · [Security](SECURITY.md)
+
+RFD3-Mosaic is a research extension of [Foundry](https://github.com/RosettaCommons/foundry)
+and [RFdiffusion3](models/rfd3/README.md). The random initializer adapts
+[Ho Yeung Chim's interface-seed workflow](docs/rfd3_mosaic/HO_YEUNG_LHD101_C3.md).
+See the [initializer notice](docs/rfd3_mosaic/HO_YEUNG_INITIALIZER_BSD_NOTICE.txt)
+and [BSD 3-Clause license](LICENSE.md). Please cite the upstream methods and
+models used in your work.

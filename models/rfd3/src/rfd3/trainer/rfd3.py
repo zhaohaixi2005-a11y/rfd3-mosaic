@@ -30,6 +30,58 @@ from foundry.utils.torch import assert_no_nans, assert_same_shape
 global_logger = RankedLogger(__name__, rank_zero_only=False)
 
 
+_SAMPLER_DIAGNOSTIC_KEYS = (
+    "static_atom_pair_bias_cache_diagnostics",
+    "representative_monomer_diagnostics",
+    "geometry_postprocess_diagnostics",
+    "motif_mobility_diagnostics",
+    "hoyeung_drag_diagnostics",
+    "graph_interface_guidance_diagnostics",
+    "scaffold_core_guidance_diagnostics",
+    "generated_polymer_continuity_diagnostics",
+    "constraint_runtime_diagnostics",
+    "scaffold_contract_diagnostics",
+    "scaffold_feasibility_diagnostics",
+    "phase_feasibility_trace",
+    "interface_observation_trace",
+    "peptide_geometry_repair_diagnostics",
+    "covalent_geometry_repair_diagnostics",
+    "final_output_geometry_diagnostics",
+    "partial_cylindrical_conditioning_diagnostics",
+)
+
+
+def _copy_sampler_diagnostics(
+    network_output: dict[str, Any],
+    metadata_dict: dict[int, dict[str, Any]],
+) -> None:
+    """Preserve every sampler audit payload in each serialized design."""
+
+    for key in _SAMPLER_DIAGNOSTIC_KEYS:
+        diagnostics = network_output.get(key)
+        if diagnostics is None:
+            continue
+        for batch_index, metadata in metadata_dict.items():
+            if key == "final_output_geometry_diagnostics":
+                # This metadata becomes one design's result JSON. Keep its
+                # own final chemical record, never the whole diffusion batch.
+                valid = (
+                    isinstance(diagnostics, list)
+                    and len(diagnostics) == len(metadata_dict)
+                    and type(batch_index) is int
+                    and 0 <= batch_index < len(diagnostics)
+                    and isinstance(diagnostics[batch_index], dict)
+                )
+                metadata[key] = [diagnostics[batch_index]] if valid else []
+                metadata["final_output_geometry_diagnostic_scope"] = {
+                    "binding": "per_design" if valid else "unresolved",
+                    "batch_index": batch_index,
+                    "batch_count": len(metadata_dict),
+                }
+            else:
+                metadata[key] = diagnostics
+
+
 class AADesignTrainer(FabricTrainer):
     """Mostly for unique things like saving outputs and parsing inputs
 
@@ -98,7 +150,14 @@ class AADesignTrainer(FabricTrainer):
         network_input = {
             "X_noisy_L": example["coord_atom_lvl_to_be_noised"] + example["noise"],
             "t": example["t"],
-            "f": example["feats"],
+            "f": {
+                **example["feats"],
+                "final_output_association_scheme": self.association_scheme,
+                "final_output_uses_sequence_head": bool(
+                    self.allow_sequence_outputs
+                    and self.read_sequence_from_sequence_head
+                ),
+            },
         }
 
         try:
@@ -364,6 +423,7 @@ class AADesignTrainer(FabricTrainer):
         metadata_dict: dict[int, dict[str, Any]] = {
             i: {"metrics": {}} for i in range(len(arrays))
         }
+        _copy_sampler_diagnostics(network_output, metadata_dict)
 
         # Add the seed to the metadata dictionary if provided
         if self.seed is not None:
@@ -444,13 +504,25 @@ class AADesignTrainer(FabricTrainer):
                 )
 
             if (
+                self.cleanup_virtual_atoms
+                and "final_output_geometry_diagnostics" in network_output
+            ):
+                from rfd3.inference.symmetry.output_geometry_guard import (
+                    audit_exported_geometry,
+                )
+
+                metadata_dict[i]["final_export_geometry_diagnostics"] = (
+                    audit_exported_geometry(atom_array)
+                )
+
+            if (
                 "active_donor" in atom_array.get_annotation_categories()
                 or "active_acceptor" in atom_array.get_annotation_categories()
             ):
                 metadata_dict[i]["metrics"] |= get_hbond_metrics(atom_array)
 
             if "partial_t" in f:
-                # Try calcualte a CA RMSD to input:
+                # Calculate a CA RMSD to the input when residue counts match.
                 aa_in = example["atom_array"]
                 xyz_ca_input = aa_in.coord[np.isin(aa_in.atom_name, "CA")]
                 xyz_ca_output = atom_array.coord[np.isin(atom_array.atom_name, "CA")]
@@ -458,7 +530,7 @@ class AADesignTrainer(FabricTrainer):
                 # Align ca and calculate RMSD:
                 if xyz_ca_input.shape == xyz_ca_output.shape:
                     try:
-                        from rfd3.utils.alignment import weighted_rigid_align
+                        from foundry.utils.alignment import weighted_rigid_align
 
                         xyz_ca_output_aligned = (
                             weighted_rigid_align(

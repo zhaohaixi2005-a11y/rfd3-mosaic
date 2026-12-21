@@ -1,16 +1,18 @@
 import json
 import logging
 import os
+import tempfile
 import time
 from dataclasses import dataclass, field
 from os import PathLike
 from pathlib import Path
-from typing import Dict, List, Optional, cast
+from typing import Any, Dict, List, Optional, cast
 
 import torch
 import yaml
 from atomworks.io.utils.io_utils import to_cif_file
 from biotite.structure import AtomArray, AtomArrayStack
+from lightning.fabric import seed_everything
 from toolz import merge_with
 
 from foundry.common import exists
@@ -38,6 +40,150 @@ from rfd3.utils.io import (
 
 logging.basicConfig(level=logging.INFO)
 ranked_logger = RankedLogger(__name__, rank_zero_only=True)
+
+
+def _mosaic_atomic_json(path: Path, payload: dict) -> None:
+    """Publish a complete ledger snapshot, including after an interrupted design."""
+    with tempfile.NamedTemporaryFile(
+        mode="w", dir=path.parent, suffix=".tmp", delete=False
+    ) as handle:
+        temporary = Path(handle.name)
+        try:
+            json.dump(payload, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+    try:
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _mosaic_fatal_error(error: BaseException) -> bool:
+    # CUDA errors can poison the process/context. Never retry OOM or I/O failures
+    # as though they were sample-specific geometric failures.
+    if (
+        isinstance(error, (MemoryError, OSError, KeyboardInterrupt, SystemExit))
+        or type(error).__name__ == "OutOfMemoryError"
+    ):
+        return True
+    message = str(error).lower()
+    return any(
+        marker in message
+        for marker in (
+            "out of memory",
+            "device-side assert",
+            "illegal memory access",
+            "cuda error",
+            "cudnn_status",
+            "cublas_status",
+            "nccl error",
+        )
+    )
+
+
+def _requires_true_precision(inference_sampler: dict | None) -> bool:
+    """Return whether the sampler carries exact coordinate invariants."""
+
+    return bool(
+        inference_sampler
+        and inference_sampler.get("symmetry_state_mode") == "orbit_average"
+    )
+
+
+def _snapshot_inference_geometry(pipeline_output: dict) -> dict:
+    """Clone inference geometry before Fabric can replace nested tensors."""
+
+    snapshot: dict[str, Any] = {}
+    for key in ("coord_atom_lvl_to_be_noised", "noise"):
+        value = pipeline_output.get(key)
+        if isinstance(value, torch.Tensor):
+            snapshot[key] = value.detach().clone()
+
+    features = pipeline_output.get("feats")
+    if not isinstance(features, dict):
+        return snapshot
+    snapshot_features: dict[str, Any] = {}
+    transforms = features.get("sym_transform")
+    if isinstance(transforms, dict):
+        snapshot_features["sym_transform"] = {
+            transform_id: (
+                rotation.detach().clone(),
+                translation.detach().clone(),
+            )
+            for transform_id, (rotation, translation) in transforms.items()
+        }
+    targets = features.get("motif_constraint_target_coordinates")
+    if isinstance(targets, torch.Tensor):
+        snapshot_features["motif_constraint_target_coordinates"] = (
+            targets.detach().clone()
+        )
+    snapshot["feats"] = snapshot_features
+    return snapshot
+
+
+def _restore_inference_geometry_precision(
+    pipeline_output: dict,
+    *,
+    source: dict | None = None,
+) -> dict:
+    """Restore float32 geometry after Fabric mixed-precision device transfer.
+
+    Fabric's bf16 precision plugin may convert floating tensors while moving a
+    batch to the accelerator.  That is appropriate for network activations,
+    but it loses up to ~0.1 A in molecular coordinates and degrades stored
+    symmetry frames before the exact-orbit sampler validates them.
+    """
+
+    source = pipeline_output if source is None else source
+    for key in ("coord_atom_lvl_to_be_noised", "noise"):
+        value = source.get(key)
+        if isinstance(value, torch.Tensor) and value.is_floating_point():
+            target = pipeline_output.get(key)
+            device = target.device if isinstance(target, torch.Tensor) else value.device
+            pipeline_output[key] = value.to(
+                device=device,
+                dtype=torch.float32,
+            )
+
+    features = pipeline_output.get("feats")
+    source_features = source.get("feats")
+    if not isinstance(features, dict) or not isinstance(source_features, dict):
+        return pipeline_output
+
+    transforms = source_features.get("sym_transform")
+    if isinstance(transforms, dict):
+        target_transforms = features.get("sym_transform", {})
+        features["sym_transform"] = {
+            transform_id: (
+                rotation.to(
+                    device=target_transforms[transform_id][0].device,
+                    dtype=torch.float32,
+                ),
+                translation.to(
+                    device=target_transforms[transform_id][1].device,
+                    dtype=torch.float32,
+                ),
+            )
+            for transform_id, (rotation, translation) in transforms.items()
+        }
+
+    targets = source_features.get("motif_constraint_target_coordinates")
+    if isinstance(targets, torch.Tensor) and targets.is_floating_point():
+        target_targets = features.get("motif_constraint_target_coordinates")
+        device = (
+            target_targets.device
+            if isinstance(target_targets, torch.Tensor)
+            else targets.device
+        )
+        features["motif_constraint_target_coordinates"] = targets.to(
+            device=device,
+            dtype=torch.float32,
+        )
+    return pipeline_output
 
 
 @dataclass(kw_only=True)
@@ -114,12 +260,19 @@ class RFD3Output:
                 json.dump(self.metadata, f, indent=4)
 
         # Trajectory saving
-        prefix = str(base_path)[:-1].rstrip("_model_")
-        suffix = str(base_path)[-1]
+        prefix, separator, suffix = base_path.name.rpartition("_model_")
+        if separator and suffix.isdecimal():
+            denoised_path = base_path.with_name(f"{prefix}_denoised_model_{suffix}")
+            noisy_path = base_path.with_name(f"{prefix}_noisy_model_{suffix}")
+        else:
+            # Custom example IDs need not carry a model index. Preserve their
+            # complete name, and never parse a parent directory as that index.
+            denoised_path = base_path.with_name(f"{base_path.name}_denoised")
+            noisy_path = base_path.with_name(f"{base_path.name}_noisy")
         if self.denoised_trajectory_stack is not None:
             to_cif_file(
                 self.denoised_trajectory_stack,
-                "_denoised_model_".join([prefix, suffix]),
+                denoised_path,
                 file_type="cif.gz",
                 include_entity_poly=False,
             )
@@ -127,7 +280,7 @@ class RFD3Output:
         if self.noisy_trajectory_stack is not None:
             to_cif_file(
                 self.noisy_trajectory_stack,
-                "_noisy_model_".join([prefix, suffix]),
+                noisy_path,
                 file_type="cif.gz",
                 include_entity_poly=False,
             )
@@ -162,6 +315,7 @@ class RFD3InferenceEngine(BaseInferenceEngine):
         low_memory_mode: bool,
         **kwargs,
     ):
+        exact_orbit_precision = _requires_true_precision(inference_sampler)
         super().__init__(
             transform_overrides={"diffusion_batch_size": diffusion_batch_size},
             inference_sampler_overrides={**inference_sampler},
@@ -170,9 +324,15 @@ class RFD3InferenceEngine(BaseInferenceEngine):
                 "cleanup_virtual_atoms": cleanup_virtual_atoms,
                 "read_sequence_from_sequence_head": read_sequence_from_sequence_head,
                 "output_full_json": output_full_json,
+                **({"precision": "32-true"} if exact_orbit_precision else {}),
             },
             **kwargs,
         )
+        if exact_orbit_precision:
+            print(
+                "RFD3_MOSAIC_FABRIC_PRECISION=32-true",
+                flush=True,
+            )
         # save
         self.specification_overrides = dict(specification or {})
         self.inference_sampler_overrides = dict(inference_sampler or {})
@@ -201,6 +361,8 @@ class RFD3InferenceEngine(BaseInferenceEngine):
             ranked_logger.info("Low memory mode enabled.")
             # HACK: Set attribute to the diffusion module
             os.environ["RFD3_LOW_MEMORY_MODE"] = "1"
+        else:
+            os.environ.pop("RFD3_LOW_MEMORY_MODE", None)
 
     # The base `run` is positional (`inputs, *_`); this engine deliberately exposes a
     # richer keyword-only API, so the override is intentionally LSP-incompatible.
@@ -236,6 +398,184 @@ class RFD3InferenceEngine(BaseInferenceEngine):
         self.out_dir = out_dir
 
     def _run_multi(self, specs) -> None | Dict[str, List[RFD3Output]]:
+        extras = {
+            key: (
+                value.extra
+                if isinstance(value, DesignInputSpecification)
+                else value.get("extra", {})
+            )
+            or {}
+            for key, value in specs.items()
+        }
+        marked = [extra.get("mosaic_batch_protocol") == 1 for extra in extras.values()]
+        if not any(marked):
+            return self._run_multi_upstream(specs)
+        if not all(marked):
+            raise ValueError(
+                "Cannot mix Mosaic isolated designs with ordinary upstream inputs"
+            )
+        return self._run_multi_mosaic(specs, extras)
+
+    def _run_multi_mosaic(self, specs, extras):
+        """Isolate explicit Mosaic designs while retaining one loaded model.
+
+        A per-design loader also isolates input-transform failures, which occur
+        before the model-forward loop. Three consecutive nonfatal failures stop
+        a broken campaign; process/accelerator/I/O failures stop immediately.
+        """
+        if self.trainer.fabric.world_size != 1:
+            raise ValueError(
+                "Mosaic batch isolation currently requires one inference process"
+            )
+        identifiers = [extra.get("mosaic_example_id") for extra in extras.values()]
+        if any(not isinstance(key, str) or not key for key in identifiers) or len(
+            set(identifiers)
+        ) != len(identifiers):
+            raise ValueError(
+                "Mosaic batch requires a unique explicit identity per design"
+            )
+        ledger = {
+            "schema_version": 1,
+            "status": "running",
+            "expected_example_ids": identifiers,
+            "failure_policy": {
+                "maximum_consecutive_failures": 3,
+                "fatal_errors_stop_immediately": True,
+            },
+            "designs": {
+                extras[key]["mosaic_example_id"]: {
+                    "example_id": extras[key]["mosaic_example_id"],
+                    "engine_example_id": key,
+                    "design_index": extras[key].get("mosaic_design_index"),
+                    "generation_status": "pending",
+                    "result_jsons": [],
+                }
+                for key in specs
+            },
+        }
+        out_dir = self.out_dir
+
+        def publish():
+            states = [row["generation_status"] for row in ledger["designs"].values()]
+            ledger["requested_designs"] = len(states)
+            for state in ("generated", "failed", "not_run", "pending", "running"):
+                ledger[f"{state}_designs"] = states.count(state)
+            if out_dir is not None:
+                _mosaic_atomic_json(Path(out_dir) / "design_outcomes.json", ledger)
+
+        publish()
+        outputs, consecutive_failures = {}, 0
+        for key, specification in specs.items():
+            row = ledger["designs"][extras[key]["mosaic_example_id"]]
+            row.update(generation_status="running", stage="input_or_inference")
+            publish()
+            stop_error = None
+            try:
+                if out_dir is None:
+                    result = self._run_multi_upstream({key: specification})
+                    if not result or len(result.get(key, [])) != 1:
+                        raise ValueError("Mosaic design must produce exactly one model")
+                    outputs.update(result)
+                else:
+                    # The mirror/auditor must never observe an in-progress gzip
+                    # or JSON. Publish final files only after all dumps succeed.
+                    with tempfile.TemporaryDirectory(
+                        prefix=".mosaic-design-", dir=out_dir
+                    ) as staging:
+                        self.out_dir = Path(staging)
+                        try:
+                            self._run_multi_upstream({key: specification})
+                        finally:
+                            self.out_dir = out_dir
+                        files = list(Path(staging).iterdir())
+                        metadata = Path(staging) / f"{key}_model_0.json"
+                        structure = Path(staging) / f"{key}_model_0.cif.gz"
+                        if (
+                            not metadata.is_file()
+                            or not structure.is_file()
+                            or structure.stat().st_size == 0
+                        ):
+                            raise ValueError(
+                                "Mosaic design lacks final metadata or structure"
+                            )
+                        if not isinstance(json.loads(metadata.read_text()), dict):
+                            raise ValueError("Mosaic result metadata must be an object")
+                        if len(list(Path(staging).glob("*model_*.json"))) != 1:
+                            raise ValueError(
+                                "Mosaic design must produce exactly one model"
+                            )
+                        if any((Path(out_dir) / path.name).exists() for path in files):
+                            raise FileExistsError(
+                                "Refusing to overwrite existing Mosaic output files"
+                            )
+                        # Metadata is the final commit marker for this design.
+                        for path in sorted(files, key=lambda path: path == metadata):
+                            path.replace(Path(out_dir) / path.name)
+                        row["result_jsons"] = [
+                            str((Path(out_dir) / metadata.name).resolve())
+                        ]
+                row.update(generation_status="generated", stage="complete")
+                consecutive_failures = 0
+            except BaseException as error:
+                if not isinstance(error, (Exception, KeyboardInterrupt, SystemExit)):
+                    raise
+                consecutive_failures += 1
+                fatal = _mosaic_fatal_error(error)
+                row.update(
+                    generation_status="failed",
+                    error_type=type(error).__name__,
+                    error=str(error),
+                    fatal=fatal,
+                )
+                ranked_logger.error(
+                    f"Mosaic design {key} failed: {type(error).__name__}: {error}"
+                )
+                if fatal or consecutive_failures >= 3:
+                    stop_error = error
+            finally:
+                self.out_dir = out_dir
+            if stop_error is not None:
+                ledger["stop_reason"] = f"{type(stop_error).__name__}: {stop_error}"
+                for remaining in ledger["designs"].values():
+                    if remaining["generation_status"] == "pending":
+                        remaining.update(
+                            generation_status="not_run", reason="batch_stopped"
+                        )
+                ledger["status"] = (
+                    "partial"
+                    if any(
+                        r["generation_status"] == "generated"
+                        for r in ledger["designs"].values()
+                    )
+                    else "failed"
+                )
+                publish()
+                raise stop_error
+            publish()
+        failed = any(
+            row["generation_status"] != "generated"
+            for row in ledger["designs"].values()
+        )
+        ledger["status"] = (
+            (
+                "partial"
+                if any(
+                    r["generation_status"] == "generated"
+                    for r in ledger["designs"].values()
+                )
+                else "failed"
+            )
+            if failed
+            else "completed"
+        )
+        publish()
+        if failed:
+            raise RuntimeError(
+                "Mosaic batch has failed designs; see design_outcomes.json"
+            )
+        return outputs
+
+    def _run_multi_upstream(self, specs) -> None | Dict[str, List[RFD3Output]]:
         # ==============================================================================
         # Prepare pipeline and inference loader
         # ==============================================================================
@@ -264,6 +604,21 @@ class RFD3InferenceEngine(BaseInferenceEngine):
             pipeline_output = batch[0]
             example_id = pipeline_output["example_id"]
 
+            # The dataset seeded its stochastic transforms from this value.
+            # Reseed again before model execution so any sampler-side random
+            # draws belong to the same independently replayable design.
+            specification = pipeline_output.get("specification") or {}
+            extra = specification.get("extra", {})
+            example_seed = extra.get("mosaic_diffusion_seed")
+            if example_seed is not None:
+                example_seed = int(example_seed)
+                seed_everything(
+                    example_seed,
+                    workers=True,
+                    verbose=False,
+                )
+            self._active_example_seed = example_seed
+
             # Run model
             output_list = self._model_forward(pipeline_output)
             if self.out_dir:
@@ -277,7 +632,18 @@ class RFD3InferenceEngine(BaseInferenceEngine):
         # Wraps around the trainer validation step to create atom arrays for saving.
         t0 = time.time()
         with torch.no_grad():
+            full_precision_geometry = _snapshot_inference_geometry(pipeline_output)
             pipeline_output = self.trainer.fabric.to_device(pipeline_output)
+            pipeline_output = _restore_inference_geometry_precision(
+                pipeline_output,
+                source=full_precision_geometry,
+            )
+            source_dtype = full_precision_geometry["coord_atom_lvl_to_be_noised"].dtype
+            device_dtype = pipeline_output["coord_atom_lvl_to_be_noised"].dtype
+            ranked_logger.warning(
+                "Inference geometry precision restored: "
+                f"source={source_dtype}, device={device_dtype}"
+            )
             output_val = self.trainer.validation_step(
                 batch=pipeline_output,
                 batch_idx=0,
@@ -301,14 +667,18 @@ class RFD3InferenceEngine(BaseInferenceEngine):
                 if ckpt.is_symlink():
                     ckpt = ckpt.resolve(strict=True)  # follow symlink to target
                 output_val["prediction_metadata"][idx]["ckpt_path"] = str(ckpt)
-                output_val["prediction_metadata"][idx]["seed"] = self.seed
+                output_val["prediction_metadata"][idx]["seed"] = (
+                    self._active_example_seed
+                    if getattr(self, "_active_example_seed", None) is not None
+                    else self.seed
+                )
 
             # Append to outputs
             if self.dump_trajectories:
                 X_denoised_L_traj_i = _reshape_trajectory(
-                    X_noisy_L_traj[idx], self.align_trajectory_structures
+                    X_denoised_L_traj[idx], self.align_trajectory_structures
                 )
-                X_noisy_L_traj_i = _reshape_trajectory(X_denoised_L_traj[idx], False)
+                X_noisy_L_traj_i = _reshape_trajectory(X_noisy_L_traj[idx], False)
                 denoised_trajectory_stack = (
                     build_stack_from_atom_array_and_batched_coords(
                         X_denoised_L_traj_i, pipeline_output["atom_array"]
@@ -410,6 +780,13 @@ class RFD3InferenceEngine(BaseInferenceEngine):
                 if "extra" not in example_spec:
                     example_spec["extra"] = {}
                 example_spec["extra"]["task_name"] = prefix
+            extra = (
+                example_spec.extra
+                if isinstance(example_spec, DesignInputSpecification)
+                else example_spec["extra"]
+            )
+
+            assert extra is not None
 
             # ... Create n_batches for example
             for batch_id in range((n_batches) if exists(n_batches) else 1):
@@ -417,6 +794,7 @@ class RFD3InferenceEngine(BaseInferenceEngine):
                 example_id = f"{prefix}_{batch_id}" if exists(n_batches) else prefix
                 if (
                     self.skip_existing
+                    and extra.get("mosaic_batch_protocol") != 1
                     and exists(self.out_dir)
                     and example_id in existing_example_ids
                 ):

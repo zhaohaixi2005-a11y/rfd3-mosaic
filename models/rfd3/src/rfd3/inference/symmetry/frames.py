@@ -2,6 +2,24 @@ import numpy as np
 import torch
 
 
+def get_symmetry_multiplicity_from_id(symmetry_id):
+    """Return finite proper-rotation multiplicity without building frames."""
+
+    if hasattr(symmetry_id, "id"):
+        symmetry_id = symmetry_id.id
+    if not isinstance(symmetry_id, str):
+        raise ValueError(f"Invalid symmetry id {symmetry_id!r}")
+    normalized = symmetry_id.strip().upper()
+    if normalized.startswith("C") and normalized[1:].isdigit():
+        return int(normalized[1:])
+    if normalized.startswith("D") and normalized[1:].isdigit():
+        return 2 * int(normalized[1:])
+    polyhedral = {"T": 12, "O": 24, "I": 60}
+    if normalized in polyhedral:
+        return polyhedral[normalized]
+    raise ValueError(f"Symmetry id {symmetry_id} not supported")
+
+
 def get_symmetry_frames_from_symmetry_id(symmetry_id):
     """
     Get symmetry frames from a symmetry id.
@@ -52,7 +70,6 @@ def get_symmetry_frames_from_atom_array(src_atom_array, input_frames):
     from rfd3.inference.symmetry.checks import (
         check_input_frames_match_symmetry_frames,
         check_max_rmsds,
-        check_max_transforms,
         check_min_atoms_to_align,
         check_valid_multiplicity,
         check_valid_subunit_size,
@@ -95,9 +112,6 @@ def get_symmetry_frames_from_atom_array(src_atom_array, input_frames):
     # chains for the alignment (will generate complete set of frames)
     chains_to_consider = nids_by_entity[reference_entity]
     reference_molecule = nids_by_entity[reference_entity][0]
-
-    # check that we are not exceeding the max number of transforms
-    check_max_transforms(chains_to_consider)
 
     # align reference molecule to all others
     xforms = {
@@ -258,6 +272,14 @@ def get_dihedral_frames(order):
     """
 
     frames = []
+    # Use one fixed perpendicular two-fold generator.  The previous
+    # implementation rotated this axis by ``angle`` and then multiplied by
+    # the same cyclic rotation again.  For orders divisible by three (D3,
+    # D6, ...) that produced duplicate frames instead of the 2n elements of
+    # the proper rotational dihedral group.
+    base_phi = np.pi / order
+    base_axis = np.array([np.cos(base_phi), np.sin(base_phi), 0])
+    base_flip = -np.eye(3) + 2 * np.outer(base_axis, base_axis)
 
     for i in range(order):
         angle = 2 * np.pi * i / order
@@ -269,14 +291,9 @@ def get_dihedral_frames(order):
             ]
         )
 
-        # 180 degree rotation in the xy-plane
-        phi = angle + np.pi / order
-        u = np.array([np.cos(phi), np.sin(phi), 0])
-        flip = -np.eye(3) + 2 * np.outer(u, u)
-
         # add both frames for the dihedral
         frames.append((R, np.array([0, 0, 0])))
-        frames.append((R @ flip, np.array([0, 0, 0])))
+        frames.append((R @ base_flip, np.array([0, 0, 0])))
 
     return frames
 

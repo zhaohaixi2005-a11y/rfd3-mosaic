@@ -1,0 +1,34 @@
+schema_version: 1
+name: experimental-lhd101-d3-decoder-drag
+input: lhd101_c3/inputs/7mwr_interface.pdb
+symmetry: D3
+task: preserve_supplied_geometry
+# The connections form two cyclic components. This example leaves the
+# interface between the components unspecified.
+generation:
+  - kind: between
+    from_selector: B211-241
+    to_selector: A165-194
+    length: {minimum: 70, maximum: 100}
+    orbit_offset: 1
+constraints:
+  - kind: fixed_xyz
+    selector: A165-194
+    coupling_group: supplied_interface
+  - kind: fixed_xyz
+    selector: B211-241
+    coupling_group: supplied_interface
+sampling:
+  timesteps: 50
+  designs: 1
+  seed: 42
+  execution_backend: representative_monomer
+  representative_hidden_policy: decoder_dependencies
+  enable_rigid_drag: true
+  low_memory_mode: false
+  cache_static_atom_pair_bias: true
+resources:
+  profile: local
+output:
+  root: ./runs
+  campaign: experimental-dihedral-decoder-drag

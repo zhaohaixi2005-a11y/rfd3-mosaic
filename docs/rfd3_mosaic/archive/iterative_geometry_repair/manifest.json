@@ -1,0 +1,55 @@
+{
+  "source_commit": "90c0a97560ccb2f20c1b8aaff20b3c0de8a92339",
+  "removed_modules": [
+    {
+      "path": "models/rfd3/src/rfd3/inference/symmetry/geometry_restoration.py",
+      "sha256": "0a4069a772897867afa2ca23aba7a5824fcb5b51b286cd95ae4b03c37c972ffd"
+    },
+    {
+      "path": "models/rfd3/src/rfd3/inference/symmetry/peptide_geometry_repair.py",
+      "sha256": "e9ad5e254a263ccf8f8735b3fd31de958c49138d7af8c8d3abb91a9abd748971"
+    },
+    {
+      "path": "models/rfd3/src/rfd3/inference/symmetry/covalent_geometry_repair.py",
+      "sha256": "d9cd369aa3233fe4d56db37e0ff698a179b89527418f0d2bccc2fcb5b06db99c"
+    },
+    {
+      "path": "models/rfd3/src/rfd3/inference/symmetry/sidechain_geometry_relaxation.py",
+      "sha256": "44d41d18d312aa50b3171b62d47bac3a66ca102e801ef75e30055c4c8f8d3f11"
+    },
+    {
+      "path": "models/rfd3/src/rfd3/inference/symmetry/physical_candidate_refinement.py",
+      "sha256": "29ec56f8ec9d570ee9731ec034ae9fbfa5cd81e95e73e9fa2269c240dd6ced56"
+    },
+    {
+      "path": "models/rfd3/src/rfd3/inference/symmetry/final_candidate_adapter.py",
+      "sha256": "1fa68c78eb24c2c799d2cf147e7d3d0cb486c19361033f687ec1dd74b86331f8"
+    },
+    {
+      "path": "models/rfd3/src/rfd3/inference/symmetry/covalent_backbone_relaxation.py",
+      "sha256": "c085d77b51c8218e1982680872ecd18ee6916c4f36dc55d7f299d8b9de1fbdb2"
+    }
+  ],
+  "removed_function": "models/rfd3/src/rfd3/inference/symmetry/scaffold_core_guidance.py:project_generated_polymer_continuity",
+  "removed_test_files": [
+    {
+      "path": "tests/rfd3_mosaic/unit/test_geometry_restoration.py",
+      "sha256": "cef1908342ee7b37bf02bc423913cef5ded0be2fe6626213abba6bdfb605ef61"
+    }
+  ],
+  "retired_test_cases": {
+    "tests/rfd3_mosaic/unit/test_scaffold_core_guidance.py": [
+      "test_continuity_repair_rolls_back_if_projected_candidate_collides",
+      "test_polymer_projection_does_not_modify_valid_backbone",
+      "test_polymer_projection_respects_both_fixed_linker_anchors",
+      "test_polymer_projection_restores_generated_path_without_moving_fixed"
+    ],
+    "tests/rfd3_mosaic/unit/test_symmetry_motif_finalization.py": [
+      "test_final_graph_polish_runs_with_polymer_continuity_and_guard",
+      "test_polymer_continuity_is_final_only_not_a_trajectory_projection"
+    ],
+    "tests/rfd3_mosaic/unit/test_experiment_cli.py": [
+      "test_worker_reads_independent_polymer_continuity_contract"
+    ]
+  }
+}

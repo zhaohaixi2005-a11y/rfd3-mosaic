@@ -1,0 +1,23 @@
+schema_version: 1
+name: hoyeung-contig-c3
+input: lhd101_c3/inputs/7mwr_interface.pdb
+symmetry: C3
+
+# Fragments appear in N-to-C order. X and Y denote input chains A and B.
+# The linker joins B(k) to an adjacent copy of A. Other chain identifiers
+# can be used directly, as in D10-30/70-100/C5-25.
+contig: Y211-241/70-100/X165-194
+
+sampling:
+  timesteps: 50
+  seed: 42
+  execution_backend: explicit_all_copy
+  low_memory_mode: false
+  cache_static_atom_pair_bias: true
+
+resources:
+  profile: local
+
+output:
+  root: ./runs
+  campaign: hoyeung-contig

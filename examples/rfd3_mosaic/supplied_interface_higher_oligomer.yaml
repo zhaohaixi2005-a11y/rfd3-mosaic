@@ -1,0 +1,57 @@
+schema_version: 1
+name: supplied-interface-higher-oligomer-c3
+input: lhd101_c3/inputs/7mwr_interface.pdb
+symmetry: C3
+task: preserve_supplied_geometry
+
+# A and B share a rigid backbone. The two partners remain separate chains.
+preferences:
+  packing: balanced
+  interface_area: auto
+  cavity: auto
+  diversity: high
+  component_motion: guided
+
+constraints:
+  - kind: fixed_xyz
+    selector: A165-194
+    atoms: backbone
+    coupling_group: supplied_interface
+  - kind: fixed_xyz
+    selector: B211-241
+    atoms: backbone
+    coupling_group: supplied_interface
+
+# Extend the four termini independently.
+generation:
+  - {kind: terminal, anchor: A165-194, terminus: n, length: 30}
+  - {kind: terminal, anchor: A165-194, terminus: c, length: 30}
+  - {kind: terminal, anchor: B211-241, terminus: n, length: 30}
+  - {kind: terminal, anchor: B211-241, terminus: c, length: 30}
+
+# This example masks the input sequence and enables side-chain redesign.
+conditioning:
+  sequence:
+    - {selector: A165-194, mode: masked}
+    - {selector: B211-241, mode: masked}
+  redesign_motif_sidechains: true
+
+sampling:
+  timesteps: 50
+  designs: 8
+  seed: 42
+  # Explicit opt-in: preserve the supplied A/B interface and additionally
+  # ask generated residues to form a new C3 oligomerization interface.
+  scaffold_packing: symmetric_generated
+  initial_pose:
+    radius: {minimum: 20.0, maximum: 32.0}
+    axial_offset: {minimum: -4.0, maximum: 4.0}
+    orientation: {method: uniform_so3}
+    seed: 1000
+
+resources:
+  profile: local
+
+output:
+  root: ./runs
+  campaign: supplied-interface-higher-oligomer

@@ -1,14 +1,13 @@
 [project]
-name = "rc-foundry"
+name = "rfd3-mosaic"
 dynamic = ["version"]
-description = "Shared utilities and training infrastructure for biomolecular structure prediction models."
+description = "Constraint-compiled symmetric protein assembly design on RFdiffusion3."
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [
-    { name = "Institute for Protein Design", email = "contact@ipd.uw.edu" },
+    { name = "RFD3-Mosaic contributors" },
 ]
 license = { file = "LICENSE.md" }
-
 classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
@@ -22,18 +21,18 @@ classifiers = [
     "License :: OSI Approved :: BSD License",
 ]
 dependencies = [
-    # ... configuration & CLI
+    # Configuration and command-line interface
     "rootutils>=1.0.7",
     "hydra-core>=1.3.0",
     "environs>=11.0.0",
-    # ... logging
+    # Logging
     "wandb>=0.15.10",
     "rich>=13.9.4",
-    # ... typing & documentation
+    # Type annotations and documentation
     "jaxtyping>=0.2.17",
     "beartype>=0.18.0",
     "typer>=0.20.0",
-    # ... ml tools (core)
+    # Core machine learning dependencies
     "torch>=2.2.0",
     "lightning>=2.5.0",
     "loralib>=0.1.1",
@@ -43,14 +42,27 @@ dependencies = [
     "dm-tree>=0.1.6",
     "zstandard",
     "pandas",
-    "atomworks[ml]>=2.1.1",
+    "atomworks[ml]>=2.2.0,<3",
+    # Native hydrogen-bond metrics import hydride directly.
+    "hydride>=1.2.3",
     "ipykernel>=6.31.0",
     "assertpy",
     "toolz",
 ]
 
+[project.urls]
+Homepage = "https://github.com/zhaohaixi2005-a11y/rfd3-mosaic/tree/refactor/product-core-v1"
+Repository = "https://github.com/zhaohaixi2005-a11y/rfd3-mosaic.git"
+Issues = "https://github.com/zhaohaixi2005-a11y/rfd3-mosaic/issues"
+
 
 [project.optional-dependencies]
+scaffold = [
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "pydantic>=2.8",
+    "PyYAML>=6.0",
+]
 rfd3na = [
     "pydantic>=2.8",
 ]
@@ -63,18 +75,18 @@ rf3 = [
     "cuequivariance_torch>=0.6.1; sys_platform == 'linux'",
 ]
 all = [
-    "rc-foundry[rfd3na]",
-    "rc-foundry[rfd3]",
-    "rc-foundry[rf3]",
+    "rfd3-mosaic[rfd3na]",
+    "rfd3-mosaic[rfd3]",
+    "rfd3-mosaic[rf3]",
 ]
 dev = [
-    # Linters & formatters
+    # Linting and formatting
     "assertpy",
     "ruff==0.8.3",
     "ipdb",
     # Type checking
     "mypy>=1.13",
-    # Debugger/interactive
+    # Interactive debugging
     "debugpy>=1.8.5",
     "ipykernel>=6.29.4",
     # Testing tools
@@ -84,7 +96,7 @@ dev = [
     "pytest-dotenv>=0.5.2", # load environment variables from .env file
     "pytest-cov>=4.1.0", # generate coverage report
     "pytest-benchmark>=5.0.0", # benchmark tests for speed
-    "atomworks[ml,dev,openbabel]>=2.1.1",
+    "atomworks[ml,dev,openbabel]>=2.2.0,<3",
     "pre-commit"
 ]
 [project.scripts]
@@ -93,6 +105,7 @@ rfd3 = "rfd3.cli:app"
 rfd3na = "rfd3na.cli:app"
 mpnn = "mpnn.inference:main"
 foundry = "foundry_cli.download_checkpoints:app"
+rfd3-mosaic = "rfd3_mosaic.cli:main"
 
 # Build settings ----------------------------------------------------------------------
 [build-system]
@@ -118,6 +131,7 @@ allow-direct-references = true
 packages = [
   "src/foundry",
   "src/foundry_cli",
+  "src/rfd3_mosaic",
   "models/rf3/src/rf3",
   "models/rfd3/src/rfd3",
   "models/rfd3na/src/rfd3na",
@@ -128,9 +142,43 @@ packages = [
 "models/rfd3na/configs" = "rfd3na/configs"
 "models/rfd3/configs" = "rfd3/configs"
 "models/rf3/configs" = "rf3/configs"
+"configs/rfd3_mosaic/compatibility" = "rfd3_mosaic/resources/configs/rfd3_mosaic/compatibility"
+"configs/rfd3_mosaic/cyclic" = "rfd3_mosaic/resources/configs/rfd3_mosaic/cyclic"
+"configs/rfd3_mosaic/dihedral" = "rfd3_mosaic/resources/configs/rfd3_mosaic/dihedral"
+"configs/rfd3_mosaic/experimental" = "rfd3_mosaic/resources/configs/rfd3_mosaic/experimental"
+"configs/rfd3_mosaic/single_interface" = "rfd3_mosaic/resources/configs/rfd3_mosaic/single_interface"
+"configs/rfd3_mosaic/execution/local.yaml" = "rfd3_mosaic/resources/configs/rfd3_mosaic/execution/local.yaml"
+"configs/rfd3_mosaic/execution/slurm-example.yaml" = "rfd3_mosaic/resources/configs/rfd3_mosaic/execution/slurm-example.yaml"
+# Include only maintained examples. Local runs may share their parent directory.
+"examples/rfd3_mosaic/README.md" = "rfd3_mosaic/resources/examples/rfd3_mosaic/README.md"
+"examples/rfd3_mosaic/experimental_dihedral_decoder_drag.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/experimental_dihedral_decoder_drag.yaml"
+"examples/rfd3_mosaic/experimental_dihedral_seed.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/experimental_dihedral_seed.yaml"
+"examples/rfd3_mosaic/hoyeung_contig_cn.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/hoyeung_contig_cn.yaml"
+"examples/rfd3_mosaic/inputs/C4_C2_quotient_seed_backbone.pdb" = "rfd3_mosaic/resources/examples/rfd3_mosaic/inputs/C4_C2_quotient_seed_backbone.pdb"
+"examples/rfd3_mosaic/inputs/PI25_C3_three_participant_interface_seed.pdb" = "rfd3_mosaic/resources/examples/rfd3_mosaic/inputs/PI25_C3_three_participant_interface_seed.pdb"
+"examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb" = "rfd3_mosaic/resources/examples/rfd3_mosaic/inputs/Prism_C3_G2_fixed_motif.pdb"
+"examples/rfd3_mosaic/inputs/README.md" = "rfd3_mosaic/resources/examples/rfd3_mosaic/inputs/README.md"
+"examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb" = "rfd3_mosaic/resources/examples/rfd3_mosaic/lhd101_c3/inputs/7mwr_interface.pdb"
+"examples/rfd3_mosaic/public_c3_cylindrical_design.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/public_c3_cylindrical_design.yaml"
+"examples/rfd3_mosaic/public_packing_preferences.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/public_packing_preferences.yaml"
+"examples/rfd3_mosaic/public_three_component_graph.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/public_three_component_graph.yaml"
+"examples/rfd3_mosaic/representative_monomer_c3.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/representative_monomer_c3.yaml"
+"examples/rfd3_mosaic/simple_central_motif.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/simple_central_motif.yaml"
+"examples/rfd3_mosaic/simple_interface_seed.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/simple_interface_seed.yaml"
+"examples/rfd3_mosaic/simple_interface_seed_decoder_cached.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/simple_interface_seed_decoder_cached.yaml"
+"examples/rfd3_mosaic/supplied_interface_higher_oligomer.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/supplied_interface_higher_oligomer.yaml"
 
 [tool.hatch.build.targets.sdist]
 exclude = [
+  "configs/rfd3_mosaic/sites/",
+  "experiments/",
+  "examples/rfd3_mosaic/runs/",
+  "/runs/",
+  "/c3-poses/",
+  "/c3-batch/",
+  "/d3-pilot/",
+  "reports/",
+  "scripts/",
   "models/*/tests/",
   "models/*/docs/.assets/",
   "docs/source/models/*/.assets/",
@@ -179,16 +227,12 @@ exclude = [
 ]
 
 [tool.ruff.format]
-# Like Black, use double quotes for strings.
 quote-style = "double"
 
-# Like Black, indent with spaces, rather than tabs.
 indent-style = "space"
 
-# Like Black, respect magic trailing commas.
 skip-magic-trailing-comma = false
 
-# Like Black, automatically detect the appropriate line ending.
 line-ending = "auto"
 
 # Enable auto-formatting of code examples in docstrings. Markdown,
@@ -213,8 +257,7 @@ ignore = [
 typeCheckingMode = "off"
 
 # Type checking ----------------------------------------------------------------------
-# Lenient baseline so the existing largely-unannotated code does not fail the gate.
-# Per-module strictness is ratcheted up via [tool.mypy.overrides] as annotations land.
+# The overrides below require type annotations in selected packages and modules.
 [tool.mypy]
 python_version = "3.12"
 files = [
@@ -231,29 +274,7 @@ warn_redundant_casts = true
 disallow_untyped_defs = false
 check_untyped_defs = false
 
-# NOTE: the rfd3 enablement ratchet (0010) is fully cleared — there is no rfd3 module-level
-# mypy exemption here. `models/rfd3` was brought into mypy's scope in 0010 behind an
-# `ignore_errors` ratchet; every exempted module has since been annotated and removed (same
-# playbook as the now-cleared src/foundry and rf3 ratchets).
-
-# NOTE: the rf3 enablement ratchet (0014) is fully cleared — there is no rf3 module-level
-# mypy exemption here, and every rf3 module type-checks with no in-file suppressions.
-
-# NOTE: the mpnn enablement ratchet (0063) is fully cleared — there is no mpnn module-level
-# mypy exemption here, and every mpnn module type-checks with no in-file suppressions (same
-# playbook as the now-cleared src/foundry, rf3, and rfd3 ratchets).
-
-# NOTE: the rfd3na enablement ratchet (0070) is fully cleared — there is no rfd3na module-level
-# mypy exemption here, and every rfd3na module type-checks with no in-file suppressions (same
-# playbook as the now-cleared src/foundry, rf3, rfd3, and mpnn ratchets).
-
-# Per-module strictness (direction (b)). The global baseline above leaves
-# disallow_untyped_defs / check_untyped_defs off; the whole shared layer
-# (`src/foundry` + `src/foundry_cli`) now opts into strict checking, so any untyped
-# def in it fails the gate and new modules are strict by default. Scoped to these two
-# packages via wildcards rather than the global [tool.mypy] switch, because `files`
-# above also includes `models/rfd3`/`models/rf3`, which are not strict-ready (rfd3 still
-# carries an ignore_errors ratchet).
+# Require typed definitions throughout the shared Foundry packages.
 [[tool.mypy.overrides]]
 module = [
     "foundry.*",
@@ -262,9 +283,7 @@ module = [
 disallow_untyped_defs = true
 check_untyped_defs = true
 
-# mpnn direction (b): every mpnn module is now under strict checking (the per-module
-# ratchet was cleared 0088–0093), so this is collapsed to the whole package, mirroring
-# the shared-layer `foundry.*` override above.
+# Apply the same requirements to all MPNN modules.
 [[tool.mypy.overrides]]
 module = [
     "mpnn.*",
@@ -272,9 +291,7 @@ module = [
 disallow_untyped_defs = true
 check_untyped_defs = true
 
-# rfd3 direction (b), in progress: strict checking is opted into module-by-module as the
-# annotation fallout is cleared (same ratchet as mpnn 0088–0093). Modules not yet listed
-# stay at the lenient baseline. Collapse to `rfd3.*` once every module is covered.
+# RFdiffusion3 uses module-specific overrides.
 [[tool.mypy.overrides]]
 module = [
     "rfd3.callbacks",
@@ -293,10 +310,7 @@ check_untyped_defs = true
 
 # Testing ----------------------------------------------------------------------------
 [tool.pytest.ini_options]
-# Shared-layer tests live in the top-level `tests/`; model-specific tests live in each
-# model's own `models/<MODEL>/tests/` (see AGENTS.PROJECT.md "Test Layout"). The pre-existing
-# cluster-coupled per-model suites are kept out of the gate via `collect_ignore` in each
-# model's tests/conftest.py. Add a model's tests dir here once it has CPU-portable tests.
+# Collect shared and model-specific tests. Each model defines its own exclusions.
 testpaths = ["tests", "models/rf3/tests", "models/rfd3/tests", "models/mpnn/tests", "models/rfd3na/tests"]
 addopts = "-ra --strict-markers --strict-config"
 markers = [

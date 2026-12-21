@@ -1,10 +1,14 @@
-.PHONY: format
+.PHONY: format local-smoke local-test mosaic-public-check mosaic-build mosaic-release-smoke
+
+# Use the currently activated environment on any workstation/server.  Fall
+# back to the repository-local CPU environment when no venv is active.
+LOCAL_PYTHON ?= $(if $(VIRTUAL_ENV),$(VIRTUAL_ENV)/bin/python,.venv-local/bin/python)
 
 #################################################################################
 # COMMANDS                                                                      #
 #################################################################################
 
-## Delete all compiled and cached files
+## Remove Python bytecode and local test, lint and benchmark caches.
 clean:
 	find . -type f -name "*.py[co]" -delete
 	find . -type d -name "__pycache__" -delete
@@ -12,10 +16,32 @@ clean:
 	rm -rf .ruff_cache
 	rm -rf .benchmarks
 
-## Format src directory using black
+## Format source and test files and apply Ruff fixes.
 format:
 	ruff format src models tests
 	ruff check --fix src models tests
+
+## Check model imports and the Mosaic CLI.
+local-smoke:
+	@test -x "$(LOCAL_PYTHON)" || (echo "Python environment not found: $(LOCAL_PYTHON)"; false)
+	@DEBUG=false TYPE_CHECK=false NAN_CHECK=true CCD_MIRROR_PATH= PDB_MIRROR_PATH= "$(LOCAL_PYTHON)" -c "import torch, rfd3, rfd3_mosaic; print('local environment: OK; torch=' + torch.__version__ + '; cuda=' + str(torch.cuda.is_available()))"
+	@DEBUG=false TYPE_CHECK=false NAN_CHECK=true CCD_MIRROR_PATH= PDB_MIRROR_PATH= "$(LOCAL_PYTHON)" -m rfd3_mosaic.cli capabilities >/dev/null
+
+## Run the Mosaic CPU unit tests.
+local-test: local-smoke
+	@DEBUG=false TYPE_CHECK=false NAN_CHECK=true CCD_MIRROR_PATH= PDB_MIRROR_PATH= "$(LOCAL_PYTHON)" -m unittest discover -s tests/rfd3_mosaic/unit -p 'test_*.py' -v
+
+## Build the distributable RFD3-Mosaic wheel and source archive.
+mosaic-build:
+	@uv build
+
+## Reject private deployment details and broken links in public documentation.
+mosaic-public-check:
+	@"$(LOCAL_PYTHON)" scripts/rfd3_mosaic/check_public_surface.py
+
+## Verify the installed wheel outside the source tree.
+mosaic-release-smoke: mosaic-public-check mosaic-build
+	@bash scripts/rfd3_mosaic/release_smoke.sh
 
 #################################################################################
 # Self Documenting Commands                                                     #

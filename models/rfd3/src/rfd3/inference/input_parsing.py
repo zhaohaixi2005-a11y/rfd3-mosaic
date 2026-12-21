@@ -12,6 +12,7 @@ import numpy as np
 from atomworks.constants import STANDARD_AA, STANDARD_DNA, STANDARD_RNA
 from atomworks.io.parser import parse_atom_array
 from atomworks.io.utils.bonds import get_inferred_polymer_bonds
+from atomworks.io.utils.io_utils import suppress_logging_messages
 
 # from atomworks.ml.datasets.datasets import BaseDataset
 from atomworks.ml.transforms.base import TransformedDict
@@ -70,6 +71,102 @@ from foundry.utils.ddp import RankedLogger
 logging.basicConfig(level=logging.DEBUG)
 
 logger = RankedLogger(__name__, rank_zero_only=True)
+
+
+def _initialize_generated_coordinates(
+    atom_array: AtomArray,
+    *,
+    mode: str = "global_origin",
+) -> tuple[int, int]:
+    """Initialize regular-diffusion atoms without changing fixed coordinates.
+
+    Native RFD3 historically removes all generated-coordinate information by
+    placing every non-fixed atom at the global origin.  That is appropriate for
+    one compact conditioning frame, but not for a compiler-preexpanded
+    symmetric assembly: the fixed motif of each physical copy can be hundreds
+    of Angstroms from the group origin.  Starting all generated chains at the
+    common origin then creates an artificial radial spoke from every local
+    motif to the assembly centre.
+
+    ``local_fixed_anchor`` retains the same zero-information initialization in
+    each *local* chain frame.  Generated residues are placed at the nearest
+    fixed residue anchor in their chain, or linearly between the nearest fixed
+    anchors on both sides.  Symmetry-related chains therefore receive
+    symmetry-related initial coordinates.  Chains without a fixed anchor keep
+    the native global-origin behavior.
+
+    Returns the number of locally initialized chains and residues for logging.
+    """
+
+    supported_modes = {"global_origin", "local_fixed_anchor"}
+    if mode not in supported_modes:
+        raise ValueError(
+            "generated_coordinate_initialization must be one of "
+            f"{sorted(supported_modes)}, observed {mode!r}"
+        )
+
+    fixed = atom_array.is_motif_atom_with_fixed_coord.astype(bool)
+    generated = ~fixed
+    atom_array.coord[generated] = 0.0
+    if mode == "global_origin" or not generated.any() or not fixed.any():
+        return 0, 0
+
+    initialized_chains = 0
+    initialized_residues = 0
+    chain_ids = np.asarray(atom_array.chain_id)
+    residue_ids = np.asarray(atom_array.res_id)
+    atom_names = np.asarray(atom_array.atom_name)
+
+    for chain_id in np.unique(chain_ids[generated]):
+        chain_mask = chain_ids == chain_id
+        chain_fixed = chain_mask & fixed
+        chain_generated = chain_mask & generated
+        if not chain_fixed.any():
+            continue
+
+        fixed_anchors: dict[int, np.ndarray] = {}
+        for residue_id in np.unique(residue_ids[chain_fixed]):
+            residue_fixed = chain_fixed & (residue_ids == residue_id)
+            ca_mask = residue_fixed & (atom_names == "CA")
+            coordinates = atom_array.coord[ca_mask]
+            if not len(coordinates):
+                coordinates = atom_array.coord[residue_fixed]
+            finite = np.isfinite(coordinates).all(axis=-1)
+            if finite.any():
+                fixed_anchors[int(residue_id)] = coordinates[finite].mean(axis=0)
+        if not fixed_anchors:
+            continue
+
+        anchor_ids = np.asarray(sorted(fixed_anchors), dtype=int)
+        chain_initialized = False
+        for residue_id in np.unique(residue_ids[chain_generated]):
+            residue_id_int = int(residue_id)
+            generated_residue = chain_generated & (residue_ids == residue_id)
+            if residue_id_int in fixed_anchors:
+                anchor = fixed_anchors[residue_id_int]
+            else:
+                left = anchor_ids[anchor_ids < residue_id_int]
+                right = anchor_ids[anchor_ids > residue_id_int]
+                if len(left) and len(right):
+                    left_id = int(left[-1])
+                    right_id = int(right[0])
+                    fraction = (residue_id_int - left_id) / (right_id - left_id)
+                    anchor = (1.0 - fraction) * fixed_anchors[
+                        left_id
+                    ] + fraction * fixed_anchors[right_id]
+                elif len(left):
+                    anchor = fixed_anchors[int(left[-1])]
+                elif len(right):
+                    anchor = fixed_anchors[int(right[0])]
+                else:  # Defensive: fixed_anchors is non-empty above.
+                    continue
+            atom_array.coord[generated_residue] = anchor
+            initialized_residues += 1
+            chain_initialized = True
+        if chain_initialized:
+            initialized_chains += 1
+
+    return initialized_chains, initialized_residues
 
 
 #################################################################################
@@ -140,6 +237,14 @@ class DesignInputSpecification(BaseModel):
     # Extra args:
     length:  Optional[str] = Field(None, description="Length range as 'min-max' or int. Constrains length of contig if provided")
     ligand:  Optional[str] = Field(None, description="Ligand name or index to include in design.")
+    symmetrize_ligand: bool = Field(
+        False,
+        description=(
+            "If True, treat the selected ligand as part of the asymmetric "
+            "unit and expand it with the declared symmetry. The default "
+            "keeps native RFD3's historical unsymmetrized-ligand behavior."
+        ),
+    )
     allow_ligand_on_existing_chain: bool = Field(False, description="If True, suppress the error when a ligand shares a chain ID with the built atom array. Use with caution — chain ID is leaked to the model.")
     cif_parser_args: Optional[Dict[str, Any]] = Field(None, description="CIF parser arguments")
     extra: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Extra metadata to include in output (useful for logging additional info in metadata)")
@@ -333,9 +438,43 @@ class DesignInputSpecification(BaseModel):
                     data["input"], cif_parser_args=data.get("cif_parser_args")
                 )["atom_array"]
 
-                # Center for symmetric design
+                # A complete partial-diffusion scaffold is expressed in its
+                # declared symmetry/contract frame. Re-centering only its
+                # coordinates would invalidate those frozen transforms and
+                # reference coordinates (even Cn may have a nonzero axial COM).
+                complete_scaffold = (data.get("extra") or {}).get(
+                    "generated_coordinate_initialization"
+                ) == "complete_scaffold_partial_diffusion"
+                if complete_scaffold:
+                    declared_symmetry = data.get("symmetry") or {}
+                    if (
+                        not exists(data.get("partial_t"))
+                        or declared_symmetry.get("use_declared_frames") is not True
+                        or not declared_symmetry.get(
+                            "declared_preexpanded_chain_layout"
+                        )
+                        or not (data.get("extra") or {}).get("mosaic_scaffold_contract")
+                    ):
+                        raise ValueError(
+                            "Complete scaffold input requires partial diffusion, "
+                            "declared preexpanded frames and a scaffold contract"
+                        )
+                cylindrical = bool(
+                    (data.get("extra") or {}).get("cylindrical_constraints")
+                )
+                if (
+                    cylindrical
+                    and (data.get("symmetry") or {}).get("use_declared_frames")
+                    is not True
+                ):
+                    raise ValueError(
+                        "Cylindrical source reference requires declared symmetry frames"
+                    )
+                # Source cylindrical targets and affine transforms share the
+                # compiler frame; legacy ASU recentering would invalidate it.
                 if exists(data.get("symmetry")) and data["symmetry"].get("id"):
-                    atom_array = center_symmetric_src_atom_array(atom_array)
+                    if not complete_scaffold and not cylindrical:
+                        atom_array = center_symmetric_src_atom_array(atom_array)
 
                 if "atom_id" in atom_array.get_annotation_categories():
                     atom_array.del_annotation("atom_id")
@@ -595,6 +734,25 @@ class DesignInputSpecification(BaseModel):
             atom_array_in = set_common_annotations(
                 atom_array_in, set_src_component_to_res_name=False
             )
+            if (self.extra or {}).get(
+                "generated_coordinate_initialization"
+            ) == "complete_scaffold_partial_diffusion":
+                # Partial inputs bypass contig accumulation, which normally
+                # assigns src_component. Full-chain selectors must survive
+                # this bypass for exact motif membership and atom slots.
+                atom_array_in.set_annotation(
+                    "src_component",
+                    np.asarray(
+                        [
+                            f"{chain}{int(residue)}"
+                            for chain, residue in zip(
+                                atom_array_in.chain_id,
+                                atom_array_in.res_id,
+                                strict=True,
+                            )
+                        ]
+                    ),
+                )
 
             # ... Override motif annotations from pipeline
             zeros = np.zeros(atom_array_in.array_length(), dtype=int)
@@ -746,7 +904,7 @@ class DesignInputSpecification(BaseModel):
             atom_array = make_symmetric_atom_array(
                 atom_array,
                 self.symmetry,
-                sm=self.ligand,
+                sm=None if self.symmetrize_ligand else self.ligand,
                 src_atom_array=atom_array_input_annotated,
             )
         return atom_array
@@ -790,16 +948,47 @@ class DesignInputSpecification(BaseModel):
                         atom_array, ori_token=None, infer_ori_strategy="com"
                     )
         else:
-            # Standard: set ori token, zero out diffused atoms
-            atom_array = set_com(
-                atom_array,
-                ori_token=self.ori_token,
-                infer_ori_strategy=self.infer_ori_strategy,
+            # Standard: set ori token, then remove detailed generated
+            # coordinates.  Mosaic's explicit symmetric assemblies opt into a
+            # local-anchor initialization so every physical copy starts in its
+            # own conditioning frame instead of at one shared global origin.
+            cylindrical = bool((self.extra or {}).get("cylindrical_constraints"))
+            if cylindrical:
+                if exists(self.ori_token) or exists(self.infer_ori_strategy):
+                    raise ValueError(
+                        "Cylindrical source reference cannot be recentered without transporting its declared frames"
+                    )
+            else:
+                atom_array = set_com(
+                    atom_array,
+                    ori_token=self.ori_token,
+                    infer_ori_strategy=self.infer_ori_strategy,
+                )
+            initialization_mode = str(
+                (self.extra or {}).get(
+                    "generated_coordinate_initialization",
+                    "global_origin",
+                )
             )
-            # Diffused atoms are always initialized at origin during regular diffusion (all information removed)
-            atom_array.coord[
-                ~atom_array.is_motif_atom_with_fixed_coord.astype(bool)
-            ] = 0.0
+            # Hard cylindrical targets belong to the source geometry in the
+            # final runtime frame, not to the zero-information initializer.
+            # Carry atom-keyed annotations through native atom expansion.
+            if (self.extra or {}).get("cylindrical_constraints"):
+                for column, axis_name in enumerate(("x", "y", "z")):
+                    atom_array.set_annotation(
+                        f"cylindrical_reference_{axis_name}",
+                        atom_array.coord[:, column].copy(),
+                    )
+            local_chains, local_residues = _initialize_generated_coordinates(
+                atom_array,
+                mode=initialization_mode,
+            )
+            if initialization_mode == "local_fixed_anchor":
+                logger.info(
+                    "Initialized generated coordinates from local fixed "
+                    f"anchors for {local_residues} residues across "
+                    f"{local_chains} chains."
+                )
         return atom_array
 
     def _apply_globals(self, atom_array):
@@ -882,15 +1071,21 @@ def prepare_pipeline_input_from_atom_array(  # see atomworks.ml.datasets.parsers
         atom_array_orig.bonds = BondList(atom_array_orig.array_length())
 
     # Temporary spoof of chain IDs to ensure duplicates aren't dropped:
-    result_dict = parse_atom_array(
-        atom_array_orig,
-        remove_ccds=[],
-        fix_arginines=False,
-        add_missing_atoms=False,
-        extra_fields=INFERENCE_ANNOTATIONS,
-        build_assembly=None,
-        hydrogen_policy="remove",
-    )
+    # These annotations are optional when reading compiler-generated CIF.
+    # AtomWorks otherwise emits one warning per absent optional field.  Formal
+    # charge repair is also impossible without template completion, so disable
+    # that no-op explicitly instead of warning on every prevalidation.
+    with suppress_logging_messages("atomworks.io", "not found in file"):
+        result_dict = parse_atom_array(
+            atom_array_orig,
+            remove_ccds=[],
+            fix_arginines=False,
+            fix_formal_charges=False,
+            add_missing_atoms=False,
+            extra_fields=INFERENCE_ANNOTATIONS,
+            build_assembly=None,
+            hydrogen_policy="remove",
+        )
     atom_array = result_dict["asym_unit"][0]
 
     # HACK: Set iid information manually

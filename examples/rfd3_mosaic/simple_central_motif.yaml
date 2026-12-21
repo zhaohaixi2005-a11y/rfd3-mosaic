@@ -1,0 +1,32 @@
+schema_version: 1
+name: simple-central-motif-c3
+input: inputs/Prism_C3_G2_fixed_motif.pdb
+symmetry: C3
+task: create_symmetric_interface
+# The supplied C3 arrangement is fixed. Packing guidance applies to the
+# generated segments at the N- and C-termini.
+generation:
+  - kind: terminal
+    anchor: A12-20
+    terminus: n
+    length: 35
+  - kind: terminal
+    anchor: A12-20
+    terminus: c
+    length: 35
+
+constraints:
+  # The default locked arrangement preserves all supplied motif coordinates.
+  - kind: fixed_xyz
+    selector: A12-20
+
+sampling:
+  timesteps: 50
+  seed: 42
+
+resources:
+  profile: local
+
+output:
+  root: ./runs
+  campaign: simple-central-motif

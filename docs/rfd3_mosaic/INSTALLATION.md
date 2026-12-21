@@ -1,0 +1,125 @@
+# Installing RFD3-Mosaic
+
+The [C3 tutorial](WORKED_EXAMPLE.md) has two stopping points. You can prepare
+and inspect a task on CPU without model weights. Generating a backbone also
+requires a CUDA-capable GPU and the RFdiffusion3 checkpoint. The commands
+below use Bash, Git and Python 3.12.
+
+## 1. Get the Mosaic branch
+
+Choose **one** checkout. The laboratory branch includes the CLI, examples
+and input files used in this guide.
+
+```bash
+git clone --single-branch --branch hx/rfd3-mosaic-product-core \
+  https://github.com/Khmelinskaia-Lab/foundry.git rfd3-mosaic
+```
+
+Alternatively, use the project repository.
+
+```bash
+git clone --single-branch --branch refactor/product-core-v1 \
+  https://github.com/zhaohaixi2005-a11y/rfd3-mosaic.git rfd3-mosaic
+```
+
+After either clone, enter the checkout and record the revision.
+
+```bash
+cd rfd3-mosaic
+git branch --show-current
+git rev-parse HEAD
+```
+
+If you already have the branch, start at its root. Keep the checkout in
+place while using an editable install.
+
+## 2. Install from the current checkout
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+Use the [PyTorch installation selector](https://pytorch.org/get-started/locally/)
+for your operating system and Pip. Choose CPU for preparation only or a CUDA
+build compatible with the GPU host. Run the suggested command in the active
+environment, then install Mosaic from this directory.
+
+```bash
+python -m pip install -e ".[rfd3]"
+python -m pip check
+command -v rfd3-mosaic
+rfd3-mosaic capabilities
+```
+
+The executable should resolve inside `.venv/bin/`. In a new shell, return
+to the repository root and run `source .venv/bin/activate` again. You can
+now [prepare the example on CPU](WORKED_EXAMPLE.md#prepare-one-task).
+
+## 3. Configure the checkpoint for inference
+
+Mosaic distributes the code separately from the model weights. If you have
+access to the weights and need a local copy, use the bundled
+[Foundry installer](../../src/foundry_cli/download_checkpoints.py).
+
+```bash
+foundry install rfd3 --checkpoint-dir "$HOME/.foundry/checkpoints"
+test -s "$HOME/.foundry/checkpoints/rfd3_latest.ckpt"
+```
+
+If your group already provides the checkpoint, skip the download. Copy the
+[local profile](../../configs/rfd3_mosaic/execution/local.yaml) to a personal
+YAML file. Set `checkpoint` to the absolute path of the file and
+`foundry_checkpoint_dirs` to its directory. Use the same `--profile` path
+for diagnostics and execution.
+
+## 4. Verify the installation
+
+On the GPU host or in a GPU allocation, check the active environment.
+
+```bash
+rfd3-mosaic doctor --profile local
+python -c 'import torch; print(torch.__version__, torch.cuda.is_available())'
+```
+
+Check for `cuda=True` in the Torch diagnostic. An import can succeed with
+`cuda=False`. The checkpoint check verifies that the file exists and has
+content. Only inference tests model loading. Continue with the
+[worked example](WORKED_EXAMPLE.md) or see [troubleshooting](TROUBLESHOOTING.md).
+
+## Run on Slurm
+
+The `local` profile runs directly on the current host. To submit through
+Slurm, copy the [example profile](../../configs/rfd3_mosaic/execution/slurm-example.yaml)
+and edit the copy for your site.
+
+```bash
+cp configs/rfd3_mosaic/execution/slurm-example.yaml my-cluster.yaml
+```
+
+Set the partition, GPU request, wall time and checkpoint paths. Configure
+`setup_commands` to activate the environment on the compute node. Use
+paths accessible to both submission and compute nodes. Keep site settings
+out of version control.
+
+```bash
+rfd3-mosaic doctor --profile "$PWD/my-cluster.yaml"
+```
+
+The submission host may lack a GPU. Check CUDA separately on a compute
+node. See [batch execution](BATCH_RUNS.md#run-one-task) for submission
+and tracking.
+
+## Build and test a release
+
+For development, install `python -m pip install -e ".[rfd3,dev]"`.
+
+```bash
+make local-test
+make mosaic-release-smoke
+```
+
+The release smoke builds a wheel, installs it in a temporary environment,
+changes out of the checkout, and verifies `capabilities` plus `doctor`. This
+prevents a wheel that silently depends on repository-only configuration files.

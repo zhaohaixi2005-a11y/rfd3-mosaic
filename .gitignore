@@ -1,7 +1,14 @@
-# For docs / outputs from example notebooks;
+# Generated notebook and example outputs
 demo/*/**.cif*
 demo/*/**.json
 examples/*.cif
+/examples/rfd3_mosaic/runs/
+/runs/
+/c3-poses/
+/c3-batch/
+/d3-pilot/
+
+# Local model weights
 **.ckpt
 **.pt
 
@@ -135,7 +142,10 @@ celerybeat.pid
 
 # Environments
 .env
+.env.*
+!.env.example
 .venv
+.venv-local/
 env/
 venv/
 ENV/
@@ -199,6 +209,11 @@ lib
 *.gif
 *.bmp
 *.tiff
+!docs/rfd3_mosaic/assets/rfd3_mosaic_architecture.svg
+
+# Molecular-visualization and local diagnostic artifacts
+*.pse
+/axis_check
 
 # Versioning
 **/version.py
@@ -216,7 +231,7 @@ logs/
 *.sif
 *.out
 
-# Misc
+# Local notebooks, intermediate results and scheduler output
 **/notebooks/
 **/scratch/
 **/outputs/
@@ -225,6 +240,14 @@ logs/
 *.ckpt
 **/distillation/
 **/benchmarks/
+
+# Local research records and presentation artifacts
+/docs/internal/
+/reports/
+/*.pptx
+/scripts/rfd3_mosaic/generate_keynote_compatible_presentation.py
+/scripts/rfd3_mosaic/generate_status_presentation.py
+/scripts/rfd3_mosaic/archive/legacy_direct/
 
 # macOS
 .DS_Store

@@ -1,0 +1,40 @@
+schema_version: 1
+name: simple-interface-seed-decoder-cached-c3
+input: lhd101_c3/inputs/7mwr_interface.pdb
+symmetry: C3
+task: preserve_supplied_geometry
+
+# The two input fragments form a single rigid interface. Initial placement
+# can move both fragments together while preserving their relative geometry.
+generation:
+  - kind: between
+    from_selector: B211-241
+    to_selector: A165-194
+    # The linker connects B(k) to the nearer of A(k+1) and A(k-1).
+    # A(k) and B(k) retain their noncovalent interface.
+    orbit_offset: nearest_adjacent
+    length: {minimum: 70, maximum: 100}
+
+constraints:
+  # The shared coupling group preserves the geometry across both fragments.
+  - kind: fixed_xyz
+    selector: A165-194
+    coupling_group: supplied_interface
+  - kind: fixed_xyz
+    selector: B211-241
+    coupling_group: supplied_interface
+
+sampling:
+  timesteps: 50
+  seed: 42
+  execution_backend: representative_monomer
+  representative_hidden_policy: decoder_dependencies
+  low_memory_mode: false
+  cache_static_atom_pair_bias: true
+
+resources:
+  profile: local
+
+output:
+  root: ./runs
+  campaign: simple-interface-seed-decoder-cached

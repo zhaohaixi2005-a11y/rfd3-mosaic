@@ -8,6 +8,7 @@ from rfd3.model.cfg_utils import (
     strip_f,
 )
 from rfd3.model.inference_sampler import ConditionalDiffusionSampler
+from rfd3.model.layers.drag_refresh import DnDragRefresh
 from rfd3.model.layers.encoders import TokenInitializer
 from torch import nn
 
@@ -78,7 +79,50 @@ class RFD3(nn.Module):
         n_cycle: int | None = None,
         **_: Any,
     ) -> dict:
-        initializer_outputs = self.token_initializer(input["f"])
+        full_f = input["f"]
+        network_f = full_f
+        local_symmetry_context = None
+        if not self.training:
+            # The local backend must crop before TokenInitializer; cropping
+            # only X_noisy_L inside the sampler would retain the full pair
+            # representation and misalign atom/token indices.
+            assert coord_atom_lvl_to_be_noised is not None
+            prepare_local_view = getattr(
+                self.inference_sampler.sampler,
+                "prepare_local_network_view",
+                None,
+            )
+            if prepare_local_view is not None:
+                local_symmetry_context = prepare_local_view(
+                    full_f,
+                    coord_atom_lvl_to_be_noised,
+                )
+                if local_symmetry_context is not None:
+                    if not self.token_initializer.use_chunked_pll:
+                        raise ValueError(
+                            "local_neighbourhood requires low_memory_mode=True"
+                        )
+                    network_f = local_symmetry_context.feature_view.features
+
+        initializer: TokenInitializer | DnDragRefresh = self.token_initializer
+        symmetry = str(network_f.get("symmetry_id", "")).upper()
+        if (
+            not self.training
+            and symmetry.startswith(("D", "C"))
+            and getattr(
+                self.inference_sampler.sampler, "enable_hoyeung_rigid_drag", False
+            )
+            and getattr(
+                self.inference_sampler.sampler,
+                "incremental_dn_drag"
+                if symmetry.startswith("D")
+                else "incremental_cn_drag",
+                True,
+            )
+            and DnDragRefresh.supported(self.token_initializer)
+        ):
+            initializer = DnDragRefresh(self.token_initializer)
+        initializer_outputs = initializer(network_f)
 
         if self.training:
             # Single denoising step
@@ -93,14 +137,28 @@ class RFD3(nn.Module):
             # Inference always provides the coordinates to be noised.
             assert coord_atom_lvl_to_be_noised is not None
             if self.use_classifier_free_guidance:
-                f_ref = strip_f(input["f"], self.cfg_features)
+                f_ref = strip_f(network_f, self.cfg_features)
                 ref_initializer_outputs = self.token_initializer(f_ref)
             else:
                 f_ref = None
                 ref_initializer_outputs = None
 
+            local_kwargs = {}
+            if local_symmetry_context is not None:
+                local_kwargs = {
+                    "network_f": network_f,
+                    "local_symmetry_context": local_symmetry_context,
+                }
+            if getattr(
+                self.inference_sampler.sampler,
+                "enable_partial_cylindrical_network_conditioning",
+                False,
+            ) or getattr(
+                self.inference_sampler.sampler, "enable_hoyeung_rigid_drag", False
+            ):
+                local_kwargs["feature_initializer"] = initializer
             return self.inference_sampler.sample_diffusion_like_af3(
-                f=input["f"],
+                f=full_f,
                 f_ref=f_ref,  # for cfg
                 diffusion_module=self.diffusion_module,
                 diffusion_batch_size=coord_atom_lvl_to_be_noised.shape[0],
@@ -108,4 +166,5 @@ class RFD3(nn.Module):
                 # Forwarded as **kwargs:
                 initializer_outputs=initializer_outputs,
                 ref_initializer_outputs=ref_initializer_outputs,  # for cfg
+                **local_kwargs,
             )

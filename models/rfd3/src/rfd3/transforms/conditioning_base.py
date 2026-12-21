@@ -162,11 +162,16 @@ def convert_existing_annotations_to_bool(
         if annotation not in atom_array.get_annotation_categories():
             continue
         tmp = atom_array.get_annotation(annotation).copy()
-        atom_array.get_annotation(annotation).dtype = bool
-        if isinstance(tmp[0], (str, np.str_, np.dtypes.StrDType)):
+        if len(tmp) and isinstance(tmp[0], (str, np.str_, np.dtypes.StrDType)):
             tmp = np.array([ast.literal_eval(x) for x in tmp], dtype=bool)
         else:
             tmp = np.asarray(tmp, dtype=bool)
+        # Biotite's set_annotation() promotes the new dtype against an existing
+        # annotation.  Replacing an integer 0/1 CIF annotation with a boolean
+        # array therefore silently kept the integer dtype, which later made
+        # boolean masks behave as repeated positional indices.  Remove the old
+        # category first so the boolean dtype is installed exactly.
+        atom_array.del_annotation(annotation)
         atom_array.set_annotation(annotation, tmp)
     return atom_array
 
@@ -428,13 +433,26 @@ class UnindexFlaggedTokens(Transform):
 
         atom_array: padded atom array
         """
-        token_starts = get_token_starts(atom_array)
-        token_level_array = atom_array[token_starts]
-        is_motif_token_unindexed = token_level_array.is_motif_atom_unindexed
+        token_starts = np.asarray(get_token_starts(atom_array), dtype=np.int64)
 
-        # ... Grab breaks from the token level array
-        unindexed_token_level_array = token_level_array[is_motif_token_unindexed]
-        breaks = unindexed_token_level_array.is_motif_atom_unindexed_motif_breakpoint
+        # Read token-level flags directly from the annotation arrays.  Building
+        # an intermediate AtomArray here also slices its BondList.  Symmetry-
+        # expanded inputs can legitimately map several token representatives
+        # through the same source bond index, and a second slice of that
+        # intermediate array makes Biotite reject the duplicate bond indices
+        # before diffusion starts.  These masks need only annotations; no
+        # coordinates or bonds participate in their construction.
+        is_motif_token_unindexed = np.asarray(
+            atom_array.is_motif_atom_unindexed,
+            dtype=bool,
+        )[token_starts]
+        token_breaks = np.asarray(
+            atom_array.is_motif_atom_unindexed_motif_breakpoint,
+            dtype=bool,
+        )[token_starts]
+
+        # ... Grab breaks from the token-level annotations
+        breaks = token_breaks[is_motif_token_unindexed]
 
         leak_all = not np.any(breaks)
         if leak_all:
