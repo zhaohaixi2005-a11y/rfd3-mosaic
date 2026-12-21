@@ -41,6 +41,7 @@ from rfd3_mosaic.experiment import (
 from rfd3_mosaic.graph_search import search_graph_design
 from rfd3_mosaic.interface_semantics import resolve_interface_contract
 from rfd3_mosaic.onboarding import (
+    EXAMPLES,
     available_examples,
     available_profiles,
     copy_example,
@@ -366,14 +367,7 @@ def _parser() -> argparse.ArgumentParser:
         "examples",
         help="List or copy maintained, portable user examples.",
     )
-    examples.add_argument(
-        "--copy",
-        choices=(
-            "central-motif",
-            "supplied-interface",
-            "supplied-interface-oligomer",
-        ),
-    )
+    examples.add_argument("--copy", choices=tuple(EXAMPLES))
     examples.add_argument("--output", type=Path)
     examples.add_argument("--force", action="store_true")
     examples.add_argument("--format", choices=("text", "json"), default="text")
@@ -2305,7 +2299,14 @@ def main(argv: Sequence[str] | None = None) -> None:
             print(json.dumps(payload, indent=2, sort_keys=True))
         elif arguments.copy is not None:
             print(f"Copied {arguments.copy} example to {path}")
-            print(f"next: rfd3-mosaic run {path}")
+            if arguments.copy == "random-cn" or arguments.copy.startswith(
+                "experimental-dn"
+            ):
+                print(
+                    "Next, prepare starting poses. See rfd3-mosaic prepare-poses --help."
+                )
+            else:
+                print(f"next: rfd3-mosaic run {shlex.quote(str(path))}")
         else:
             print("RFD3-Mosaic examples")
             for item in payload:

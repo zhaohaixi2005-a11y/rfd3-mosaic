@@ -11,7 +11,6 @@ from rfd3_mosaic.cli import _parser, main
 from rfd3_mosaic.onboarding import (
     available_examples,
     available_profiles,
-    copy_example,
     copy_slurm_profile,
     initialize_design,
 )
@@ -427,21 +426,33 @@ class OnboardingTestCase(unittest.TestCase):
                 "central-motif",
                 "supplied-interface",
                 "supplied-interface-oligomer",
+                "supplied-interface-decoder",
+                "random-cn",
+                "experimental-dn",
+                "experimental-dn-decoder",
             },
         )
 
-        path = copy_example(
-            "central-motif",
-            self.root / "copied.yaml",
-            overwrite=False,
-        )
-        design = load_user_design(path)
-
-        self.assertTrue(design.input.is_absolute())
-        self.assertEqual(design.resources.profile, "local")
-        self.assertEqual(
-            design.output.root, (self.root / "runs" / "rfd3-mosaic").resolve()
-        )
+        for identifier in identifiers:
+            with self.subTest(identifier=identifier):
+                path = self.root / f"{identifier}.yaml"
+                output = StringIO()
+                with redirect_stdout(output):
+                    main(["examples", "--copy", identifier, "--output", str(path)])
+                design = load_user_design(path)
+                self.assertTrue(design.input.is_absolute())
+                self.assertTrue(design.input.is_file())
+                self.assertEqual(design.resources.profile, "local")
+                self.assertEqual(
+                    design.output.root, (self.root / "runs" / "rfd3-mosaic").resolve()
+                )
+                if identifier in {
+                    "random-cn",
+                    "experimental-dn",
+                    "experimental-dn-decoder",
+                }:
+                    self.assertIn("prepare-poses", output.getvalue())
+                    self.assertNotIn("rfd3-mosaic run", output.getvalue())
 
     def test_profiles_list_public_options_and_copy_slurm_template(self) -> None:
         profiles = available_profiles()
@@ -489,11 +500,7 @@ class OnboardingTestCase(unittest.TestCase):
         payload = json.loads(output.getvalue())
         self.assertEqual(
             {item["id"] for item in payload},
-            {
-                "central-motif",
-                "supplied-interface",
-                "supplied-interface-oligomer",
-            },
+            {item["id"] for item in available_examples()},
         )
 
     def test_cli_init_reports_the_complete_next_lifecycle(self) -> None:

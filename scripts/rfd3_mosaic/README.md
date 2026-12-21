@@ -1,9 +1,12 @@
 # Developer and validation scripts
 
-The supported user entry point is the `rfd3-mosaic` CLI. This directory
-contains campaign launchers, result collectors, release checks and historical
-research helpers. A script is not part of the public execution contract unless
-this document identifies it as maintained.
+For routine use, start with the [Mosaic examples](../../examples/rfd3_mosaic/README.md).
+The installed `rfd3-mosaic` CLI provides the supported user commands.
+
+This directory contains development utilities, validation launchers and
+collectors. [Historical scripts](archive/README.md) are kept separately for
+reproducing earlier campaigns. Both directories are excluded from release
+packages.
 
 ## Review many CIF structures in PyMOL
 

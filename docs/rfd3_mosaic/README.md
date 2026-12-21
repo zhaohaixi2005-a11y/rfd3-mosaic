@@ -4,6 +4,9 @@
 
 ## Workflow reference
 
+See the [example index](../../examples/rfd3_mosaic/README.md) for the
+available YAML files and their command-line identifiers.
+
 | Task | Documentation |
 | --- | --- |
 | Two-fragment interface input | [Random Cn starts](HOYEUNG_CONTIG_INPUT.md) |

@@ -35,3 +35,10 @@ constraints:
 sampling:
   timesteps: 50
   seed: 950
+
+resources:
+  profile: local
+
+output:
+  root: ./runs
+  campaign: public-packing-preferences

@@ -4,8 +4,7 @@ input: lhd101_c3/inputs/7mwr_interface.pdb
 symmetry: C3
 task: preserve_supplied_geometry
 
-# A and B are one non-covalent interface seed. Their relative geometry is
-# exact; no generated peptide bond is introduced between the two partners.
+# A and B share a rigid backbone. The two partners remain separate chains.
 preferences:
   packing: balanced
   interface_area: auto
@@ -16,28 +15,25 @@ preferences:
 constraints:
   - kind: fixed_xyz
     selector: A165-194
+    atoms: backbone
     coupling_group: supplied_interface
   - kind: fixed_xyz
     selector: B211-241
+    atoms: backbone
     coupling_group: supplied_interface
 
-# Grow scaffold independently from the natural termini of both interface
-# partners. This is distinct from a between-linker, which creates a covalent
-# polymer connection.
+# Extend the four termini independently.
 generation:
   - {kind: terminal, anchor: A165-194, terminus: n, length: 30}
   - {kind: terminal, anchor: A165-194, terminus: c, length: 30}
   - {kind: terminal, anchor: B211-241, terminus: n, length: 30}
   - {kind: terminal, anchor: B211-241, terminus: c, length: 30}
 
-# Optional native RFD3 treatment. "masked" preserves backbone coordinates
-# but does not expose the supplied amino-acid identities to the model.
+# This example masks the input sequence and enables side-chain redesign.
 conditioning:
   sequence:
     - {selector: A165-194, mode: masked}
     - {selector: B211-241, mode: masked}
-  # Optional: retain the exact supplied backbone while letting RFD3 redesign
-  # the motif side chains together with the masked sequence.
   redesign_motif_sidechains: true
 
 sampling:
@@ -57,5 +53,5 @@ resources:
   profile: local
 
 output:
-  root: /path/to/runs
+  root: ./runs
   campaign: supplied-interface-higher-oligomer

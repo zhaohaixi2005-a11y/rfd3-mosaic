@@ -74,8 +74,9 @@ The cache reuses fixed atom-pair projections within each trajectory; neighbour
 geometry and hidden states still update at every step. It does not change the
 GPU memory limit. Ready-to-edit examples are
 [all-copy](../../examples/rfd3_mosaic/simple_interface_seed.yaml) and
-[decoder pruning](../../examples/rfd3_mosaic/simple_interface_seed_decoder_cached.yaml);
-set `output.root` before running. See the
+[decoder pruning](../../examples/rfd3_mosaic/simple_interface_seed_decoder_cached.yaml).
+Both write under `./runs` relative to the YAML. Use `--run-root` to choose
+a different location. See the
 [matched timing and numerical checks](archive/INFERENCE_2026-12-09.md#shared-cache-integration-2026-12-09)
 for the tested scope.
 

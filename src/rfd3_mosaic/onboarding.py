@@ -19,6 +19,14 @@ from rfd3_mosaic.schema import (
 )
 
 EXAMPLES = {
+    "random-cn": Path("examples/rfd3_mosaic/hoyeung_contig_cn.yaml"),
+    "experimental-dn": Path("examples/rfd3_mosaic/experimental_dihedral_seed.yaml"),
+    "experimental-dn-decoder": Path(
+        "examples/rfd3_mosaic/experimental_dihedral_decoder_drag.yaml"
+    ),
+    "supplied-interface-decoder": Path(
+        "examples/rfd3_mosaic/simple_interface_seed_decoder_cached.yaml"
+    ),
     "central-motif": Path("examples/rfd3_mosaic/simple_central_motif.yaml"),
     "supplied-interface": Path("examples/rfd3_mosaic/simple_interface_seed.yaml"),
     "supplied-interface-oligomer": Path(

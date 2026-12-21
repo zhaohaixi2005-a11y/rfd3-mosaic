@@ -14,6 +14,7 @@ PUBLIC_DOCUMENTS = (
     REPOSITORY / "DEVELOPMENT_STATUS.md",
     REPOSITORY / "SECURITY.md",
     REPOSITORY / "PUBLIC_RELEASE_CHECKLIST.md",
+    REPOSITORY / "examples" / "rfd3_mosaic" / "README.md",
     REPOSITORY / "examples" / "rfd3_mosaic" / "inputs" / "README.md",
     *(sorted((REPOSITORY / "docs" / "rfd3_mosaic").rglob("*.md"))),
 )
@@ -25,8 +26,11 @@ FORBIDDEN_TRACKED_PREFIXES = (
 )
 PRIVATE_PATTERNS = {
     "institution-specific deployment name": re.compile(r"\bLRZ\b", re.I),
-    "private filesystem": re.compile(r"/dss/|dssfs|pn57ki", re.I),
-    "private user path": re.compile(r"/home/haixi|\bre73rub2\b", re.I),
+    "private filesystem": re.compile(r"/dss/|dssfs|/scratch/[a-z]/", re.I),
+    "private user path": re.compile(r"/(?:home|Users)/[\w.-]+", re.I),
+    "site account": re.compile(
+        r"\b(?:pn[0-9]{2}[a-z]{2}|re[0-9]{2}[a-z]{3}[0-9])\b", re.I
+    ),
     "private login host": re.compile(r"login\.ai\.lrz", re.I),
     "historical numeric job id": re.compile(r"\b57[0-9]{5}\b"),
     "temporary outage language": re.compile(

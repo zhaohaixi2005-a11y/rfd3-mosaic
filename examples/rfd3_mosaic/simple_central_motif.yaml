@@ -28,5 +28,5 @@ resources:
   profile: local
 
 output:
-  root: /path/to/runs
+  root: ./runs
   campaign: simple-central-motif

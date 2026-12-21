@@ -1,5 +1,10 @@
 # Historical experiment inputs
 
+- [adapters/](adapters/) preserves three earlier templates that required
+  external inputs or an existing adapter. The former paths under
+  `examples/rfd3_mosaic/` were `central_motif_c3.yaml`, `interface_seed_cn.yaml`
+  and `public_constraint_design.yaml`. These templates document historical
+  configurations and may fail validation with the current compiler.
 - [diagnostics/](diagnostics/) contains older comparisons and exploratory
   inputs with no current repository references at the time of migration.
 - [superseded/](superseded/README.md) contains inputs with maintained replacements.

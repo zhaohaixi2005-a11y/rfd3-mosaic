@@ -3,7 +3,7 @@ name: c5-interface-exact
 
 topology:
   kind: interface_seed
-  config: ../../configs/rfd3_mosaic/cyclic/lhd101_c5.yaml
+  config: ../../../configs/rfd3_mosaic/cyclic/lhd101_c5.yaml
   pose_candidate_manifest: /path/to/c5/candidate/manifest.json
   linker_length: 85
 
