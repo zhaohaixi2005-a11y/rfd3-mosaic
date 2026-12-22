@@ -1600,7 +1600,7 @@ eligible(i)={j : chain(j)≠chain(i) 且 base_mask(i,j)}
 ### 20.3 数值精度和加权对齐
 
 来源：[engine.py](../../models/rfd3/src/rfd3/engine.py)、
-[alignment.py](../../src/foundry/utils/alignment.py)。精确 orbit 运行要求相应的真精度配置，
+[alignment.py](../../models/rfd3/src/rfd3/_core/utils/alignment.py)。精确 orbit 运行要求相应的真精度配置，
 设备搬运前保存几何状态、之后恢复坐标/旋转/固定目标精度。加权对齐使用：
 
 ```text

@@ -1,4 +1,4 @@
-"""Unit tests for foundry.utils.alignment.
+"""Unit tests for rf3._core.utils.alignment.
 
 `weighted_rigid_align` is the SE(3) Kabsch alignment used across rf3/rfd3/rfd3na
 to align predicted/ground-truth coordinates before computing losses and during
@@ -14,8 +14,7 @@ guards RFD3 fixed-motif realignment on GPUs without low-precision SVD kernels.
 
 import pytest
 import torch
-
-from foundry.utils.alignment import get_rmsd, weighted_rigid_align
+from rf3._core.utils.alignment import get_rmsd, weighted_rigid_align
 
 
 def _rotation_about_z(angle: float, dtype: torch.dtype = torch.float32) -> torch.Tensor:
@@ -89,6 +88,7 @@ def test_float64_coords_with_float32_weights():
 
 def test_bfloat16_inputs_use_full_precision_kabsch_solve():
     """Mixed-precision RFD3 coordinates must not call SVD in bfloat16."""
+    from rfd3._core.utils.alignment import weighted_rigid_align
 
     torch.manual_seed(0)
     X_float = torch.randn(1, 16, 3)

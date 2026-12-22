@@ -1,6 +1,6 @@
 [project]
 name = "rfd3-mosaic"
-dynamic = ["version"]
+version = "1.0.0"
 description = "Constraint-compiled symmetric protein assembly design on RFdiffusion3."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -32,8 +32,10 @@ dependencies = [
     "jaxtyping>=0.2.17",
     "beartype>=0.18.0",
     "typer>=0.20.0",
-    # Core machine learning dependencies
-    "torch>=2.2.0",
+    # ... ml tools (core)
+    # RFD3's compiled inference uses the custom-op and Inductor APIs validated
+    # with this runtime; the old 2.2 lower bound cannot import the new operators.
+    "torch>=2.11.0",
     "lightning>=2.5.0",
     "loralib>=0.1.1",
     "einops>=0.8.0",
@@ -42,7 +44,7 @@ dependencies = [
     "dm-tree>=0.1.6",
     "zstandard",
     "pandas",
-    "atomworks[ml]>=2.2.0,<3",
+    "atomworks[ml]>=3.0.2,<3.1",
     # Native hydrogen-bond metrics import hydride directly.
     "hydride>=1.2.3",
     "ipykernel>=6.31.0",
@@ -51,7 +53,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/zhaohaixi2005-a11y/rfd3-mosaic/tree/refactor/product-core-v1"
+Homepage = "https://github.com/zhaohaixi2005-a11y/rfd3-mosaic/tree/integration/mosaic-foundry-20261222"
 Repository = "https://github.com/zhaohaixi2005-a11y/rfd3-mosaic.git"
 Issues = "https://github.com/zhaohaixi2005-a11y/rfd3-mosaic/issues"
 
@@ -62,6 +64,11 @@ scaffold = [
     "scipy>=1.11",
     "pydantic>=2.8",
     "PyYAML>=6.0",
+]
+rfo = [
+    "biopython>=1.83",
+    "pyyaml>=6.0",
+    "numpy>=1.26",
 ]
 rfd3na = [
     "pydantic>=2.8",
@@ -75,12 +82,14 @@ rf3 = [
     "cuequivariance_torch>=0.6.1; sys_platform == 'linux'",
 ]
 all = [
+    "rfd3-mosaic[rfo]",
     "rfd3-mosaic[rfd3na]",
     "rfd3-mosaic[rfd3]",
     "rfd3-mosaic[rf3]",
 ]
 dev = [
-    # Linting and formatting
+    "rfd3-mosaic[rfo]",
+    # Linters & formatters
     "assertpy",
     "ruff==0.8.3",
     "ipdb",
@@ -96,10 +105,11 @@ dev = [
     "pytest-dotenv>=0.5.2", # load environment variables from .env file
     "pytest-cov>=4.1.0", # generate coverage report
     "pytest-benchmark>=5.0.0", # benchmark tests for speed
-    "atomworks[ml,dev,openbabel]>=2.2.0,<3",
+    "atomworks[ml,dev,openbabel]>=3.0.2,<3.1",
     "pre-commit"
 ]
 [project.scripts]
+rfo = "rfo.cli:main"
 rf3 = "rf3.cli:app"
 rfd3 = "rfd3.cli:app"
 rfd3na = "rfd3na.cli:app"
@@ -111,31 +121,21 @@ rfd3-mosaic = "rfd3_mosaic.cli:main"
 [build-system]
 requires = [
     "hatchling",
-    "hatch-vcs == 0.4",
 ]
 build-backend = "hatchling.build"
-
-[tool.hatch.version]
-source = "vcs"
-fallback-version = "0.0.0"
-local-scheme = "no-local-version"
-
-[tool.hatch.build.hooks.vcs]
-version-file = "src/foundry/version.py"
-tag-pattern = "^v(?P<version>.*)$"
 
 [tool.hatch.metadata]
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = [
-  "src/foundry",
   "src/foundry_cli",
   "src/rfd3_mosaic",
   "models/rf3/src/rf3",
   "models/rfd3/src/rfd3",
   "models/rfd3na/src/rfd3na",
   "models/mpnn/src/mpnn",
+  "models/rfo/src/rfo",
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
@@ -186,6 +186,11 @@ exclude = [
   "**/*.mp4",
   "**/*.gif",
 ]
+
+# uv 0.13.4 or newer is required (emSign CA incident, October 2026); older uv
+# releases still trust the withdrawn emSign root CA certificate.
+[tool.uv]
+required-version = ">=0.13.4"
 
 # Formatting & linting settings -------------------------------------------------------
 [tool.ruff]
@@ -261,12 +266,12 @@ typeCheckingMode = "off"
 [tool.mypy]
 python_version = "3.12"
 files = [
-    "src/foundry",
     "src/foundry_cli",
     "models/rfd3/src/rfd3",
     "models/rf3/src/rf3",
     "models/mpnn/src/mpnn",
     "models/rfd3na/src/rfd3na",
+    "models/rfo/src/rfo/_core",
 ]
 ignore_missing_imports = true
 warn_unused_ignores = true
@@ -274,16 +279,22 @@ warn_redundant_casts = true
 disallow_untyped_defs = false
 check_untyped_defs = false
 
-# Require typed definitions throughout the shared Foundry packages.
+# Model-owned infrastructure retains strict type checking.
 [[tool.mypy.overrides]]
 module = [
-    "foundry.*",
+    "rf3._core.*",
+    "rfd3._core.*",
+    "rfd3na._core.*",
+    "rfo._core.*",
+    "rf3.checkpoints",
+    "rfd3.checkpoints",
+    "rfd3na.checkpoints",
     "foundry_cli.*",
 ]
 disallow_untyped_defs = true
 check_untyped_defs = true
 
-# Apply the same requirements to all MPNN modules.
+# All MPNN modules use strict type checking.
 [[tool.mypy.overrides]]
 module = [
     "mpnn.*",
@@ -310,8 +321,11 @@ check_untyped_defs = true
 
 # Testing ----------------------------------------------------------------------------
 [tool.pytest.ini_options]
-# Collect shared and model-specific tests. Each model defines its own exclusions.
-testpaths = ["tests", "models/rf3/tests", "models/rfd3/tests", "models/mpnn/tests", "models/rfd3na/tests"]
+# Infrastructure regression tests live in `tests/`; tool tests live in
+# `models/<MODEL>/tests/`. The pre-existing
+# cluster-coupled per-model suites are kept out of the gate via `collect_ignore` in each
+# model's tests/conftest.py. Add a model's tests dir here once it has CPU-portable tests.
+testpaths = ["tests", "models/rf3/tests", "models/rfd3/tests", "models/mpnn/tests", "models/rfd3na/tests", "models/rfo/tests"]
 addopts = "-ra --strict-markers --strict-config"
 markers = [
     "gpu: requires CUDA or MPS GPU — skipped in CPU CI",
@@ -319,7 +333,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["src/foundry", "src/foundry_cli"]
+source = ["rf3", "rfd3", "rfd3na", "mpnn", "rfo", "foundry_cli"]
 branch = true
 
 [tool.coverage.report]

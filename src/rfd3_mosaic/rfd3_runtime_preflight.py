@@ -89,8 +89,7 @@ def resolve_preflight_pipeline(resolved_training_config=None):
 
     import hydra
     from omegaconf import OmegaConf
-
-    from foundry.inference_engines.base import resolve_inference_transform_config
+    from rfd3._core.inference_engines.base import resolve_inference_transform_config
 
     if resolved_training_config is None:
         config = source_inference_training_config()

@@ -24,7 +24,7 @@ RFdiffusion3 checkpoint.
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
+python -m pip install --require-hashes -r .github/requirements-pip-bootstrap.txt
 # Install a PyTorch build compatible with the local CUDA runtime.
 python -m pip install -e ".[rfd3]"
 ```

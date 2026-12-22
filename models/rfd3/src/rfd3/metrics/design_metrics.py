@@ -4,14 +4,14 @@ from atomworks.ml.utils.token import (
     get_token_starts,
 )
 from beartype.typing import Any
+from rfd3._core.common import exists
+from rfd3._core.metrics.metric import Metric
 from rfd3.metrics.metrics_utils import (
     _flatten_dict,
     get_hotspot_contacts,
     get_ss_metrics_and_rg,
 )
-
-from foundry.common import exists
-from foundry.metrics.metric import Metric
+from scipy.spatial import cKDTree
 
 STANDARD_CACA_DIST = 3.8
 
@@ -59,27 +59,26 @@ def get_clash_metrics(
 
     def get_interresidue_clashes():
         protein_array = atom_array[atom_array.is_protein]
-        resid = protein_array.res_id - protein_array.res_id.min()
         xyz = protein_array.coord
+        # The legacy dense mask assigns 999 to the diagonal of every row.
+        if clash_threshold > 999:
+            return len(xyz), len(xyz)
+        if len(xyz) < 2:
+            return 0, 0
+        # Sparse pair search (i < j, as in the dense triu formulation); the slightly
+        # larger float64 radius keeps every pair the float32 check below can accept
+        pairs = cKDTree(xyz).query_pairs(
+            clash_threshold * (1 + 1e-5), output_type="ndarray"
+        )
+        i, j = pairs.T
+        # Exact strict threshold on float32 distances, as in the dense formulation
+        keep = np.linalg.norm(xyz[i] - xyz[j], axis=-1) < clash_threshold
         chain = protein_array.chain_iid
+        adjacent = np.abs(protein_array.res_id[i] - protein_array.res_id[j]) <= 1
+        keep &= ~((chain[i] == chain[j]) & adjacent)
         backbone = np.isin(protein_array.atom_name, ["N", "CA", "C"])
-        columns = np.arange(len(xyz))[None, :]
-        all_count = backbone_count = 0
-        # Reuse each distance block for both legacy metrics. Keep the exact
-        # norm, sentinel, row-count and physical-chain exclusion semantics;
-        # bounding temporary memory avoids two full N x N x 3 allocations.
-        for start in range(0, len(xyz), 256):
-            end = min(start + 256, len(xyz))
-            dists = np.linalg.norm(xyz[start:end, None] - xyz[None], axis=-1)
-            mask = np.arange(start, end)[:, None] < columns
-            local = (chain[start:end, None] == chain[None, :]) & (
-                np.abs(resid[start:end, None] - resid[None, :]) <= 1
-            )
-            dists[~mask | local] = 999
-            all_count += int((dists.min(axis=-1) < clash_threshold).sum())
-            dists[~(backbone[start:end, None] & backbone[None, :])] = 999
-            backbone_count += int((dists.min(axis=-1) < clash_threshold).sum())
-        return all_count, backbone_count
+        backbone_keep = keep & backbone[i] & backbone[j]
+        return len(np.unique(i[keep])), len(np.unique(i[backbone_keep]))
 
     def get_ligand_clash_metrics():
         if not is_ligand.any():

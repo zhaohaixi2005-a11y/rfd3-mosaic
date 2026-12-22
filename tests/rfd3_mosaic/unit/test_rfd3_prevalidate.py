@@ -238,8 +238,7 @@ class RFD3PrevalidationLogicTestCase(unittest.TestCase):
         self,
     ):
         from omegaconf import OmegaConf
-
-        from foundry.inference_engines.base import resolve_inference_transform_config
+        from rfd3._core.inference_engines.base import resolve_inference_transform_config
 
         config = OmegaConf.create(
             {

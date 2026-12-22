@@ -1439,7 +1439,14 @@ def _compile_atoms(
     compiled_atoms: list[_CompiledAtom] = []
     fragment_ranges: dict[str, dict[str, Any]] = {}
     global_residue_index = 0
-    for fragment in instances.fragments.values():
+    if compact_polymer_paths:
+        # AtomWorks 3 requires monotonically ordered residues within each
+        # chain. Build the atom table and its provenance in the same order.
+        fragment_order = [
+            fragment_id for path in polymer_paths for fragment_id in path
+        ] + non_polymer_ids
+    for fragment_id in fragment_order:
+        fragment = instances.fragments[fragment_id]
         atoms = source_atoms[fragment.source_id]
         coordinates = np.asarray(
             [atom.coordinate for atom in atoms],

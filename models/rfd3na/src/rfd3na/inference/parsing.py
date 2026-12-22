@@ -10,8 +10,7 @@ from pydantic import (
     model_serializer,
     model_validator,
 )
-
-from foundry.utils.components import (
+from rfd3na._core.utils.components import (
     ComponentStr,
     fetch_mask_from_idx,
     get_name_mask,
@@ -96,6 +95,10 @@ class InputSelection(BaseModel):
         return self.mask
 
     def get_tokens(self, aa):
+        if aa is None:
+            if self.data:
+                raise ValueError("Input atoms are required for selected motif tokens")
+            return {}
         _, _, tokens = from_any_(v=self.raw, atom_array=aa)
         return tokens
 

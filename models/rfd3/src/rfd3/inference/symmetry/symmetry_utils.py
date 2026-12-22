@@ -9,6 +9,8 @@ from pydantic import (
     ConfigDict,
     Field,
 )
+from rfd3._core.utils.components import fetch_mask_from_component
+from rfd3._core.utils.ddp import RankedLogger
 from rfd3.inference.symmetry.atom_array import (
     FIXED_ENTITY_ID,
     FIXED_TRANSFORM_ID,
@@ -36,9 +38,6 @@ from rfd3.inference.symmetry.frames import (
     get_symmetry_multiplicity_from_id,
 )
 from rfd3.transforms.conditioning_base import get_motif_features
-
-from foundry.utils.components import fetch_mask_from_component
-from foundry.utils.ddp import RankedLogger
 
 ranked_logger = RankedLogger(__name__, rank_zero_only=True)
 

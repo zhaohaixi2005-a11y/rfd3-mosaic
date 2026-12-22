@@ -1,8 +1,7 @@
 import unittest
 
 import torch
-
-from foundry.utils.alignment import weighted_rigid_align
+from rfd3._core.utils.alignment import weighted_rigid_align
 
 
 class MixedPrecisionAlignmentTestCase(unittest.TestCase):
