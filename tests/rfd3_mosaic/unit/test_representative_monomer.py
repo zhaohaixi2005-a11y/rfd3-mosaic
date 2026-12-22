@@ -749,3 +749,48 @@ class RepresentativeMonomerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_exact_sampler_keeps_attention_flag_local():
+    from rfd3.model.layers.block_utils import create_attention_indices
+
+    class Denoiser(torch.nn.Module):
+        def forward(self, X_noisy_L, f, **kwargs):
+            observed.append(f.get("_mosaic_orbit_attention", False))
+            return {"X_L": X_noisy_L * 0.5}
+
+    with torch.no_grad():
+        for order in (3, 4):
+            f = features(order=order, size=24)
+            coords = torch.randn(
+                1, order * 24, 3, generator=torch.Generator().manual_seed(5)
+            )
+            before = create_attention_indices(f, 48, 1, X_L=coords)
+            for exact in (False, True, False):
+                observed = []
+                settings = (
+                    dict(
+                        symmetry_state_mode="orbit_average",
+                        symmetry_noise_mode="coupled",
+                        preserve_fixed_motif_during_symmetry=True,
+                    )
+                    if exact
+                    else {}
+                )
+                sampler = SampleDiffusionWithSymmetry(
+                    num_timesteps=3, gamma_0=0.6, **settings
+                )
+                sampler.sample_diffusion_like_af3(
+                    f=f,
+                    diffusion_module=Denoiser(),
+                    diffusion_batch_size=1,
+                    coord_atom_lvl_to_be_noised=torch.zeros_like(coords),
+                    initializer_outputs={},
+                    ref_initializer_outputs=None,
+                    f_ref=None,
+                )
+                assert observed == [exact, exact]
+                assert "_mosaic_orbit_attention" not in f
+                assert torch.equal(
+                    create_attention_indices(f, 48, 1, X_L=coords), before
+                )

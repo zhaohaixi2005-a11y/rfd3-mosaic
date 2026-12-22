@@ -11,16 +11,23 @@ import pytest
 from rfd3.engine import RFD3InferenceConfig, RFD3InferenceEngine
 
 
-def test_standard_engine_clears_previous_low_memory_environment(monkeypatch):
-    monkeypatch.setenv("RFD3_LOW_MEMORY_MODE", "1")
-    with patch(
-        "rfd3._core.inference_engines.base.BaseInferenceEngine.__init__",
-        return_value=None,
-    ):
-        RFD3InferenceEngine(**RFD3InferenceConfig(low_memory_mode=False))
-        assert "RFD3_LOW_MEMORY_MODE" not in os.environ
-        RFD3InferenceEngine(**RFD3InferenceConfig(low_memory_mode=True))
-        assert os.environ["RFD3_LOW_MEMORY_MODE"] == "1"
+@pytest.mark.parametrize("launch_value", [None, "0", "1"])
+def test_memory_policy_preserves_launch_environment(
+    tmp_path, monkeypatch, launch_value
+):
+    name = "RFD3_LOW_MEMORY_MODE"
+    if launch_value is None:
+        monkeypatch.delenv(name, raising=False)
+    else:
+        monkeypatch.setenv(name, launch_value)
+    for requested in (False, True, False):
+        engine = RFD3InferenceEngine(
+            **RFD3InferenceConfig(
+                ckpt_path=tmp_path / "test.ckpt", low_memory_mode=requested
+            )
+        )
+        assert engine.low_memory_mode == (requested or launch_value == "1")
+        assert os.getenv(name) == launch_value
 
 
 def test_exact_orbits_use_unpadded_sampler_without_changing_native_defaults():
@@ -213,3 +220,75 @@ def test_success_is_complete_and_commits_exactly_one_output_per_identity(tmp_pat
     assert ledger["status"] == "completed"
     assert ledger["generated_designs"] == ledger["requested_designs"] == 2
     assert all(len(row["result_jsons"]) == 1 for row in ledger["designs"].values())
+
+
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_rerun_preserves_outcomes_and_artifacts(tmp_path, interrupted):
+    failures = {"engine_1": KeyboardInterrupt()} if interrupted else {}
+    first, _ = engine_with_forward(tmp_path, failures)
+    second, calls = engine_with_forward(tmp_path)
+    with patch("rfd3.engine.assemble_distributed_inference_loader_from_json", loader):
+        if interrupted:
+            with pytest.raises(KeyboardInterrupt):
+                first._run_multi(specifications(3))
+        else:
+            first._run_multi(specifications(3))
+        before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+        with pytest.raises(FileExistsError):
+            second._run_multi(specifications(3))
+        assert before == {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+        assert not calls
+
+
+@pytest.mark.parametrize("status", ["failed", "running", "bad_json", "wrong_id"])
+def test_engine_rejects_preexisting_ledger(tmp_path, status):
+    ledger = tmp_path / "design_outcomes.json"
+    previous = {"status": status, "expected_example_ids": ["design_0"]}
+    if status == "wrong_id":
+        previous.update(status="running", expected_example_ids=["other"])
+    data = "{" if status == "bad_json" else json.dumps(previous)
+    ledger.write_text(data)
+    engine, calls = engine_with_forward(tmp_path)
+    with patch("rfd3.engine.assemble_distributed_inference_loader_from_json", loader):
+        with pytest.raises(FileExistsError):
+            engine._run_multi(specifications(1))
+    assert ledger.read_text() == data
+    assert not calls
+
+
+def test_pending_worker_handoff(tmp_path):
+    from rfd3_mosaic.experiment_worker import _initial_outcome_ledger
+    from rfd3_mosaic.sampling_plan import DesignSamplingAssignment
+
+    item = DesignSamplingAssignment(
+        design_index=0,
+        pose_index=0,
+        replicate_index=0,
+        pose_seed=None,
+        diffusion_seed=100,
+    )
+    pending = _initial_outcome_ledger((item,))
+    (tmp_path / "design_outcomes.json").write_text(json.dumps(pending))
+    specs = specifications(1)
+    specs["engine_0"]["extra"]["mosaic_example_id"] = pending["expected_example_ids"][0]
+    specs["engine_0"]["extra"].update(
+        mosaic_pose_index=0, mosaic_pose_seed=None, mosaic_replicate_index=0
+    )
+    engine, calls = engine_with_forward(tmp_path)
+    with patch("rfd3.engine.assemble_distributed_inference_loader_from_json", loader):
+        engine._run_multi(specs)
+    assert calls == ["engine_0"]
+    assert read_ledger(tmp_path)["status"] == "completed"
+
+
+def test_memory_policy_does_not_mutate_environment_on_failure(tmp_path, monkeypatch):
+    monkeypatch.delenv("RFD3_LOW_MEMORY_MODE", raising=False)
+    with pytest.raises(ValueError, match="inference_kernel_backend"):
+        RFD3InferenceEngine(
+            **RFD3InferenceConfig(
+                ckpt_path=tmp_path / "test.ckpt",
+                low_memory_mode=True,
+                inference_kernel_backend="invalid",
+            )
+        )
+    assert "RFD3_LOW_MEMORY_MODE" not in os.environ

@@ -2047,8 +2047,12 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             diffusion_batch_size=D,
             initializer_outputs=initializer_outputs,
         )
+        use_orbit_attention = self._uses_exact_symmetry_orbits and "asym_id" in f
         if mobile_orbit_count or self.enable_hoyeung_rigid_drag:
             f = self._copy_motif_mobility_runtime_features(f)
+        elif use_orbit_attention:
+            # Keep per-sample attention flags private while sharing tensor storage.
+            f = dict(f)
         # Bind after detaching runtime conditioning: accepted pose updates
         # replace motif_pos in this mapping, and the chunked denoiser must
         # consume that same mapping rather than the original input features.
@@ -2994,7 +2998,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     **extra,
                 )
 
-        if self._exact_symmetry_orbit_layout is not None:
+        if use_orbit_attention:
             f["_mosaic_orbit_attention"] = True
         hoyeung_drag = None
         if self.enable_hoyeung_rigid_drag:

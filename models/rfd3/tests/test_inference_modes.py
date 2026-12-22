@@ -105,3 +105,47 @@ def test_output_json_records_resolved_mode_and_path(tmp_path):
     assert settings["execution_path"] == "legacy"
     assert settings["random_stream"] == "legacy_global"
     assert not settings["compile_model"]
+
+
+def test_memory_policy_is_bound_when_each_model_loads(tmp_path, monkeypatch):
+    import os
+
+    from rfd3_batch_fixtures import tiny_model
+
+    key = "RFD3_LOW_MEMORY_MODE"
+    monkeypatch.delenv(key, raising=False)
+
+    def load(engine):
+        engine.trainer = SimpleNamespace(state={"model": tiny_model()})
+
+    monkeypatch.setattr(BaseInferenceEngine, "initialize", load)
+    low = make_engine(tmp_path, low_memory_mode=True, inference_mode="legacy")
+    normal = make_engine(tmp_path, low_memory_mode=False, inference_mode="legacy")
+    low.initialize()
+    normal.initialize()
+    assert low.trainer.state["model"].token_initializer.use_chunked_pll
+    assert not normal.trainer.state["model"].token_initializer.use_chunked_pll
+    assert key not in os.environ
+
+    for engine, expected in ((low, True), (normal, False)):
+        model = engine.trainer.state["model"]
+        assert model.diffusion_module.low_memory_mode is expected
+        attention = [
+            m for m in model.modules() if type(m).__name__ == "LocalAttentionPairBias"
+        ]
+        assert attention and all(m.low_memory_mode is expected for m in attention)
+
+
+def test_orbit_override_records_requested_mode(tmp_path):
+    engine = make_engine(
+        tmp_path,
+        inference_mode="fast",
+        inference_sampler={"symmetry_state_mode": "orbit_average"},
+    )
+    output = dict(predicted_atom_array_stack=[None], prediction_metadata={0: {}})
+    settings = engine._format_model_output({"example_id": "sample"}, output)[
+        0
+    ].metadata["inference_settings"]
+    assert settings["mode"] == "legacy"
+    assert settings["requested_mode"] == "fast"
+    assert settings["override_reason"] == "symmetry_state_mode=orbit_average"

@@ -2,10 +2,32 @@
 
 import importlib.util
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import wraps
 from pathlib import Path
 
 import torch
+
+_loading_low_memory: ContextVar[bool | None] = ContextVar(
+    "rfd3_loading_low_memory", default=None
+)
+
+
+@contextmanager
+def model_memory_policy(enabled: bool):
+    """Bind a memory policy only while constructing the model in this context."""
+    token = _loading_low_memory.set(enabled)
+    try:
+        yield
+    finally:
+        _loading_low_memory.reset(token)
+
+
+def model_low_memory() -> bool:
+    """Standalone modules also support the process-wide launch default."""
+    value = _loading_low_memory.get()
+    return os.environ.get("RFD3_LOW_MEMORY_MODE") == "1" if value is None else value
 
 
 def dynamic_diffusion_batch(compiled):
@@ -35,7 +57,6 @@ def select_kernel_backend(
     """
     if (
         low_memory_mode
-        or os.environ.get("RFD3_LOW_MEMORY_MODE") == "1"
         or device.type != "cuda"
         or importlib.util.find_spec("triton") is None
     ):

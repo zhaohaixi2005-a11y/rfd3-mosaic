@@ -13,7 +13,7 @@ welcome while the project is under active development.
 ## Development setup
 
 ```bash
-git clone --branch hx/rfd3-mosaic-product-core \
+git clone --branch integration/mosaic-foundry-20261222 \
   https://github.com/Khmelinskaia-Lab/foundry.git rfd3-mosaic
 cd rfd3-mosaic
 python -m venv .venv

@@ -35,6 +35,7 @@ from rfd3.inference.input_parsing import (
     DesignInputSpecification,
     ensure_input_is_abspath,
 )
+from rfd3.inference.runtime import model_memory_policy
 from rfd3.model.inference_sampler import SampleDiffusionConfig
 from rfd3.utils.inference import (
     ensure_inference_sampler_matches_design_spec,
@@ -68,6 +69,53 @@ def _mosaic_atomic_json(path: Path, payload: dict) -> None:
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _start_mosaic_ledger(path: Path, ledger: dict, extras: dict) -> None:
+    """Claim the first snapshot, accepting only a matching worker handoff."""
+    # The worker publishes its pending assignments before invoking this engine.
+    # Serialize only the first update. Later engine snapshots have failure_policy
+    # and cannot be mistaken for a new worker request.
+    claim = path.with_name(".mosaic-ledger-claim")
+    claim.mkdir()
+    try:
+        if path.is_symlink():
+            raise FileExistsError(path)
+        if path.exists():
+            try:
+                prior = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError as error:
+                raise FileExistsError(path) from error
+            ids = ledger["expected_example_ids"]
+            fields = (
+                "design_index",
+                "pose_index",
+                "replicate_index",
+                "pose_seed",
+                "diffusion_seed",
+            )
+            pending = {
+                "schema_version": 1,
+                "status": "running",
+                "requested_designs": len(ids),
+                "expected_example_ids": ids,
+                "designs": {
+                    extra["mosaic_example_id"]: {
+                        **{field: extra.get(f"mosaic_{field}") for field in fields},
+                        "example_id": extra["mosaic_example_id"],
+                        "generation_status": "pending",
+                        "result_jsons": [],
+                    }
+                    for extra in extras.values()
+                },
+            }
+            if prior != pending:
+                raise FileExistsError(
+                    f"Refusing to overwrite existing Mosaic ledger: {path}"
+                )
+        _mosaic_atomic_json(path, ledger)
+    finally:
+        claim.rmdir()
 
 
 def _mosaic_fatal_error(error: BaseException) -> bool:
@@ -360,7 +408,11 @@ class RFD3InferenceEngine(BaseInferenceEngine):
             raise ValueError("inference_mode must be fast or legacy")
         # The padded sampler does not execute Mosaic's orbit projections.
         # Route these requests through Foundry's single-example implementation.
-        if exact_orbit_precision:
+        self.requested_inference_mode = inference_mode
+        if exact_orbit_precision and inference_mode != "legacy":
+            ranked_logger.info(
+                "Using legacy inference for symmetry_state_mode=orbit_average (requested fast)."
+            )
             inference_mode = "legacy"
         self.inference_mode = inference_mode
         if inference_mode == "legacy":
@@ -430,13 +482,10 @@ class RFD3InferenceEngine(BaseInferenceEngine):
                 "Virtual atoms will not be cleaned up. Some tools like MPNN may run, but outputs will not be like native structures."
             )
 
-        # Check which example ids already exist in the output directory
-        if low_memory_mode:
-            ranked_logger.info("Low memory mode enabled.")
-            # HACK: Set attribute to the diffusion module
-            os.environ["RFD3_LOW_MEMORY_MODE"] = "1"
-        else:
-            os.environ.pop("RFD3_LOW_MEMORY_MODE", None)
+        # Snapshot the launch default without changing other engines.
+        low_memory_mode = (
+            low_memory_mode or os.environ.get("RFD3_LOW_MEMORY_MODE") == "1"
+        )
 
         self.dense_attention_backend = validate_attention_backend(
             dense_attention_backend
@@ -453,7 +502,7 @@ class RFD3InferenceEngine(BaseInferenceEngine):
         if (
             inference_kernel_backend in {"triton", "triton-transition"}
             or inference_cuda_graph
-        ) and (low_memory_mode or os.environ.get("RFD3_LOW_MEMORY_MODE") == "1"):
+        ) and low_memory_mode:
             raise ValueError(
                 "Accelerated inference requires low_memory_mode=false and "
                 "RFD3_LOW_MEMORY_MODE unset or 0"
@@ -478,7 +527,8 @@ class RFD3InferenceEngine(BaseInferenceEngine):
                 "compile_model=true requires torch.compile to be enabled; "
                 "set TORCH_COMPILE_DISABLE=0 before importing PyTorch"
             )
-        cfg = super().initialize()
+        with model_memory_policy(self.low_memory_mode):
+            cfg = super().initialize()
         if first_initialize and self.inference_num_workers:
             from omegaconf import OmegaConf
 
@@ -664,15 +714,19 @@ class RFD3InferenceEngine(BaseInferenceEngine):
         }
         out_dir = self.out_dir
 
-        def publish():
+        def publish(*, initial=False):
             states = [row["generation_status"] for row in ledger["designs"].values()]
             ledger["requested_designs"] = len(states)
             for state in ("generated", "failed", "not_run", "pending", "running"):
                 ledger[f"{state}_designs"] = states.count(state)
             if out_dir is not None:
-                _mosaic_atomic_json(Path(out_dir) / "design_outcomes.json", ledger)
+                path = Path(out_dir) / "design_outcomes.json"
+                if initial:
+                    _start_mosaic_ledger(path, ledger, extras)
+                else:
+                    _mosaic_atomic_json(path, ledger)
 
-        publish()
+        publish(initial=True)
         outputs, consecutive_failures = {}, 0
         for key, specification in specs.items():
             row = ledger["designs"][extras[key]["mosaic_example_id"]]
@@ -890,6 +944,15 @@ class RFD3InferenceEngine(BaseInferenceEngine):
                 )
                 output_val["prediction_metadata"][idx]["inference_settings"] = {
                     "mode": getattr(self, "inference_mode", "fast"),
+                    **(
+                        {
+                            "requested_mode": self.requested_inference_mode,
+                            "override_reason": "symmetry_state_mode=orbit_average",
+                        }
+                        if getattr(self, "requested_inference_mode", None) == "fast"
+                        and self.inference_mode == "legacy"
+                        else {}
+                    ),
                     "execution_path": execution_path,
                     "random_stream": "example_keyed"
                     if execution_path == "padded"
