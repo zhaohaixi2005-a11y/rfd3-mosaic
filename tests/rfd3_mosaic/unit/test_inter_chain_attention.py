@@ -3,8 +3,8 @@ import unittest
 import torch
 from rfd3.model.layers.block_utils import (
     create_attention_indices,
+    get_mosaic_inter_chain_indices,
     get_sparse_attention_indices,
-    get_sparse_attention_indices_with_inter_chain,
 )
 
 
@@ -32,7 +32,7 @@ class InterChainAttentionTestCase(unittest.TestCase):
     def test_every_query_receives_only_inter_chain_reserved_keys(self):
         chain_id, distances, token_index, base_mask = self._five_chain_case()
 
-        indices = get_sparse_attention_indices_with_inter_chain(
+        indices = get_mosaic_inter_chain_indices(
             token_index,
             distances,
             n_seq_neighbours=1,
@@ -51,6 +51,7 @@ class InterChainAttentionTestCase(unittest.TestCase):
         atom_count = len(chain_id)
         features = {
             "atom_to_token_map": token_index,
+            "_mosaic_orbit_attention": True,
             "asym_id": chain_id,
             "unindexing_pair_mask": torch.zeros(
                 (atom_count, atom_count),
@@ -108,7 +109,7 @@ class BatchedInterChainEquivalenceTests(unittest.TestCase):
         mask[2, 0] = True
         mask[2, 1] = True
         expected = self.reference_reserved(distances, chains, mask, budget)
-        actual = get_sparse_attention_indices_with_inter_chain(
+        actual = get_mosaic_inter_chain_indices(
             tokens, distances, 0, 3, budget, chains, mask
         )
         torch.testing.assert_close(actual[..., -budget:], expected, rtol=0, atol=0)
@@ -129,7 +130,7 @@ class BatchedInterChainEquivalenceTests(unittest.TestCase):
 
     def test_zero_interchain_budget(self):
         chains, distances, tokens, mask = InterChainAttentionTestCase._five_chain_case()
-        actual = get_sparse_attention_indices_with_inter_chain(
+        actual = get_mosaic_inter_chain_indices(
             tokens, distances, 1, 4, 0, chains, mask
         )
         expected = get_sparse_attention_indices(tokens, distances, 1, 4, chains, mask)
@@ -145,12 +146,13 @@ class BatchedInterChainEquivalenceTests(unittest.TestCase):
         xyz = torch.randn(1, 30, 3)
         f = {
             "atom_to_token_map": tokens,
+            "_mosaic_orbit_attention": True,
             "asym_id": chains,
             "unindexing_pair_mask": torch.zeros(30, 30, dtype=torch.bool),
         }
         with patch.object(
             block_utils,
-            "get_sparse_attention_indices_with_inter_chain",
+            "get_mosaic_inter_chain_indices",
             side_effect=AssertionError("C3 entered Dn branch"),
         ):
             actual = create_attention_indices(f, 8, 1, X_L=xyz)

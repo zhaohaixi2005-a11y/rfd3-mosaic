@@ -3,14 +3,12 @@ engine_id: mosaic-rfd3
 
 foundry:
   repository: https://github.com/RosettaCommons/foundry
-  base_commit: 551a90103a51d0bff27e269fe454fdba4aefb274
-  base_commit_basis: merge-base with the tracked production branch when the validated snapshot was frozen
+  base_commit: 9bb95da2defaf4c690d18b5e710d59fb17ae1f1b
+  base_commit_basis: RosettaCommons/foundry production merged into the Mosaic branch
   imported_references:
     - commit: 3b739a2318398f71f5d446cef6bc8d3ca3bd1295
-      mode: reference_change_transplanted
-      note: >-
-        Only the relevant behavior was transferred into the existing Mosaic
-        Foundry checkout; the complete referenced Foundry tree was not installed.
+      mode: merged_upstream
+      note: Native symmetric sampling includes the upstream fused-motif frame fix.
 
 patch_layers:
   - id: compatibility

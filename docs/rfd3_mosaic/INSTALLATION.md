@@ -5,20 +5,26 @@ and inspect a task on CPU without model weights. Generating a backbone also
 requires a CUDA-capable GPU and the RFdiffusion3 checkpoint. The commands
 below use Bash, Git and Python 3.12.
 
+This branch integrates Foundry 1.0. Native RFD3 uses the upstream `fast`
+preset by default. Mosaic jobs with `symmetry_state_mode: orbit_average`
+automatically use Foundry’s unpadded, single-example `legacy` preset so the
+sampler applies the orbit constraints. Both presets use the same Foundry
+installation. Timings from earlier releases apply to those releases only.
+
 ## 1. Get the Mosaic branch
 
 Choose **one** checkout. The laboratory branch includes the CLI, examples
 and input files used in this guide.
 
 ```bash
-git clone --single-branch --branch hx/rfd3-mosaic-product-core \
+git clone --single-branch --branch integration/mosaic-foundry-20261222 \
   https://github.com/Khmelinskaia-Lab/foundry.git rfd3-mosaic
 ```
 
 Alternatively, use the project repository.
 
 ```bash
-git clone --single-branch --branch refactor/product-core-v1 \
+git clone --single-branch --branch integration/mosaic-foundry-20261222 \
   https://github.com/zhaohaixi2005-a11y/rfd3-mosaic.git rfd3-mosaic
 ```
 
@@ -38,8 +44,14 @@ place while using an editable install.
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
+python -m pip install --require-hashes -r .github/requirements-pip-bootstrap.txt
 ```
+
+This branch integrates [Foundry 1.0.0](https://github.com/RosettaCommons/foundry/commit/9bb95da2defaf4c690d18b5e710d59fb17ae1f1b).
+Use a fresh environment when upgrading from AtomWorks 2. Mosaic requires
+PyTorch 2.11 or later and AtomWorks 3.0.2 or later in the 3.0 series.
+The Mosaic distribution includes the Foundry model packages. Installing
+`rc-foundry` alongside it can shadow those modules.
 
 Use the [PyTorch installation selector](https://pytorch.org/get-started/locally/)
 for your operating system and Pip. Choose CPU for preparation only or a CUDA

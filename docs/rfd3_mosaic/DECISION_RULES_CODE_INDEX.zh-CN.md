@@ -179,7 +179,7 @@
 
 | 源码 | 主文档章节 | 公式或判定职责 |
 |---|---|---|
-| [utils/alignment.py](../../src/foundry/utils/alignment.py) | 11.3、20.3 | 加权 Kabsch、反射修正及 autocast/工作精度保护 |
+| [utils/alignment.py](../../models/rfd3/src/rfd3/_core/utils/alignment.py) | 11.3、20.3 | 加权 Kabsch、反射修正及 autocast/工作精度保护 |
 
 ## 维护脚本
 

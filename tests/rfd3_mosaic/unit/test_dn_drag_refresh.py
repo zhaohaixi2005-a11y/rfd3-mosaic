@@ -83,6 +83,7 @@ class DnRefreshTest(unittest.TestCase):
             n = chains * 12
             f = {
                 "atom_to_token_map": torch.arange(n),
+                "_mosaic_orbit_attention": True,
                 "asym_id": torch.arange(chains).repeat_interleave(12),
                 "unindexing_pair_mask": torch.zeros(n, n, dtype=torch.bool),
             }

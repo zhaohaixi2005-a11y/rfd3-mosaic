@@ -1,0 +1,10 @@
+# Hash-pinned pip used to bootstrap CI jobs.
+#
+# The runner's preinstalled pip may still trust the withdrawn emSign root CA,
+# so the upgrade itself is protected by a hash check rather than by TLS alone.
+# Dependabot keeps the version and hash current (see .github/dependabot.yml).
+# Install with:
+#   python -m pip install --no-cache-dir --require-hashes -r .github/requirements-pip-bootstrap.txt
+pip==26.3.1 \
+    --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb \
+    --hash=sha256:ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79

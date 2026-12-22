@@ -14,12 +14,32 @@ from rfd3.engine import RFD3InferenceConfig, RFD3InferenceEngine
 def test_standard_engine_clears_previous_low_memory_environment(monkeypatch):
     monkeypatch.setenv("RFD3_LOW_MEMORY_MODE", "1")
     with patch(
-        "foundry.inference_engines.base.BaseInferenceEngine.__init__", return_value=None
+        "rfd3._core.inference_engines.base.BaseInferenceEngine.__init__",
+        return_value=None,
     ):
         RFD3InferenceEngine(**RFD3InferenceConfig(low_memory_mode=False))
         assert "RFD3_LOW_MEMORY_MODE" not in os.environ
         RFD3InferenceEngine(**RFD3InferenceConfig(low_memory_mode=True))
         assert os.environ["RFD3_LOW_MEMORY_MODE"] == "1"
+
+
+def test_exact_orbits_use_unpadded_sampler_without_changing_native_defaults():
+    with patch(
+        "rfd3._core.inference_engines.base.BaseInferenceEngine.__init__",
+        return_value=None,
+    ):
+        native = RFD3InferenceEngine(**RFD3InferenceConfig())
+        mosaic = RFD3InferenceEngine(
+            **RFD3InferenceConfig(
+                inference_sampler={"symmetry_state_mode": "orbit_average"},
+                inference_batch_size=2,
+            )
+        )
+    assert native.inference_mode == "fast"
+    assert native.compile_model
+    assert mosaic.inference_mode == "legacy"
+    assert mosaic.inference_batch_size == 1
+    assert not mosaic.compile_model
 
 
 def specifications(count=4, *, marked=True):
@@ -40,6 +60,8 @@ def engine_with_forward(tmp_path, failures=None, dump_failures=()):
     failures = failures or {}
     calls = []
     engine = object.__new__(RFD3InferenceEngine)
+    engine.inference_batch_size = 1
+    engine.compile_model = False
     engine.out_dir = tmp_path
     engine.pipeline = object()
     engine.trainer = SimpleNamespace(

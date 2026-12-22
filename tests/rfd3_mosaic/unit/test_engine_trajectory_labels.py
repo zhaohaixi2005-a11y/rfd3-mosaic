@@ -41,7 +41,11 @@ class EngineTrajectoryLabelsTestCase(unittest.TestCase):
             "predicted_atom_array_stack": [atom_array.copy(), atom_array.copy()],
             "prediction_metadata": [{}, {}],
         }
-        engine = SimpleNamespace(
+        engine = object.__new__(RFD3InferenceEngine)
+        engine.__dict__.update(
+            inference_batch_size=1,
+            compile_model=False,
+            compile_cuda_graphs=False,
             dump_trajectories=True,
             align_trajectory_structures=align,
             dump_prediction_metadata_json=False,
