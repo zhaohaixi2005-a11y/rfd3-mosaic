@@ -1,10 +1,10 @@
-import os
 from typing import Any
 
 import hydra
 import torch
 from omegaconf import DictConfig
 from rfd3._core.utils.ddp import RankedLogger
+from rfd3.inference.runtime import model_low_memory
 from rfd3.model import inference_acceleration as accel
 from rfd3.model.cfg_utils import (
     strip_f,
@@ -41,8 +41,7 @@ class RFD3(nn.Module):
         **_: Any,
     ):
         super().__init__()
-        # Check for chunked P_LL mode via environment variable
-        use_chunked_pll = os.environ.get("RFD3_LOW_MEMORY_MODE", None) == "1"
+        use_chunked_pll = model_low_memory()
         ranked_logger.info(f"RFD3 initialized with chunked_pll={use_chunked_pll}")
 
         # Simple constant-feature initializer.

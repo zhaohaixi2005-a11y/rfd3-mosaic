@@ -1,6 +1,5 @@
 import functools
 import logging
-import os
 from contextlib import ExitStack
 
 import torch
@@ -8,6 +7,7 @@ import torch.nn as nn
 from rfd3._core.model.layers.blocks import (
     FourierEmbedding,
 )
+from rfd3.inference.runtime import model_low_memory
 from rfd3.model import inference_acceleration as accel
 from rfd3.model.layers.block_utils import (
     bucketize_scaled_distogram,
@@ -54,6 +54,7 @@ class RFD3DiffusionModule(nn.Module):
         **_,
     ):
         super().__init__()
+        self.low_memory_mode = model_low_memory()
         self.sigma_data = sigma_data
         self.c_atom = c_atom
         self.c_atompair = c_atompair
@@ -440,7 +441,7 @@ class RFD3DiffusionModule(nn.Module):
                 if X_L_self is None
                 else X_L_self[..., f["is_ca"], :]
             ),
-            full=not (os.environ.get("RFD3_LOW_MEMORY_MODE", None) == "1"),
+            full=not self.low_memory_mode,
         )
         # ... Decoder readout
         # Check if using chunked P_LL mode

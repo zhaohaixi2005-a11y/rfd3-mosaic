@@ -15,6 +15,7 @@ from rfd3._core.model.layers.attention import (
 )
 from rfd3._core.training.checkpoint import activation_checkpointing
 from rfd3._core.utils.ddp import RankedLogger
+from rfd3.inference.runtime import model_low_memory
 from rfd3.model import inference_acceleration as accel
 from rfd3.model.layers.block_utils import (
     create_attention_indices,
@@ -207,6 +208,7 @@ class LocalAttentionPairBias(nn.Module):
         self.dense_attention_backend = validate_attention_backend(
             dense_attention_backend
         )
+        self.low_memory_mode = model_low_memory()
         self.c = c_a  # d_model dim same as input features
         self.n_head = n_head
 
@@ -408,7 +410,11 @@ class LocalAttentionPairBias(nn.Module):
                             * g
                         )
                     elif use_dense_sdpa_pairbias(
-                        Q=q, indices=indices, full=full, H=self.n_head
+                        Q=q,
+                        indices=indices,
+                        full=full,
+                        H=self.n_head,
+                        low_memory_mode=self.low_memory_mode,
                     ):
                         # Mathematically equivalent to the sparse path below, but avoids
                         # materializing the (D, L, k, c) gathered K/V tensors. See the
@@ -476,7 +482,7 @@ def _report_attention_path(chosen: str, reason: str, shape: str) -> None:
     )
 
 
-def use_dense_sdpa_pairbias(Q, indices, full, H) -> bool:
+def use_dense_sdpa_pairbias(Q, indices, full, H, *, low_memory_mode=None) -> bool:
     """Decide whether to run the dense-SDPA path instead of the sparse gather path.
 
     Only used at inference (the sparse path is kept for training, where its activation
@@ -497,7 +503,9 @@ def use_dense_sdpa_pairbias(Q, indices, full, H) -> bool:
     if os.environ.get("RFD3_DENSE_SDPA_ATTENTION", "1") != "1":
         _report_attention_path("SPARSE", "disabled via env var", shape)
         return False
-    if os.environ.get("RFD3_LOW_MEMORY_MODE", "0") == "1":
+    if low_memory_mode is None:
+        low_memory_mode = model_low_memory()
+    if low_memory_mode:
         _report_attention_path("SPARSE", "low memory mode", shape)
         return False
     if not Q.is_cuda:
