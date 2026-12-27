@@ -983,6 +983,16 @@ def _symmetry_work_dtype(coordinates):
     return torch.float64 if coordinates.dtype == torch.float64 else torch.float32
 
 
+def symmetry_orbit_roundoff_floor(coordinates: torch.Tensor) -> torch.Tensor:
+    """Device-side numerical floor; callers must also check finite coordinates."""
+
+    work_dtype = _symmetry_work_dtype(coordinates)
+    coordinate_scale = torch.sqrt(
+        torch.mean(torch.square(coordinates.detach().to(dtype=work_dtype)))
+    )
+    return 32.0 * torch.finfo(work_dtype).eps * coordinate_scale.clamp_min(1.0)
+
+
 def symmetry_orbit_tolerance(
     coordinates: torch.Tensor,
     *,
@@ -1002,13 +1012,7 @@ def symmetry_orbit_tolerance(
         raise ValueError("configured_tolerance must be positive")
     if not torch.isfinite(coordinates).all():
         raise ValueError("Cannot derive symmetry tolerance from NaN or Inf")
-    work_dtype = _symmetry_work_dtype(coordinates)
-    coordinate_scale = torch.sqrt(
-        torch.mean(torch.square(coordinates.detach().to(dtype=work_dtype)))
-    )
-    numerical_floor = (
-        32.0 * torch.finfo(work_dtype).eps * max(float(coordinate_scale.item()), 1.0)
-    )
+    numerical_floor = float(symmetry_orbit_roundoff_floor(coordinates).item())
     return max(configured, numerical_floor), numerical_floor
 
 

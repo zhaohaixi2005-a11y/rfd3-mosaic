@@ -1,5 +1,7 @@
+import copy
 from unittest.mock import patch
 
+import pytest
 import torch
 from rfd3.inference.batching import collate_examples
 from rfd3.model.batched_sampler import apply_symmetry, sample
@@ -88,3 +90,26 @@ def test_symmetry_maps_accept_integer_frames():
     torch.testing.assert_close(
         f["symmetry_translation"][0, 2], torch.tensor([7.0, 0.0, 0.0])
     )
+
+
+def test_native_collation_preserves_python_orbit_annotations_without_using_them():
+    ex = symmetric(7, 2)
+    expected = collate_examples([ex])
+    ex["feats"].update(
+        symmetry_id="C2",
+        sym_orbit_slot=torch.tensor([0, 1, 0, 1, -1]),
+        sym_orbit_slot_verified=torch.tensor(True),
+    )
+    original = copy.deepcopy(ex["feats"])
+    actual = collate_examples([ex])
+    assert actual["f"].keys() == expected["f"].keys()
+    for key in actual["f"]:
+        torch.testing.assert_close(actual["f"][key], expected["f"][key], rtol=0, atol=0)
+    torch.testing.assert_close(
+        ex["feats"]["sym_orbit_slot"], original["sym_orbit_slot"]
+    )
+    assert ex["feats"]["symmetry_id"] == original["symmetry_id"]
+    # Do not silently discard unknown or scientifically active conditioning.
+    ex["feats"]["motif_constraint_target_coordinates"] = torch.zeros(5, 3)
+    with pytest.raises(ValueError, match="Unregistered RFD3 features"):
+        collate_examples([ex])

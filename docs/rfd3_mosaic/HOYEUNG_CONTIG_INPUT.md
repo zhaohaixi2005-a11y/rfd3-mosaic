@@ -136,8 +136,12 @@ sampling:
   execution_backend: representative_monomer
   representative_hidden_policy: decoder_dependencies
   low_memory_mode: false
-  cache_static_atom_pair_bias: true
 ```
+
+Compatible C3 drag tasks resolve to padded BF16 and early-stop drag for both
+backends when network/cache options are omitted. An explicit legacy cache keeps
+the legacy network. See [padded inference](PADDED_INFERENCE.md) for the complete
+configuration and supported scope; other symmetry groups retain their defaults.
 
 CPU regression tests cover C3/C4/C5/C6, both sequence orders, other chain names,
 selected subranges, mmCIF label IDs, incomplete backbones, and legacy input

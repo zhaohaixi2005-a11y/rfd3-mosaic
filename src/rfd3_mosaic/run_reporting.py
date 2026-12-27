@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from html import escape
@@ -502,6 +503,84 @@ def _run_design_context(run_directory: Path | None) -> dict[str, Any] | None:
     return {key: value for key, value in context.items() if value is not None}
 
 
+def _inference_profiles(
+    root: Path | None, worker: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Group declared outputs by recorded settings, including incomplete records."""
+    if root is None:
+        return []
+    results = worker.get("result_jsons")
+    if not isinstance(results, list) or not results:
+        results = [worker["result_json"]] if worker.get("result_json") else []
+    fields = (
+        "requested_mode",
+        "mode",
+        "execution_path",
+        "trainer_precision",
+        "network_precision",
+        "geometry_precision",
+        "mosaic_denoiser_backend",
+        "override_reason",
+    )
+    counts: Counter[tuple[str | None, ...]] = Counter()
+    root = root.resolve()
+    for name in results:
+        settings: dict[str, Any] = {}
+        try:
+            if isinstance(name, str) and name.endswith(".json"):
+                path = resolve_run_artifact(root, name, worker).resolve()
+                if path.is_relative_to(root) and path.is_file():
+                    raw = _load_json(path).get("inference_settings")
+                    if isinstance(raw, dict):
+                        settings = raw
+        except (OSError, ValueError, RuntimeError):
+            # Missing or unreadable provenance must not change the run verdict.
+            pass
+        values = tuple(
+            str(value)
+            if type(value) in (str, int) and str(value).isprintable()
+            else None
+            for value in (settings.get(key) for key in fields)
+        )
+        counts[values] += 1
+    return [
+        {
+            **{
+                key: value
+                for key, value in zip(fields, values)
+                if value is not None
+                or key
+                not in {
+                    "network_precision",
+                    "geometry_precision",
+                    "mosaic_denoiser_backend",
+                }
+            },
+            "count": count,
+        }
+        for values, count in counts.most_common()
+    ]
+
+
+def _profile_text(profile: dict[str, Any]) -> str:
+    reason = profile.get("override_reason")
+    return (
+        f"{profile['count']} output(s)  "
+        f"requested={profile.get('requested_mode') or 'unknown'} "
+        f"mode={profile.get('mode') or 'unknown'} "
+        f"path={profile.get('execution_path') or 'unknown'} "
+        f"precision={profile.get('trainer_precision') or 'unknown'}"
+        + (
+            f" network={profile['network_precision']}"
+            f" geometry={profile.get('geometry_precision') or 'unknown'}"
+            f" denoiser={profile.get('mosaic_denoiser_backend') or 'unknown'}"
+            if profile.get("network_precision")
+            else ""
+        )
+        + (f"  override={reason}" if reason else "")
+    )
+
+
 def collect_run_status(
     reference: RunReference,
     *,
@@ -669,6 +748,7 @@ def collect_run_status(
             else None
         ),
         "scheduler": scheduler,
+        "inference_profiles": _inference_profiles(run_directory, worker),
         "design": _run_design_context(run_directory),
         "worker": worker or None,
         "audits": audits,
@@ -745,6 +825,8 @@ def format_status_text(status: dict[str, Any]) -> str:
     ]
     if generated and status["state"] == "completed":
         lines.append("execution:   COMPLETED (raw coordinate output produced)")
+    for profile in status.get("inference_profiles", []):
+        lines.append(f"inference:  {_profile_text(profile)}")
     scheduler = status.get("scheduler") or {}
     if scheduler:
         lines.append(
@@ -1034,6 +1116,10 @@ def render_html_report(
         if design
         else "No frozen design provenance was available."
     )
+    profiles = "".join(
+        f"<li><code>{escape(_profile_text(profile))}</code></li>"
+        for profile in status.get("inference_profiles", [])
+    )
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1081,6 +1167,7 @@ Controller proxy thresholds are engineering settings, not universal designabilit
 screens are reported separately and do not erase generated artifacts.</p>
 <ul>{structure_items}</ul>
 <h2>Execution details</h2>
+<ul>{profiles or "<li>No inference settings recorded.</li>"}</ul>
 <div class="card"><div class="label">Run directory</div><code>{escape(str(status["run_directory"] or "not created"))}</code>
 <div class="label" style="margin-top:14px">Failure</div><div>{escape(str(worker.get("error") or "none"))}</div></div>
 <p class="muted">Generated {escape(status["generated_at"])}; schema {status["schema_version"]}.</p>

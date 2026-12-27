@@ -48,6 +48,13 @@ def gather_nodes(x, indices):
     return torch.gather(x, 2, index).reshape(b, d, *indices.shape[1:], c)
 
 
+def gather_queries(x, queries):
+    """Gather B-specific query rows, retaining D and any trailing dimensions."""
+    shape = (queries.shape[0], 1, queries.shape[1], *((1,) * (x.ndim - 3)))
+    index = queries.reshape(shape).expand(x.shape[0], x.shape[1], -1, *x.shape[3:])
+    return x.gather(2, index)
+
+
 def group_atoms(x, f):
     grouped = gather_nodes(mask_nodes(x, f["atom_valid"]), f["atom_slots"])
     return torch.where(f["slot_valid"][:, None, ..., None], grouped, 0)
@@ -179,10 +186,21 @@ def local_attention(
     full=False,
     gathered=False,
     sdpa=False,
+    query_indices=None,
 ):
     q = mask_nodes(q, valid)
     q = module.ada_ln_1(q, s) if s is not None else module.ln_1(q)
-    q, k, v, g = module.to_q(q), module.to_k(q), module.to_v(q), module.to_g(q)
+    kv = q
+    if query_indices is not None:
+        if not gathered or full or sdpa:
+            raise ValueError("Pruned padded attention requires gathered sparse pairs")
+        q = gather_queries(q, query_indices)
+        s = gather_queries(s, query_indices) if s is not None else None
+        pairs = gather_queries(pairs, query_indices)
+        indices = gather_queries(indices, query_indices)
+        neighbor_valid = gather_queries(neighbor_valid, query_indices)
+        valid = valid.gather(1, query_indices)
+    q, k, v, g = module.to_q(q), module.to_k(kv), module.to_v(kv), module.to_g(q)
     if module.kq_norm:
         q, k = module.ln_q(q), module.ln_k(k)
     b, d, n, c = q.shape
@@ -252,8 +270,38 @@ def transformer_block(
     full=False,
     gathered=False,
     sdpa=False,
+    query_indices=None,
 ):
     q = mask_nodes(q, valid)
+    if query_indices is not None:
+        # Keys/values read every full-assembly pre-block state. Only consumed
+        # output rows enter query projections, attention reductions and FFN.
+        selected_valid = valid.gather(1, query_indices)
+        selected_s = gather_queries(s, query_indices) if s is not None else None
+        selected = gather_queries(q, query_indices) + module.dropout(
+            local_attention(
+                module.attention_pair_bias,
+                q,
+                s,
+                pairs,
+                indices,
+                neighbor_valid,
+                valid,
+                full=full,
+                gathered=gathered,
+                sdpa=sdpa,
+                query_indices=query_indices,
+            )
+        )
+        selected = mask_nodes(selected, selected_valid)
+        update = (
+            module.transition_block(selected, selected_s)
+            if selected_s is not None
+            else module.transition_block(selected)
+        )
+        selected = mask_nodes(selected + update, selected_valid)
+        index = query_indices[:, None, :, None].expand_as(selected)
+        return q.scatter(2, index, selected)
     q = mask_nodes(
         q
         + module.dropout(

@@ -23,7 +23,8 @@ def _attention(
     Valid,
     Gate,
     Out,
-    N: tl.constexpr,
+    NQ: tl.constexpr,
+    NK: tl.constexpr,
     C: tl.constexpr,
     H: tl.constexpr,
     KEYS: tl.constexpr,
@@ -36,15 +37,16 @@ def _attention(
     channel = head * (C // H) + tl.arange(0, E)
     slot = tl.arange(0, KB)
     # Flatten only B,D, after contiguous conversion in the wrapper.
-    base = batch.to(tl.int64) * N
-    offset = (base + row) * KEYS + slot
+    qbase = batch.to(tl.int64) * NQ
+    kbase = batch.to(tl.int64) * NK
+    offset = (qbase + row) * KEYS + slot
     index = tl.load(Idx + offset, slot < KEYS, other=0)
     valid = tl.load(Valid + offset, slot < KEYS, other=0)
-    valid = valid & (slot < KEYS) & (index >= 0) & (index < N)
+    valid = valid & (slot < KEYS) & (index >= 0) & (index < NK)
     cmask = tl.arange(0, E) < C // H
-    q = tl.load(Q + (base + row) * C + channel, cmask, other=0)
+    q = tl.load(Q + (qbase + row) * C + channel, cmask, other=0)
     k = tl.load(
-        K + (base + index[:, None]) * C + channel[None, :],
+        K + (kbase + index[:, None]) * C + channel[None, :],
         valid[:, None] & cmask[None, :],
         other=0,
     )
@@ -63,19 +65,22 @@ def _attention(
     denominator = tl.sum(p, 0)
     p = (p / tl.maximum(denominator, 1.0e-30)).to(score_dtype)
     v = tl.load(
-        V + (base + index[:, None]) * C + channel[None, :],
+        V + (kbase + index[:, None]) * C + channel[None, :],
         valid[:, None] & cmask[None, :],
         other=0,
     )
     weighted = (p[:, None].to(tl.float32) * v.to(tl.float32)).to(weighted_dtype)
     result = tl.sum(weighted.to(tl.float32), 0).to(weighted_dtype)
-    gate = tl.load(Gate + (base + row) * C + channel, cmask, other=0)
+    gate = tl.load(Gate + (qbase + row) * C + channel, cmask, other=0)
     result = result.to(tl.float32) * gate.to(tl.float32)
-    tl.store(Out + (base + row) * C + channel, result, cmask)
+    tl.store(Out + (qbase + row) * C + channel, result, cmask)
 
 
 def attention(q, k, v, bias, indices, neighbor_valid, gate, heads):
     b, d, n, c = q.shape
+    nk = k.shape[2]
+    if k.shape != v.shape or k.shape[:2] != (b, d) or k.shape[-1] != c:
+        raise ValueError("Padded attention key/value batch or channel mismatch")
     keys = indices.shape[-1]
     # Bias and masks can be broadcast or strided independently of the two batch
     # axes. These are O(BDNK), never copies of a dense pair grid.
@@ -96,6 +101,7 @@ def attention(q, k, v, bias, indices, neighbor_valid, gate, heads):
             gate,
             out,
             n,
+            nk,
             c,
             heads,
             keys,

@@ -20,6 +20,7 @@ from rfd3_mosaic.schema import (
 
 EXAMPLES = {
     "random-cn": Path("examples/rfd3_mosaic/hoyeung_contig_cn.yaml"),
+    "default-c3-drag": Path("examples/rfd3_mosaic/default_c3_drag.yaml"),
     "experimental-dn": Path("examples/rfd3_mosaic/experimental_dihedral_seed.yaml"),
     "experimental-dn-decoder": Path(
         "examples/rfd3_mosaic/experimental_dihedral_decoder_drag.yaml"

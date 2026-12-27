@@ -43,4 +43,4 @@ def _padded_attention_fake(q, k, v, bias, indices, neighbor_valid, gate, heads):
     dtype = torch.promote_types(q.dtype, bias.dtype)
     dtype = torch.promote_types(dtype, v.dtype)
     dtype = torch.promote_types(dtype, gate.dtype)
-    return torch.empty_like(v, dtype=dtype, memory_format=torch.contiguous_format)
+    return torch.empty_like(q, dtype=dtype, memory_format=torch.contiguous_format)

@@ -29,7 +29,7 @@ local-smoke:
 
 ## Run the Mosaic CPU unit tests.
 local-test: local-smoke
-	@DEBUG=false TYPE_CHECK=false NAN_CHECK=true CCD_MIRROR_PATH= PDB_MIRROR_PATH= "$(LOCAL_PYTHON)" -m unittest discover -s tests/rfd3_mosaic/unit -p 'test_*.py' -v
+	@DEBUG=false TYPE_CHECK=false NAN_CHECK=true CCD_MIRROR_PATH= PDB_MIRROR_PATH= "$(LOCAL_PYTHON)" -m pytest -q tests/rfd3_mosaic/unit
 
 ## Build the distributable RFD3-Mosaic wheel and source archive.
 mosaic-build:

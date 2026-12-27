@@ -22,6 +22,59 @@ def design(**sampling: object) -> UserDesignSpec:
 
 
 class SamplingPlanTestCase(unittest.TestCase):
+    def test_network_options_survive_the_public_sampling_plan(self) -> None:
+        from rfd3_mosaic.experiment_worker import _network_inference_arguments
+
+        for backend in ("legacy", "padded"):
+            plan = compile_sampling_plan(
+                design(
+                    mosaic_denoiser_backend=backend,
+                    mosaic_network_precision="bf16-mixed",
+                    cache_static_atom_pair_bias=False,
+                    enable_rigid_drag=True,
+                )
+            )
+            self.assertEqual(plan.diffusion.mosaic_denoiser_backend, backend)
+            self.assertEqual(plan.diffusion.mosaic_network_precision, "bf16-mixed")
+            self.assertEqual(
+                _network_inference_arguments(plan.diffusion.model_dump()),
+                [
+                    f"mosaic_denoiser_backend={backend}",
+                    "mosaic_network_precision=bf16-mixed",
+                ],
+            )
+        for invalid in (
+            {"cache_static_atom_pair_bias": True},
+            {"low_memory_mode": True},
+            {"execution_backend": "representative_monomer"},
+            {"scaffold_artifact": "scaffold.json"},
+        ):
+            with self.assertRaisesRegex(ValidationError, "padded denoiser"):
+                design(
+                    **{
+                        "mosaic_denoiser_backend": "padded",
+                        "cache_static_atom_pair_bias": False,
+                        **invalid,
+                    }
+                )
+
+    def test_compact_drag_pooling_reaches_worker_sampler(self) -> None:
+        from rfd3_mosaic.experiment import SAMPLER_PRESETS
+        from rfd3_mosaic.experiment_worker import _sampler_dispatch_overrides
+
+        plan = compile_sampling_plan(
+            design(enable_rigid_drag=True, drag_pair_pooling="affected_tokens")
+        )
+        self.assertEqual(plan.diffusion.drag_pair_pooling, "affected_tokens")
+        settings = plan.diffusion.model_dump()
+        settings["sampler"] = dict(SAMPLER_PRESETS["exact_mosaic"])
+        sampler = _sampler_dispatch_overrides(settings, {})
+        self.assertEqual(sampler["drag_pair_pooling"], "affected_tokens")
+        with self.assertRaisesRegex(ValidationError, "requires enable_rigid_drag"):
+            design(drag_pair_pooling="affected_tokens")
+        with self.assertRaises(ValidationError):
+            design(enable_rigid_drag=True, drag_pair_pooling="unknown")
+
     def test_omitted_initial_pose_preserves_input_coordinates(self) -> None:
         plan = compile_sampling_plan(design(seed=17, timesteps=50))
 

@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from rfd3_mosaic.sampling_defaults import apply_c3_drag_defaults
 from rfd3_mosaic.schema import UserDesignSpec, load_user_design
 from rfd3_mosaic.structure.pdb import read_structure_atoms
 from rfd3_mosaic.structure.selection import select_atoms
@@ -253,6 +254,15 @@ def _scope(design: UserDesignSpec, *, dihedral=False):
             and not sampling["low_memory_mode"]
             and not legacy_mobility
         )
+    # Resolve after pose preparation enables drag, while still distinguishing
+    # user choices from values populated by the schema's historical defaults.
+    requested_sampling = design.sampling.model_dump(
+        mode="json", exclude_unset=True, exclude_none=True
+    )
+    requested_sampling["enable_rigid_drag"] = sampling["enable_rigid_drag"]
+    sampling.update(
+        apply_c3_drag_defaults(requested_sampling, symmetry=payload["symmetry"])
+    )
     if dihedral or sampling["enable_rigid_drag"]:
         if not supported_backend:
             raise ValueError(

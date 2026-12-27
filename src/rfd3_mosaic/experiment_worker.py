@@ -502,6 +502,9 @@ def _sampler_dispatch_overrides(
         **({"num_timesteps": sampling["timesteps"]} if "timesteps" in sampling else {}),
         "symmetry_execution_backend": sampling["execution_backend"],
         **({"enable_hoyeung_rigid_drag": True} if drag else {}),
+        "drag_pair_pooling": sampling.get("drag_pair_pooling", "full"),
+        "drag_schedule": sampling.get("drag_schedule", "constant"),
+        "drag_transport": sampling.get("drag_transport", "none"),
         "representative_hidden_policy": sampling.get(
             "representative_hidden_policy", "independent"
         ),
@@ -579,6 +582,14 @@ def _sampler_inference_arguments(
         + "="
         + ("null" if value is None else str(value))
         for name, value in _sampler_dispatch_overrides(sampling, rfd3_input).items()
+    ]
+
+
+def _network_inference_arguments(sampling: dict[str, Any]) -> list[str]:
+    """Keep network precision separate from the FP32 constraint sampler."""
+    return [
+        f"mosaic_denoiser_backend={sampling.get('mosaic_denoiser_backend', 'legacy')}",
+        f"mosaic_network_precision={sampling.get('mosaic_network_precision', '32-true')}",
     ]
 
 
@@ -989,6 +1000,7 @@ def execute(
         "-m",
         "rfd3.run_inference",
         *_sampler_inference_arguments(sampling, assemblies[0].input_path),
+        *_network_inference_arguments(sampling),
         f"out_dir={run_dir}",
         f"inputs={rfd3_input}",
         f"ckpt_path={resources['checkpoint']}",

@@ -7,6 +7,7 @@ share the same translation to preserve its internal geometry.
 
 from __future__ import annotations
 
+import math
 import random
 
 import torch
@@ -15,7 +16,15 @@ from rfd3.inference.symmetry.constraint_orbit import ConstraintOrbitLayout
 
 class HoyeungRigidDrag:
     def __init__(
-        self, features, target, sym_transforms, *, seed, weight=1.0, random_drag=True
+        self,
+        features,
+        target,
+        sym_transforms,
+        *,
+        seed,
+        weight=1.0,
+        random_drag=True,
+        transport="none",
     ):
         self.base = target.clone()
         self.weight = float(weight)
@@ -74,6 +83,14 @@ class HoyeungRigidDrag:
             raise ValueError(
                 "Interface copies must contain corresponding complete atoms"
             )
+        if transport not in {"none", "sequence_linear"}:
+            raise ValueError("Drag transport must be none or sequence_linear")
+        self.transport_kind = transport
+        self.transport = None
+        if transport == "sequence_linear":
+            from rfd3.inference.symmetry.drag_transport import SequenceDragTransport
+
+            self.transport = SequenceDragTransport(features, self.groups, fixed)
         if {g.transform_id for g in layout.groups} != set(sym_transforms):
             raise ValueError("Interface orbit must cover every symmetry transform")
         self.rotations = torch.stack(
@@ -142,11 +159,13 @@ class HoyeungRigidDrag:
         if int(self.initial_contacts) <= 0:
             raise ValueError("Initial motif contact count is undefined")
 
-    def step(self, coordinates, *, step_num, timesteps):
+    def step(self, coordinates, *, step_num, timesteps, motion_scale=1.0):
         if step_num == 0:
             return coordinates, self.base
         if self.initial_contacts is None or not 0 < step_num < timesteps:
             raise ValueError("Invalid drag lifecycle")
+        if not math.isfinite(motion_scale) or not 0 < motion_scale <= 1:
+            raise ValueError("Active drag motion_scale must be finite and in (0, 1]")
         contact = self.contacts(coordinates)
         if int(contact) <= 0:
             raise ValueError("Current motif contact count is undefined")
@@ -158,6 +177,9 @@ class HoyeungRigidDrag:
             / timesteps
             * self.fraction
         )
+        # Preserve the historical arithmetic exactly for the default schedule.
+        if motion_scale != 1.0:
+            coefficient = coefficient * motion_scale
         centers = torch.stack([coordinates[0, g].mean(0) for g in self.generated_ca])
         motifs = torch.stack([coordinates[0, g].mean(0) for g in self.seed_ca])
         goals = torch.stack([(centers[a] + centers[b]) / 2 for a, b in self.incident])
@@ -176,17 +198,25 @@ class HoyeungRigidDrag:
             ).to(target.dtype)
         candidate = coordinates.clone()
         candidate[:, self.fixed] = target[:, self.fixed]
+        transported = None
+        if self.transport is not None:
+            transported = self.transport.apply(coordinates, candidate, copied)
         self.total = total
         self.steps.append(
             {
                 "step": step_num,
                 "random_multiplier": q,
+                "motion_scale": motion_scale,
                 "contacts": contact.detach(),
                 "coefficient": coefficient.detach(),
                 "master_delta": delta.detach(),
                 "symmetry_formula_max_error_A": error.detach(),
             }
         )
+        if transported is not None:
+            self.steps[-1]["generated_displacement_max_A"] = (
+                torch.linalg.vector_norm(transported, dim=-1).max().detach()
+            )
         return candidate, target
 
     def diagnostics(self, final_coordinates):
@@ -215,6 +245,7 @@ class HoyeungRigidDrag:
             "source_equivalence": "CA formula for matched state; rigid all-atom adaptation, not original atom-slot motion",
             "initial_contacts": int(self.initial_contacts),
             "weight": self.weight,
+            "transport": self.transport_kind,
             "random_drag": self.random_drag,
             "updates": len(rows),
             "steps": rows,

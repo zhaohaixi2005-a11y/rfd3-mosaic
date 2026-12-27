@@ -14,6 +14,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import AliasChoices, Field, field_validator, model_validator
 
+from rfd3_mosaic.sampling_defaults import apply_c3_drag_defaults
 from rfd3_mosaic.schema.specs import (
     CopyRelationSpec,
     FiniteOrbitActionSpec,
@@ -637,6 +638,11 @@ class UserSamplingSpec(StrictModel):
     seed: Annotated[int, Field(ge=0)] = 42
     preset: Literal["exact_mosaic"] = "exact_mosaic"
     low_memory_mode: bool = False
+    mosaic_denoiser_backend: Literal["legacy", "padded"] = "legacy"
+    mosaic_network_precision: Literal["32-true", "bf16-mixed"] = "32-true"
+    drag_pair_pooling: Literal["full", "affected_tokens"] = "full"
+    drag_schedule: Literal["constant", "early_stop", "linear_decay"] = "constant"
+    drag_transport: Literal["none", "sequence_linear"] = "none"
     cache_static_atom_pair_bias: bool = True
     enable_rigid_drag: bool = Field(
         default=False,
@@ -671,6 +677,31 @@ class UserSamplingSpec(StrictModel):
 
     @model_validator(mode="after")
     def reject_ambiguous_pose_declarations(self) -> "UserSamplingSpec":
+        if self.drag_transport != "none" and not self.enable_rigid_drag:
+            raise ValueError("drag_transport requires enable_rigid_drag=true")
+        if self.drag_schedule != "constant" and not self.enable_rigid_drag:
+            raise ValueError(
+                "A nonconstant drag_schedule requires enable_rigid_drag=true"
+            )
+        if self.drag_pair_pooling != "full" and not self.enable_rigid_drag:
+            raise ValueError("affected_tokens pooling requires enable_rigid_drag=true")
+        if self.mosaic_denoiser_backend == "padded" and (
+            self.low_memory_mode
+            or self.scaffold_artifact is not None
+            or not (
+                self.execution_backend == "explicit_all_copy"
+                or (
+                    self.execution_backend == "representative_monomer"
+                    and self.representative_hidden_policy == "decoder_dependencies"
+                )
+            )
+            or self.cache_static_atom_pair_bias
+        ):
+            raise ValueError(
+                "Mosaic padded denoiser requires standard memory, full-noise "
+                "explicit_all_copy or representative_monomer/decoder_dependencies, "
+                "and cache_static_atom_pair_bias=false"
+            )
         if self.enable_rigid_drag and (
             self.low_memory_mode
             or self.scaffold_artifact is not None
@@ -1057,6 +1088,18 @@ class UserDesignSpec(StrictModel):
     sampling: UserSamplingSpec = Field(default_factory=UserSamplingSpec)
     resources: UserResourceSpec = Field(default_factory=UserResourceSpec)
     output: UserOutputSpec | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def select_c3_drag_defaults(cls, value: object) -> object:
+        if not isinstance(value, dict) or not isinstance(value.get("sampling"), dict):
+            return value
+        return {
+            **value,
+            "sampling": apply_c3_drag_defaults(
+                value["sampling"], symmetry=value.get("symmetry")
+            ),
+        }
 
     @model_validator(mode="before")
     @classmethod

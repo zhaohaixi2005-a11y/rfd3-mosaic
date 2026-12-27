@@ -424,6 +424,7 @@ class OnboardingTestCase(unittest.TestCase):
             identifiers,
             {
                 "central-motif",
+                "default-c3-drag",
                 "supplied-interface",
                 "supplied-interface-oligomer",
                 "supplied-interface-decoder",

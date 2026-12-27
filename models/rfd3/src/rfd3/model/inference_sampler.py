@@ -22,6 +22,11 @@ from rfd3.inference.symmetry.constraint_runtime import (
 from rfd3.inference.symmetry.cylindrical_projector import (
     CylindricalCoordinateProjector,
 )
+from rfd3.inference.symmetry.drag_schedule import (
+    DRAG_SCHEDULES,
+    DragSchedule,
+    rigid_drag_scales,
+)
 from rfd3.inference.symmetry.generated_routes import apply_generated_route_guidance
 from rfd3.inference.symmetry.graph_interface_guidance import (
     GraphInterfaceGuidanceConfig,
@@ -68,10 +73,11 @@ from rfd3.inference.symmetry.symmetry_utils import (
     project_symmetry_orbit_average,
     symmetry_orbit_mask_mismatch_count,
     symmetry_orbit_residual,
-    symmetry_orbit_tolerance,
+    symmetry_orbit_roundoff_floor,
 )
 from rfd3.model.cfg_utils import strip_X
 from rfd3.model.layers.blocks import LinearSequenceHead
+from rfd3.model.mosaic_acceleration import network_autocast
 
 logging.basicConfig(level=logging.INFO)
 ranked_logger = RankedLogger(__name__, rank_zero_only=True)
@@ -310,6 +316,9 @@ class SampleDiffusionConfig:
     enable_hoyeung_rigid_drag: bool = False
     incremental_dn_drag: bool = True
     incremental_cn_drag: bool = True
+    drag_pair_pooling: Literal["full", "affected_tokens"] = "full"
+    drag_schedule: DragSchedule = "constant"
+    drag_transport: Literal["none", "sequence_linear"] = "none"
     cache_drag_sequence_neighbours: bool = True
     hoyeung_drag_weight: float = 1.0
     hoyeung_random_drag: bool = True
@@ -359,6 +368,18 @@ class SampleDiffusionConfig:
     n_recycle: int | None = None  # Override model default n_recycle for inference
 
     def __post_init__(self) -> None:
+        if self.drag_schedule not in DRAG_SCHEDULES:
+            raise ValueError(f"drag_schedule must be one of {sorted(DRAG_SCHEDULES)}")
+        if self.drag_schedule != "constant" and not self.enable_hoyeung_rigid_drag:
+            raise ValueError("A nonconstant drag_schedule requires rigid drag")
+        if self.drag_transport not in {"none", "sequence_linear"}:
+            raise ValueError("drag_transport must be none or sequence_linear")
+        if self.drag_transport != "none" and not self.enable_hoyeung_rigid_drag:
+            raise ValueError("drag_transport requires rigid drag")
+        if self.drag_pair_pooling not in {"full", "affected_tokens"}:
+            raise ValueError("drag_pair_pooling must be full or affected_tokens")
+        if self.drag_pair_pooling != "full" and not self.enable_hoyeung_rigid_drag:
+            raise ValueError("affected_tokens pooling requires rigid drag")
         for name in (
             "enable_generated_polymer_continuity_guidance",
             "enable_generated_peptide_geometry_repair",
@@ -476,6 +497,7 @@ class SampleDiffusionWithMotif(SampleDiffusionConfig):
         initializer_outputs,
         ref_initializer_outputs: dict[str, Any] | None,
         f_ref: dict[str, Any] | None,
+        capture_trajectories: bool = True,
     ) -> dict[str, Any]:
         # Motif setup to recenter the motif at every step
         is_motif_atom_with_fixed_coord = f["is_motif_atom_with_fixed_coord"]
@@ -511,6 +533,17 @@ class SampleDiffusionWithMotif(SampleDiffusionConfig):
         t_hats = []
 
         threshold_step = (len(noise_schedule) - 1) * self.fraction_of_steps_to_fix_motif
+        current_times = noise_schedule[1:]
+        cfg_active = torch.ones_like(current_times, dtype=torch.bool)
+        if self.cfg_t_max is not None:
+            cfg_active = current_times > self.cfg_t_max
+        # Resolve Python branches once; retain comparisons and sampling math
+        # on the original device to preserve threshold rounding and RNG order.
+        decisions = (
+            torch.stack((current_times > self.gamma_min, cfg_active), dim=-1)
+            .cpu()
+            .tolist()
+        )
 
         for step_num, (c_t_minus_1, c_t) in enumerate(
             zip(noise_schedule, noise_schedule[1:])
@@ -534,7 +567,7 @@ class SampleDiffusionWithMotif(SampleDiffusionConfig):
                 )
 
             # Update gamma & step scale
-            gamma = self.gamma_0 if c_t > self.gamma_min else 0
+            gamma = self.gamma_0 if decisions[step_num][0] else 0
             step_scale = self.step_scale
 
             # Compute the value of t_hat
@@ -602,9 +635,7 @@ class SampleDiffusionWithMotif(SampleDiffusionConfig):
             ) / t_hat  # gradient of x wrt. t at x_t_hat
             d_t = c_t - t_hat
 
-            if self.use_classifier_free_guidance and (
-                self.cfg_t_max is None or c_t > self.cfg_t_max
-            ):
+            if self.use_classifier_free_guidance and decisions[step_num][1]:
                 # CFG mode requires the reference (unconditional) features and
                 # initializer outputs; RFD3.forward provides both only when CFG is on.
                 assert ref_initializer_outputs is not None
@@ -639,11 +670,9 @@ class SampleDiffusionWithMotif(SampleDiffusionConfig):
                 # apply CFG
                 delta_L = delta_L + (self.cfg_scale - 1) * (delta_L - delta_L_ref)
 
-            if exists(outs.get("sequence_logits_I")):
+            if capture_trajectories and exists(outs.get("sequence_logits_I")):
                 # Compute confidence
-                p = torch.softmax(
-                    outs["sequence_logits_I"], dim=-1
-                ).cpu()  # shape (D, L, 32)
+                p = torch.softmax(outs["sequence_logits_I"], dim=-1)  # shape (D, L, 32)
                 seq_entropy = -torch.sum(
                     p * torch.log(p + 1e-10), dim=-1
                 )  # shape (D, L,)
@@ -653,12 +682,15 @@ class SampleDiffusionWithMotif(SampleDiffusionConfig):
             X_L = X_noisy_L + step_scale * d_t * delta_L
 
             # Append the results to the trajectory (for visualization of the diffusion process)
-            X_noisy_L_scaled = (
-                self.sigma_data * X_noisy_L / torch.sqrt(t_hat**2 + self.sigma_data**2)
-            )  # Save noisy traj as scaled inputs
-            X_noisy_L_traj.append(X_noisy_L_scaled)
-            X_denoised_L_traj.append(X_denoised_L)
-            t_hats.append(t_hat)
+            if capture_trajectories:
+                X_noisy_L_scaled = (
+                    self.sigma_data
+                    * X_noisy_L
+                    / torch.sqrt(t_hat**2 + self.sigma_data**2)
+                )  # Save noisy traj as scaled inputs
+                X_noisy_L_traj.append(X_noisy_L_scaled)
+                X_denoised_L_traj.append(X_denoised_L)
+                t_hats.append(t_hat)
 
         if torch.any(is_motif_atom_with_fixed_coord) and self.allow_realignment:
             # Insert the gt motif at the end
@@ -676,6 +708,11 @@ class SampleDiffusionWithMotif(SampleDiffusionConfig):
                 X_exists_L=is_motif_atom_with_fixed_coord,
             )
 
+        # Match the padded sampler: one transfer, retaining the public CPU list.
+        if sequence_entropy_traj:
+            sequence_entropy_traj = list(
+                torch.stack(sequence_entropy_traj).cpu().unbind()
+            )
         return dict(
             X_L=X_L,  # (D, L, 3)
             X_noisy_L_traj=X_noisy_L_traj,  # list[Tensor[D, L, 3]]
@@ -1501,15 +1538,13 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
     ) -> None:
         if not self._uses_exact_symmetry_orbits:
             return
-        if not torch.isfinite(X_L).all():
-            raise ValueError(f"{label} contains NaN or Inf coordinates")
+        coordinates_finite = torch.isfinite(X_L).all()
         rms, maximum = symmetry_orbit_residual(
             X_L,
             self._symmetry_features(f),
             layout=self._exact_symmetry_orbit_layout,
         )
-        if not (torch.isfinite(rms).all() and torch.isfinite(maximum).all()):
-            raise ValueError(f"{label} produced a non-finite symmetry residual")
+        residual_finite = torch.isfinite(rms).all() & torch.isfinite(maximum).all()
         # A fixed 1e-3 A gate is appropriate once coordinates return to
         # molecular scale, but float32 cannot represent an exactly idempotent
         # rotation round-trip at the initial EDM noise scale (~2560 A).
@@ -1517,19 +1552,30 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         # dtype-relative numerical floor.  This floor vanishes below the
         # configured tolerance as denoising approaches the final structure.
         configured_tolerance = float(self.symmetry_orbit_max_error)
-        tolerance, numerical_floor = symmetry_orbit_tolerance(
-            X_L,
-            configured_tolerance=configured_tolerance,
+        if configured_tolerance <= 0.0:
+            raise ValueError("configured_tolerance must be positive")
+        numerical_floor = symmetry_orbit_roundoff_floor(X_L)
+        tolerance = numerical_floor.clamp_min(configured_tolerance)
+        status = torch.stack(
+            (coordinates_finite, residual_finite, (maximum <= tolerance).all())
         )
-        if torch.any(maximum > tolerance):
-            raise ValueError(
-                f"{label} left the runtime symmetry orbit: "
-                f"maximum residual={float(maximum.max().item()):.6f} A, "
-                f"RMS residual={float(rms.max().item()):.6f} A, "
-                f"tolerance={tolerance:.6f} A "
-                f"(configured={configured_tolerance:.6f} A, "
-                f"roundoff_floor={numerical_floor:.6f} A)"
-            )
+        # The successful path needs one host decision instead of separate
+        # coordinate, residual, tolerance and limit reads. Keep all gates.
+        if bool(status.all()):
+            return
+        coordinates_ok, residual_ok, _ = status.cpu().tolist()
+        if not coordinates_ok:
+            raise ValueError(f"{label} contains NaN or Inf coordinates")
+        if not residual_ok:
+            raise ValueError(f"{label} produced a non-finite symmetry residual")
+        raise ValueError(
+            f"{label} left the runtime symmetry orbit: "
+            f"maximum residual={float(maximum.max().item()):.6f} A, "
+            f"RMS residual={float(rms.max().item()):.6f} A, "
+            f"tolerance={float(tolerance.item()):.6f} A "
+            f"(configured={configured_tolerance:.6f} A, "
+            f"roundoff_floor={float(numerical_floor.item()):.6f} A)"
+        )
 
     def _prepare_static_symmetry_target(
         self,
@@ -1971,6 +2017,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
         initializer_outputs,
         ref_initializer_outputs: dict[str, Any] | None,
         f_ref: dict[str, Any] | None,
+        capture_trajectories: bool = True,
         **_,
     ) -> dict[str, Any]:
         # Motif setup to recenter the motif at every step
@@ -3025,6 +3072,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 seed=torch.initial_seed(),
                 weight=self.hoyeung_drag_weight,
                 random_drag=self.hoyeung_random_drag,
+                transport=self.drag_transport,
             )
             hoyeung_drag.initialize(X_L)
             if self.cache_drag_sequence_neighbours:
@@ -3037,6 +3085,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 feature_initializer.pair_bias_cache = atom_pair_bias_cache
 
         record_feasibility("initial_noisy_state", X_L)
+        drag_scales = rigid_drag_scales(
+            self.drag_schedule, denoising_steps=len(noise_schedule) - 1
+        )
         X_noisy_L_traj = []
         X_denoised_L_traj = []
         sequence_entropy_traj = []
@@ -3047,6 +3098,22 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             int(len(noise_schedule) * self.sym_step_frac), len(noise_schedule) - 1
         )
         gamma_min_sym = noise_schedule[gamma_min_sym_idx]
+        current_times = noise_schedule[1:]
+        decisions = (
+            torch.stack(
+                (current_times > self.gamma_min, current_times > gamma_min_sym), dim=-1
+            )
+            .cpu()
+            .tolist()
+        )
+        observes_feasibility = interface_observation is not None or (
+            feasibility_trace is not None and scaffold_core_topology is not None
+        )
+        noise_times = (
+            current_times.cpu().tolist()
+            if (observes_feasibility or reference_scaffold_active)
+            else []
+        )
 
         ranked_logger.info(f"gamma_min_sym: {gamma_min_sym}")
         ranked_logger.info(f"gamma_min: {self.gamma_min}")
@@ -3057,13 +3124,16 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             assert not torch.is_grad_enabled(), "Computation graph should not be active"
             assert not X_L.requires_grad, "X_L should not require gradients"
 
-            if hoyeung_drag is not None and step_num > 0:
+            if hoyeung_drag is not None and drag_scales[step_num] > 0:
                 if constraint_runtime is None:
                     raise RuntimeError(
                         "Rigid drag requires an active constraint runtime"
                     )
                 candidate, target = hoyeung_drag.step(
-                    X_L, step_num=step_num, timesteps=self.num_timesteps
+                    X_L,
+                    step_num=step_num,
+                    timesteps=self.num_timesteps,
+                    motion_scale=drag_scales[step_num],
                 )
                 self._synchronize_mobile_motif_conditioning(
                     f, target, is_motif_atom_with_fixed_coord
@@ -3081,7 +3151,11 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 ):
                     atom_pair_bias_cache.entries.clear()
                     hoyeung_drag.cache_invalidations += 1
-                initializer_outputs = feature_initializer(f)
+                with network_autocast(
+                    getattr(diffusion_module, "mosaic_network_precision", None),
+                    X_L.device,
+                ):
+                    initializer_outputs = feature_initializer(f)
                 hoyeung_drag.conditioning_refreshes += 1
 
             # Apply a random rotation and translation to the structure
@@ -3093,7 +3167,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 )
 
             # Update gamma & step scale
-            gamma = self.gamma_0 if c_t > self.gamma_min else 0
+            gamma = self.gamma_0 if decisions[step_num][0] else 0
             step_scale = self.step_scale
 
             # Compute the value of t_hat
@@ -3149,7 +3223,11 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                         f,
                         label=f"Partial cylindrical conditional observations at step {step_num}",
                     )
-                    initializer_outputs = feature_initializer(denoiser_f)
+                    with network_autocast(
+                        getattr(diffusion_module, "mosaic_network_precision", None),
+                        X_L.device,
+                    ):
+                        initializer_outputs = feature_initializer(denoiser_f)
 
             # Denoise either the complete assembly or the bounded local view.
             denoiser_X_noisy_L = X_noisy_L
@@ -3231,7 +3309,7 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     total_steps=len(noise_schedule) - 1,
                 )
                 fixed_target = constraint_runtime.fixed_target
-            elif "X_L" in outs and c_t > gamma_min_sym:
+            elif "X_L" in outs and decisions[step_num][1]:
                 outs["X_L"] = self._apply_symmetry_preserving_fixed_motif(
                     outs["X_L"],
                     f,
@@ -3422,11 +3500,9 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
 
             # NOTE: no classifier-free guidance for symmetry
 
-            if exists(outs.get("sequence_logits_I")):
+            if capture_trajectories and exists(outs.get("sequence_logits_I")):
                 # Compute confidence
-                p = torch.softmax(
-                    outs["sequence_logits_I"], dim=-1
-                ).cpu()  # shape (D, L, 32)
+                p = torch.softmax(outs["sequence_logits_I"], dim=-1)  # shape (D, L, 32)
                 seq_entropy = -torch.sum(
                     p * torch.log(p + 1e-10), dim=-1
                 )  # shape (D, L,)
@@ -3450,16 +3526,22 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                     is_motif_atom_with_fixed_coord,
                     X_noisy_L,
                 )
-            record_feasibility("post_euler_state", X_L, step_num, noise_time=float(c_t))
-            if reference_scaffold_active and float(c_t) == 0.0:
+            if observes_feasibility:
+                record_feasibility(
+                    "post_euler_state", X_L, step_num, noise_time=noise_times[step_num]
+                )
+            if reference_scaffold_active and noise_times[step_num] == 0.0:
                 X_L = enforce_scaffold_feasibility("noise_zero_euler", X_L, step_num)
             # Append the results to the trajectory (for visualization of the diffusion process)
-            X_noisy_L_scaled = (
-                self.sigma_data * X_noisy_L / torch.sqrt(t_hat**2 + self.sigma_data**2)
-            )  # Save noisy traj as scaled inputs
-            X_noisy_L_traj.append(X_noisy_L_scaled)
-            X_denoised_L_traj.append(X_denoised_L)
-            t_hats.append(t_hat)
+            if capture_trajectories:
+                X_noisy_L_scaled = (
+                    self.sigma_data
+                    * X_noisy_L
+                    / torch.sqrt(t_hat**2 + self.sigma_data**2)
+                )  # Save noisy traj as scaled inputs
+                X_noisy_L_traj.append(X_noisy_L_scaled)
+                X_denoised_L_traj.append(X_denoised_L)
+                t_hats.append(t_hat)
 
         record_feasibility("final_euler_state", X_L, step_num)
 
@@ -3637,6 +3719,10 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
                 scaffold_core_guidance_config,
             )
 
+        if sequence_entropy_traj:
+            sequence_entropy_traj = list(
+                torch.stack(sequence_entropy_traj).cpu().unbind()
+            )
         result = dict(
             X_L=X_L,  # (D, L, 3)
             X_noisy_L_traj=X_noisy_L_traj,  # list[Tensor[D, L, 3]]
@@ -3650,8 +3736,23 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             result["representative_monomer_diagnostics"] = (
                 representative_context.diagnostics()
             )
+            padded_pruning = getattr(
+                diffusion_module, "padded_pruning_diagnostics", None
+            )
+            if padded_pruning is not None:
+                result["representative_monomer_diagnostics"]["padded_pruning"] = (
+                    padded_pruning
+                )
         if hoyeung_drag is not None:
             result["hoyeung_drag_diagnostics"] = hoyeung_drag.diagnostics(X_L)
+            active_steps = [i for i, scale in enumerate(drag_scales) if scale > 0]
+            result["hoyeung_drag_diagnostics"]["schedule"] = {
+                "kind": self.drag_schedule,
+                "opportunities": len(drag_scales) - 1,
+                "scheduled_updates": len(active_steps),
+                "nominal_scale_sum": sum(drag_scales),
+                "last_active_step": active_steps[-1] if active_steps else None,
+            }
             if self.cache_drag_sequence_neighbours:
                 cache = f["_sequence_neighbour_cache"]
                 result["hoyeung_drag_diagnostics"].update(
@@ -3660,6 +3761,10 @@ class SampleDiffusionWithSymmetry(SampleDiffusionWithMotif):
             result["hoyeung_drag_diagnostics"]["incremental_refreshes"] = getattr(
                 feature_initializer, "refreshes", 0
             )
+            if isinstance(feature_initializer, DnDragRefresh):
+                result["hoyeung_drag_diagnostics"]["pair_pooling"] = (
+                    feature_initializer.diagnostics()
+                )
         result["static_atom_pair_bias_cache_diagnostics"] = {
             "requested": bool(self.cache_static_atom_pair_bias),
             "legacy_policy_requested": legacy_pair_cache,

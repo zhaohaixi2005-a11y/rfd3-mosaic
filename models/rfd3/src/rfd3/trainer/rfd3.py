@@ -147,6 +147,7 @@ class AADesignTrainer(FabricTrainer):
         """Assemble and validate the network inputs."""
         assert_same_shape(example["coord_atom_lvl_to_be_noised"], example["noise"])
         network_input = {
+            "capture_trajectories": example.get("capture_trajectories", True),
             "X_noisy_L": example["coord_atom_lvl_to_be_noised"] + example["noise"],
             "t": example["t"],
             "f": {

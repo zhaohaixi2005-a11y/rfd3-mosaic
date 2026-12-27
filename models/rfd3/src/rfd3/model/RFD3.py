@@ -12,6 +12,7 @@ from rfd3.model.cfg_utils import (
 from rfd3.model.inference_sampler import ConditionalDiffusionSampler
 from rfd3.model.layers.drag_refresh import DnDragRefresh
 from rfd3.model.layers.encoders import TokenInitializer
+from rfd3.model.mosaic_acceleration import MosaicDenoiser, network_autocast
 from torch import nn
 
 ranked_logger = RankedLogger(__name__, rank_zero_only=True)
@@ -164,8 +165,35 @@ class RFD3(nn.Module):
             )
             and DnDragRefresh.supported(self.token_initializer)
         ):
-            initializer = DnDragRefresh(self.token_initializer)
-        initializer_outputs = initializer(network_f)
+            initializer = DnDragRefresh(
+                self.token_initializer,
+                pool_mode=self.inference_sampler.sampler.drag_pair_pooling,
+            )
+        if (
+            not self.training
+            and getattr(self.inference_sampler.sampler, "drag_pair_pooling", "full")
+            != "full"
+            and not isinstance(initializer, DnDragRefresh)
+        ):
+            raise ValueError(
+                "affected_tokens pooling requires the incremental Cn/Dn initializer"
+            )
+        precision = (
+            getattr(self, "mosaic_network_precision", None)
+            if not self.training
+            else None
+        )
+        denoiser = self.diffusion_module
+        if precision is not None:
+            denoiser = MosaicDenoiser(
+                self.diffusion_module,
+                network_f,
+                coord_atom_lvl_to_be_noised,
+                backend=getattr(self, "mosaic_denoiser_backend", "legacy"),
+                precision=precision,
+            )
+        with network_autocast(precision, network_f["ref_pos"].device):
+            initializer_outputs = initializer(network_f)
 
         if self.training:
             # Single denoising step
@@ -181,7 +209,8 @@ class RFD3(nn.Module):
             assert coord_atom_lvl_to_be_noised is not None
             if self.use_classifier_free_guidance:
                 f_ref = strip_f(network_f, self.cfg_features)
-                ref_initializer_outputs = self.token_initializer(f_ref)
+                with network_autocast(precision, network_f["ref_pos"].device):
+                    ref_initializer_outputs = self.token_initializer(f_ref)
             else:
                 f_ref = None
                 ref_initializer_outputs = None
@@ -203,17 +232,26 @@ class RFD3(nn.Module):
             constants = [initializer_outputs.get("P_LL")]
             if ref_initializer_outputs is not None:
                 constants.append(ref_initializer_outputs.get("P_LL"))
-            with accel.rollout_cache(
-                accel.enabled(self.diffusion_module, coord_atom_lvl_to_be_noised)
-                or getattr(self.diffusion_module, "inference_cuda_graph", False),
-                constants=[] if "feature_initializer" in local_kwargs else constants,
+            with (
+                network_autocast(
+                    "32-true" if precision is not None else None,
+                    coord_atom_lvl_to_be_noised.device,
+                ),
+                accel.rollout_cache(
+                    accel.enabled(self.diffusion_module, coord_atom_lvl_to_be_noised)
+                    or getattr(self.diffusion_module, "inference_cuda_graph", False),
+                    constants=[]
+                    if "feature_initializer" in local_kwargs
+                    else constants,
+                ),
             ):
                 return self.inference_sampler.sample_diffusion_like_af3(
                     f=full_f,
                     f_ref=f_ref,  # for cfg
-                    diffusion_module=self.diffusion_module,
+                    diffusion_module=denoiser,
                     diffusion_batch_size=coord_atom_lvl_to_be_noised.shape[0],
                     coord_atom_lvl_to_be_noised=coord_atom_lvl_to_be_noised,
+                    capture_trajectories=input.get("capture_trajectories", True),
                     # Forwarded as **kwargs:
                     initializer_outputs=initializer_outputs,
                     ref_initializer_outputs=ref_initializer_outputs,  # for cfg

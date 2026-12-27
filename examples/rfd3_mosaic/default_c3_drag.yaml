@@ -1,0 +1,42 @@
+schema_version: 1
+name: default-c3-drag
+input: lhd101_c3/inputs/7mwr_interface.pdb
+symmetry: C3
+task: preserve_supplied_geometry
+
+generation:
+  - kind: between
+    from_selector: B211-241
+    to_selector: A165-194
+    orbit_offset: nearest_adjacent
+    length: {minimum: 70, maximum: 100}
+
+constraints:
+  - kind: fixed_xyz
+    selector: A165-194
+    coupling_group: supplied_interface
+  - kind: fixed_xyz
+    selector: B211-241
+    coupling_group: supplied_interface
+
+sampling:
+  timesteps: 50
+  seed: 42
+  enable_rigid_drag: true
+  # Explicit values make this selected default reproducible in future versions.
+  mosaic_denoiser_backend: padded
+  mosaic_network_precision: bf16-mixed
+  execution_backend: explicit_all_copy
+  low_memory_mode: false
+  cache_static_atom_pair_bias: false
+  drag_schedule: early_stop
+  drag_pair_pooling: full
+  drag_transport: none
+  dump_trajectories: false
+
+resources:
+  profile: local
+
+output:
+  root: ./runs
+  campaign: default-c3-drag

@@ -1051,8 +1051,16 @@ def _print_execution_plan(plan: dict, *, output_format: str) -> None:
     print("replicates/pose: " f"{sampling['replicates_per_pose']} requested")
     print(f"preset:     {sampling['preset']}")
     print(f"backend:    {sampling['execution_backend']}")
+    print(
+        f"network:    {sampling.get('mosaic_denoiser_backend', 'legacy')} / "
+        f"{sampling.get('mosaic_network_precision', '32-true')}"
+    )
     if sampling.get("enable_rigid_drag"):
-        print("Rigid drag enabled. Conditioning refreshes on every move.")
+        print(
+            f"Rigid drag: {sampling.get('drag_schedule', 'constant')}; "
+            f"pooling={sampling.get('drag_pair_pooling', 'full')}; "
+            f"transport={sampling.get('drag_transport', 'none')}."
+        )
     print(f"memory:     {'low-memory' if sampling['low_memory_mode'] else 'standard'}")
     cache_enabled = (
         sampling.get("cache_static_atom_pair_bias", False)
@@ -1608,7 +1616,15 @@ def _print_public_design_summary(
         f"memory:     {'low-memory' if design.sampling.low_memory_mode else 'standard'}"
     )
     if design.sampling.enable_rigid_drag:
-        print("Rigid drag enabled. Conditioning refreshes on every move.")
+        print(
+            f"network:    {design.sampling.mosaic_denoiser_backend} / "
+            f"{design.sampling.mosaic_network_precision}"
+        )
+        print(
+            f"Rigid drag: {design.sampling.drag_schedule}; "
+            f"pooling={design.sampling.drag_pair_pooling}; "
+            f"transport={design.sampling.drag_transport}."
+        )
     cache_enabled = (
         design.sampling.cache_static_atom_pair_bias
         and not design.sampling.low_memory_mode

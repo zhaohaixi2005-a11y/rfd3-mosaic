@@ -41,6 +41,7 @@ rfd3-mosaic plan design.yaml
 
 | Copy ID | Input | Purpose |
 | --- | --- | --- |
+| `default-c3-drag` | [Padded BF16 with early-stop drag](default_c3_drag.yaml) | Use the selected C3 drag protocol |
 | `supplied-interface` | [Full-copy](simple_interface_seed.yaml) | Preserve a supplied interface |
 | `supplied-interface-decoder` | [Decoder pruning](simple_interface_seed_decoder_cached.yaml) | Use the same interface with the pruned decoder |
 | `central-motif` | [Central motif](simple_central_motif.yaml) | Preserve a motif with terminal extensions |

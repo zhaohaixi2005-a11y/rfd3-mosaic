@@ -258,6 +258,58 @@ class ExperimentConfigTestCase(unittest.TestCase):
         )
         return path
 
+    def test_resolves_and_freezes_default_c3_drag_options(self) -> None:
+        from rfd3_mosaic.sampling_defaults import C3_DRAG_DEFAULTS
+
+        repository = Path(__file__).resolve().parents[3]
+        config = self._write_experiment(
+            {
+                "schema_version": 1,
+                "name": "default-c3-drag",
+                "topology": {
+                    "kind": "interface_seed",
+                    "config": str(
+                        repository
+                        / "configs/rfd3_mosaic/single_interface/lhd101_c3.yaml"
+                    ),
+                    "pose_seed": 0,
+                },
+                "sampling": {"enable_rigid_drag": True},
+                "resources": {"profile": self.profile.name},
+                "output": {"root": "runs", "campaign": "test"},
+            }
+        )
+        payload = yaml.safe_load(config.read_text())
+        for backend, policy in (
+            ("explicit_all_copy", "independent"),
+            ("representative_monomer", "decoder_dependencies"),
+        ):
+            with self.subTest(backend=backend):
+                payload["sampling"].update(
+                    execution_backend=backend, representative_hidden_policy=policy
+                )
+                config = self._write_experiment(payload)
+                resolved = resolve_experiment(config)
+                plan = build_execution_plan(resolved)["sampling"]
+                self.assertEqual(plan["execution_backend"], backend)
+                self.assertEqual(plan["representative_hidden_policy"], policy)
+                for name, value in C3_DRAG_DEFAULTS.items():
+                    self.assertEqual(plan[name], value)
+                script = render_submission(
+                    resolved, output_directory=self.root / backend
+                )
+                frozen = yaml.safe_load(
+                    (script.parent / "resolved_config.yaml").read_text()
+                )
+                for name, value in C3_DRAG_DEFAULTS.items():
+                    self.assertEqual(frozen["sampling"][name], value)
+
+        payload["sampling"].update(
+            **C3_DRAG_DEFAULTS, representative_hidden_policy="independent"
+        )
+        with self.assertRaisesRegex(ValueError, "decoder_dependencies"):
+            resolve_experiment(self._write_experiment(payload))
+
     def test_resolves_central_motif_exact_preset(self) -> None:
         config = self._write_experiment(
             {
@@ -277,6 +329,21 @@ class ExperimentConfigTestCase(unittest.TestCase):
         )
 
         resolved = resolve_experiment(config)
+
+        accelerated_payload = yaml.safe_load(config.read_text())
+        accelerated_payload["sampling"].update(
+            mosaic_denoiser_backend="padded",
+            mosaic_network_precision="bf16-mixed",
+            cache_static_atom_pair_bias=False,
+        )
+        accelerated = config.with_name("accelerated.yaml")
+        accelerated.write_text(yaml.safe_dump(accelerated_payload))
+        settings = build_execution_plan(resolve_experiment(accelerated))["sampling"]
+        self.assertEqual(settings["mosaic_denoiser_backend"], "padded")
+        self.assertEqual(settings["mosaic_network_precision"], "bf16-mixed")
+        self.assertFalse(settings["cache_static_atom_pair_bias"])
+        with self.assertRaisesRegex(ValueError, "padded denoiser"):
+            resolve_experiment(accelerated, low_memory_override=True)
 
         self.assertEqual(resolved.payload["topology"]["kind"], "central_motif")
         self.assertEqual(resolved.payload["sampling"]["preset"], "exact_mosaic")

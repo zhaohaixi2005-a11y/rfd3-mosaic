@@ -28,6 +28,10 @@ from rfd3_mosaic.provenance.software import (
 )
 from rfd3_mosaic.provenance.source_snapshot import create_source_snapshot
 from rfd3_mosaic.run_layout import dated_experiment_root, utc_run_day
+from rfd3_mosaic.sampling_defaults import (
+    apply_c3_drag_defaults,
+    interface_seed_symmetry,
+)
 from rfd3_mosaic.sampling_plan import (
     compile_sampling_plan,
     design_sampling_assignments,
@@ -539,6 +543,11 @@ def build_execution_plan(experiment: ResolvedExperiment) -> dict[str, Any]:
             "seed": sampling["seed"],
             "seed_role": "rfd3_diffusion_rng",
             "execution_backend": sampling["execution_backend"],
+            "mosaic_denoiser_backend": sampling["mosaic_denoiser_backend"],
+            "mosaic_network_precision": sampling["mosaic_network_precision"],
+            "drag_pair_pooling": sampling["drag_pair_pooling"],
+            "drag_schedule": sampling["drag_schedule"],
+            "drag_transport": sampling["drag_transport"],
             "representative_hidden_policy": sampling["representative_hidden_policy"],
             "cache_static_atom_pair_bias": sampling["cache_static_atom_pair_bias"],
             "enable_rigid_drag": sampling.get("enable_rigid_drag", False),
@@ -719,6 +728,17 @@ def resolve_experiment(
         sampling["enable_rigid_drag"] = sampling.pop("enable_hoyeung_rigid_drag")
     if low_memory_override is not None:
         sampling = {**sampling, "low_memory_mode": low_memory_override}
+    if sampling.get("enable_rigid_drag") is True and kind in {
+        "interface_seed",
+        "user_design",
+    }:
+        topology_payload = _load_yaml(Path(resolved_topology["config"]))
+        symmetry = (
+            interface_seed_symmetry(topology_payload)
+            if kind == "interface_seed"
+            else topology_payload.get("symmetry")
+        )
+        sampling = apply_c3_drag_defaults(sampling, symmetry=symmetry)
     _reject_unknown(
         sampling,
         {
@@ -728,6 +748,11 @@ def resolve_experiment(
             "replicates_per_pose",
             "seed",
             "low_memory_mode",
+            "mosaic_denoiser_backend",
+            "mosaic_network_precision",
+            "drag_pair_pooling",
+            "drag_schedule",
+            "drag_transport",
             "cache_static_atom_pair_bias",
             "enable_rigid_drag",
             "representative_hidden_policy",
@@ -743,6 +768,47 @@ def resolve_experiment(
     preset = str(sampling.get("preset", "exact_mosaic"))
     if preset not in SAMPLER_PRESETS:
         raise ValueError("sampling.preset must be one of " f"{sorted(SAMPLER_PRESETS)}")
+    denoiser = str(sampling.get("mosaic_denoiser_backend", "legacy"))
+    network_precision = str(sampling.get("mosaic_network_precision", "32-true"))
+    drag_pair_pooling = str(sampling.get("drag_pair_pooling", "full"))
+    drag_schedule = str(sampling.get("drag_schedule", "constant"))
+    drag_transport = str(sampling.get("drag_transport", "none"))
+    if drag_transport not in {"none", "sequence_linear"}:
+        raise ValueError("sampling.drag_transport must be none or sequence_linear")
+    if drag_schedule not in {"constant", "early_stop", "linear_decay"}:
+        raise ValueError(
+            "sampling.drag_schedule must be constant, early_stop or linear_decay"
+        )
+    if drag_pair_pooling not in {"full", "affected_tokens"}:
+        raise ValueError("sampling.drag_pair_pooling must be full or affected_tokens")
+    if denoiser not in {"legacy", "padded"}:
+        raise ValueError("sampling.mosaic_denoiser_backend must be legacy or padded")
+    if network_precision not in {"32-true", "bf16-mixed"}:
+        raise ValueError(
+            "sampling.mosaic_network_precision must be 32-true or bf16-mixed"
+        )
+    if preset != "exact_mosaic" and (
+        denoiser != "legacy" or network_precision != "32-true"
+    ):
+        raise ValueError("Mosaic network options require sampling.preset=exact_mosaic")
+    if denoiser == "padded" and (
+        sampling.get("low_memory_mode", False)
+        or not (
+            sampling.get("execution_backend", "explicit_all_copy")
+            == "explicit_all_copy"
+            or (
+                sampling.get("execution_backend") == "representative_monomer"
+                and sampling.get("representative_hidden_policy")
+                == "decoder_dependencies"
+            )
+        )
+        or sampling.get("cache_static_atom_pair_bias", True)
+    ):
+        raise ValueError(
+            "Mosaic padded denoiser requires standard memory, explicit_all_copy "
+            "or representative_monomer/decoder_dependencies, "
+            "and cache_static_atom_pair_bias=false"
+        )
     timesteps = _positive_integer(sampling.get("timesteps", 50), "sampling.timesteps")
     if not 2 <= timesteps <= 200:
         raise ValueError("sampling.timesteps must be between 2 and 200")
@@ -775,6 +841,12 @@ def resolve_experiment(
         sampling.get("enable_rigid_drag", False),
         "sampling.enable_rigid_drag",
     )
+    if drag_pair_pooling != "full" and not drag:
+        raise ValueError("affected_tokens pooling requires enable_rigid_drag=true")
+    if drag_schedule != "constant" and not drag:
+        raise ValueError("A nonconstant drag_schedule requires enable_rigid_drag=true")
+    if drag_transport != "none" and not drag:
+        raise ValueError("drag_transport requires enable_rigid_drag=true")
     if drag and (
         preset != "exact_mosaic"
         or sampling.get("low_memory_mode", False)
@@ -784,6 +856,11 @@ def resolve_experiment(
             "Ho-Yeung drag requires exact Mosaic in standard memory with full-copy or decoder inference"
         )
     resolved_sampling = {
+        "mosaic_denoiser_backend": denoiser,
+        "mosaic_network_precision": network_precision,
+        "drag_pair_pooling": drag_pair_pooling,
+        "drag_schedule": drag_schedule,
+        "drag_transport": drag_transport,
         "enable_rigid_drag": drag,
         "preset": preset,
         "timesteps": timesteps,

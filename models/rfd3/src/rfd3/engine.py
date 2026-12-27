@@ -245,6 +245,8 @@ def _restore_inference_geometry_precision(
 @dataclass(kw_only=True)
 class RFD3InferenceConfig:
     inference_mode: str = "fast"
+    mosaic_denoiser_backend: str = "legacy"
+    mosaic_network_precision: str = "32-true"
     ckpt_path: str | Path = (
         "rfd3"  # Defaults to foundry installation upon instantiation
     )
@@ -387,6 +389,8 @@ class RFD3InferenceEngine(BaseInferenceEngine):
         align_trajectory_structures: bool,
         low_memory_mode: bool,
         inference_mode: str = "fast",
+        mosaic_denoiser_backend: str = "legacy",
+        mosaic_network_precision: str = "32-true",
         compile_model: bool = True,
         compile_cuda_graphs: bool = True,
         compile_cache_dir: str | None = None,
@@ -404,12 +408,61 @@ class RFD3InferenceEngine(BaseInferenceEngine):
         **kwargs,
     ):
         exact_orbit_precision = _requires_true_precision(inference_sampler)
+        if mosaic_denoiser_backend not in {"legacy", "padded"}:
+            raise ValueError("mosaic_denoiser_backend must be legacy or padded")
+        if mosaic_network_precision not in {"32-true", "bf16-mixed"}:
+            raise ValueError("mosaic_network_precision must be 32-true or bf16-mixed")
+        mosaic_acceleration = (
+            mosaic_denoiser_backend != "legacy" or mosaic_network_precision != "32-true"
+        )
+        if mosaic_acceleration and not exact_orbit_precision:
+            raise ValueError(
+                "Mosaic network options require symmetry_state_mode=orbit_average"
+            )
+        mosaic_padded = exact_orbit_precision and mosaic_denoiser_backend == "padded"
+        if mosaic_padded:
+            if inference_mode != "fast":
+                raise ValueError("Mosaic padded denoiser requires inference_mode=fast")
+            if low_memory_mode or inference_batch_size != 1 or inference_cuda_graph:
+                raise ValueError(
+                    "Mosaic padded denoiser requires standard memory, batch size 1 and no eager CUDA graphs"
+                )
+            execution = inference_sampler.get(
+                "symmetry_execution_backend", "explicit_all_copy"
+            )
+            if execution != "explicit_all_copy" and not (
+                execution == "representative_monomer"
+                and inference_sampler.get("representative_hidden_policy")
+                == "decoder_dependencies"
+            ):
+                raise ValueError(
+                    "Mosaic padded denoiser requires explicit_all_copy or "
+                    "representative_monomer with decoder_dependencies"
+                )
+            if inference_sampler.get("cache_static_atom_pair_bias", False):
+                raise ValueError(
+                    "Disable cache_static_atom_pair_bias for Mosaic padded execution"
+                )
+            if inference_sampler.get("use_classifier_free_guidance", False):
+                raise ValueError("Mosaic padded denoiser does not support CFG")
+            if inference_sampler.get(
+                "enable_partial_cylindrical_network_conditioning", False
+            ):
+                raise ValueError(
+                    "Mosaic padded denoiser does not support changing conditioning masks"
+                )
+            inference_num_workers = 0
+            compile_shape_policy = "batch_max"
+        self.mosaic_denoiser_backend = mosaic_denoiser_backend
+        self.mosaic_network_precision = mosaic_network_precision
+        self.mosaic_acceleration = mosaic_acceleration
+        self.mosaic_padded = mosaic_padded
         if inference_mode not in {"fast", "legacy"}:
             raise ValueError("inference_mode must be fast or legacy")
         # The padded sampler does not execute Mosaic's orbit projections.
         # Route these requests through Foundry's single-example implementation.
         self.requested_inference_mode = inference_mode
-        if exact_orbit_precision and inference_mode != "legacy":
+        if exact_orbit_precision and not mosaic_padded and inference_mode != "legacy":
             ranked_logger.info(
                 "Using legacy inference for symmetry_state_mode=orbit_average (requested fast)."
             )
@@ -560,8 +613,14 @@ class RFD3InferenceEngine(BaseInferenceEngine):
 
         from rfd3.model.layers.blocks import LinearEmbedWithPool
         from rfd3.model.layers.layer_utils import Transition
+        from rfd3.model.RFD3 import RFD3
 
         for module in self.trainer.state["model"].modules():
+            if isinstance(module, RFD3):
+                module.mosaic_denoiser_backend = self.mosaic_denoiser_backend
+                module.mosaic_network_precision = (
+                    self.mosaic_network_precision if self.mosaic_acceleration else None
+                )
             if isinstance(module, LinearEmbedWithPool):
                 module.legacy_pooling = self.inference_mode == "legacy"
             module_backend = backend
@@ -839,7 +898,9 @@ class RFD3InferenceEngine(BaseInferenceEngine):
         return outputs
 
     def _run_multi_upstream(self, specs) -> None | Dict[str, List[RFD3Output]]:
-        if self.inference_batch_size > 1 or self.compile_model:
+        if not getattr(self, "mosaic_padded", False) and (
+            self.inference_batch_size > 1 or self.compile_model
+        ):
             return self._run_multi_batched(specs)
         # ==============================================================================
         # Prepare pipeline and inference loader
@@ -903,6 +964,10 @@ class RFD3InferenceEngine(BaseInferenceEngine):
                 pipeline_output,
                 source=full_precision_geometry,
             )
+            pipeline_output = {
+                **pipeline_output,
+                "capture_trajectories": self.dump_trajectories,
+            }
             source_dtype = full_precision_geometry["coord_atom_lvl_to_be_noised"].dtype
             device_dtype = pipeline_output["coord_atom_lvl_to_be_noised"].dtype
             ranked_logger.warning(
@@ -916,12 +981,24 @@ class RFD3InferenceEngine(BaseInferenceEngine):
             )
         t_end = time.time()
         ranked_logger.info(f"Finished inference batch in {t_end - t0:.2f} seconds.")
-        return self._format_model_output(pipeline_output, output_val)
+        return self._format_model_output(
+            pipeline_output,
+            output_val,
+            execution_path="mosaic_padded"
+            if getattr(self, "mosaic_padded", False)
+            else "legacy",
+        )
 
     def _format_model_output(
         self, pipeline_output, output_val, *, execution_path="legacy"
     ) -> List[RFD3Output]:
         # Add additional information to prediction metadata
+        if self.dump_prediction_metadata_json:
+            # Record the resolved trainer configuration, not a per-tensor dtype.
+            state = getattr(getattr(self, "trainer", None), "state", {})
+            cfg = state.get("train_cfg") or {}
+            precision = cfg.get("trainer", {}).get("precision")
+            requested_mode = getattr(self, "requested_inference_mode", None)
         if self.dump_trajectories:
             X_noisy_L_traj = torch.stack(
                 output_val["network_output"]["X_noisy_L_traj"]
@@ -943,14 +1020,24 @@ class RFD3InferenceEngine(BaseInferenceEngine):
                     else self.seed
                 )
                 output_val["prediction_metadata"][idx]["inference_settings"] = {
+                    "requested_mode": requested_mode,
                     "mode": getattr(self, "inference_mode", "fast"),
+                    "trainer_precision": precision,
                     **(
                         {
-                            "requested_mode": self.requested_inference_mode,
-                            "override_reason": "symmetry_state_mode=orbit_average",
+                            "mosaic_denoiser_backend": self.mosaic_denoiser_backend,
+                            "network_precision": self.mosaic_network_precision,
+                            "geometry_precision": "32-true",
+                            "mosaic_shape_policy": "exact"
+                            if self.mosaic_padded
+                            else None,
                         }
-                        if getattr(self, "requested_inference_mode", None) == "fast"
-                        and self.inference_mode == "legacy"
+                        if getattr(self, "mosaic_acceleration", False)
+                        else {}
+                    ),
+                    **(
+                        {"override_reason": "symmetry_state_mode=orbit_average"}
+                        if requested_mode == "fast" and self.inference_mode == "legacy"
                         else {}
                     ),
                     "execution_path": execution_path,

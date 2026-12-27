@@ -85,7 +85,8 @@ runnable command. Use `--list-commands` to display all runnable commands.
 Preparation stops before inference.
 
 Edit the template's `sampling` section before preparing poses. These are the
-defaults for standard-memory random starts with a compatible rigid interface.
+selected defaults for standard-memory C3 random starts with a compatible rigid
+interface. Other symmetry groups retain their existing network defaults.
 
 ```yaml
 sampling:
@@ -94,7 +95,12 @@ sampling:
   execution_backend: explicit_all_copy
   representative_hidden_policy: independent
   low_memory_mode: false
-  cache_static_atom_pair_bias: true
+  mosaic_denoiser_backend: padded
+  mosaic_network_precision: bf16-mixed
+  cache_static_atom_pair_bias: false
+  drag_schedule: early_stop
+  drag_pair_pooling: full
+  drag_transport: none
 ```
 
 - **Schedule** — `timesteps` accepts integers from 2 to 200. The illustrated
@@ -105,6 +111,10 @@ sampling:
 - **Decoder pruning** — Set `execution_backend: representative_monomer` and
   `representative_hidden_policy: decoder_dependencies` together. Both Mosaic
   backends support rigid drag.
+
+Both modes keep geometry in FP32. The selected early-stop schedule applies
+24 drag updates over 49 denoising steps. See [padded inference and C3 defaults](docs/rfd3_mosaic/PADDED_INFERENCE.md)
+for scope, precision, trajectory recording and historical settings.
 
 ## How Mosaic works
 

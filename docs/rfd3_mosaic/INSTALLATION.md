@@ -6,10 +6,11 @@ requires a CUDA-capable GPU and the RFdiffusion3 checkpoint. The commands
 below use Bash, Git and Python 3.12.
 
 This branch integrates Foundry 1.0. Native RFD3 uses the upstream `fast`
-preset by default. Mosaic jobs with `symmetry_state_mode: orbit_average`
-automatically use Foundry’s unpadded, single-example `legacy` preset so the
-sampler applies the orbit constraints. Both presets use the same Foundry
-installation. Timings from earlier releases apply to those releases only.
+preset by default. Compatible C3 rigid-drag jobs use a padded BF16 denoiser
+inside Mosaic's FP32 constraint sampler, for both full-copy and Pruned.
+Other Mosaic jobs retain the legacy path unless configured otherwise.
+See [padded inference](PADDED_INFERENCE.md) for supported settings and precision
+details. Both paths use the same Foundry installation.
 
 ## 1. Get the Mosaic branch
 

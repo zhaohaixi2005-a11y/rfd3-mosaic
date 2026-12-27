@@ -24,6 +24,11 @@ class DiffusionSamplingPlan(StrictModel):
     preset: str
     low_memory_mode: bool
     execution_backend: str
+    mosaic_denoiser_backend: str = "legacy"
+    mosaic_network_precision: str = "32-true"
+    drag_pair_pooling: str = "full"
+    drag_schedule: str = "constant"
+    drag_transport: str = "none"
     cache_static_atom_pair_bias: bool = True
     enable_rigid_drag: bool = Field(
         default=False,
@@ -183,6 +188,11 @@ def compile_sampling_plan(design: UserDesignSpec) -> SamplingPlan:
             preset=sampling.preset,
             low_memory_mode=sampling.low_memory_mode,
             execution_backend=sampling.execution_backend,
+            mosaic_denoiser_backend=sampling.mosaic_denoiser_backend,
+            mosaic_network_precision=sampling.mosaic_network_precision,
+            drag_pair_pooling=sampling.drag_pair_pooling,
+            drag_schedule=sampling.drag_schedule,
+            drag_transport=sampling.drag_transport,
             enable_rigid_drag=sampling.enable_rigid_drag,
             cache_static_atom_pair_bias=sampling.cache_static_atom_pair_bias,
             representative_hidden_policy=sampling.representative_hidden_policy,

@@ -101,10 +101,29 @@ def test_output_json_records_resolved_mode_and_path(tmp_path):
     result = engine._format_model_output({"example_id": "test"}, output)[0]
     settings = result.metadata["inference_settings"]
     assert settings["mode"] == "legacy"
+    assert settings["requested_mode"] == "legacy"
+    assert settings["trainer_precision"] is None
+    assert "override_reason" not in settings
     assert settings["pooling"] == "legacy_index_reduce"
     assert settings["execution_path"] == "legacy"
     assert settings["random_stream"] == "legacy_global"
     assert not settings["compile_model"]
+
+
+@pytest.mark.parametrize("path", ["legacy", "padded"])
+def test_metadata_keeps_engine_mode_separate_from_output_path(tmp_path, path):
+    engine = make_engine(tmp_path, inference_mode="fast")
+    cfg = OmegaConf.create({"trainer": {"precision": "bf16-mixed"}})
+    engine.trainer = SimpleNamespace(state={"train_cfg": cfg})
+    output = dict(predicted_atom_array_stack=[None], prediction_metadata={0: {}})
+    result = engine._format_model_output(
+        {"example_id": "test"}, output, execution_path=path
+    )[0]
+    settings = result.metadata["inference_settings"]
+    assert settings["requested_mode"] == settings["mode"] == "fast"
+    assert settings["execution_path"] == path
+    assert settings["trainer_precision"] == "bf16-mixed"
+    assert "override_reason" not in settings
 
 
 def test_memory_policy_is_bound_when_each_model_loads(tmp_path, monkeypatch):

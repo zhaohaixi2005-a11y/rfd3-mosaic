@@ -14,6 +14,12 @@ skip_existing: True
 # legacy: original index_reduce pooling, eager serial examples, Torch kernels,
 # vanilla attention, no graphs/workers. This preset overrides acceleration knobs.
 inference_mode: fast
+# Experimental Mosaic-only network controls. Geometry/sampler remain FP32.
+# padded: upstream compiled denoiser inside Mosaic's loop; B=1, <=3 chains,
+# full-copy or decoder-dependency pruning, full noise, standard memory,
+# legacy pair-bias cache disabled.
+mosaic_denoiser_backend: legacy
+mosaic_network_precision: 32-true
 
 #########################################################
 # Design spec args: overrides args from input json

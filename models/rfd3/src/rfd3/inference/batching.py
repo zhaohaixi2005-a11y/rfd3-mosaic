@@ -3,6 +3,17 @@
 import torch
 from rfd3.inference.feature_schema import FEATURE_AXES
 
+# Preprocessing also emits these Python-sampler annotations for Native symmetry.
+# Native padded execution derives its tensor maps from sym_transform/entity/ASU;
+# it does not consume Mosaic orbit slots. Keep annotations in the original
+# example for the legacy sampler and audits, outside the collated network input.
+_SYMMETRY_ANNOTATIONS = {
+    "sym_transform",
+    "symmetry_id",
+    "sym_orbit_slot",
+    "sym_orbit_slot_verified",
+}
+
 DEFAULT_COMPILE_ATOM_BUCKETS = (
     256,
     512,
@@ -72,7 +83,7 @@ def collate_examples(
     d, device = first.shape[0], first.device
     coords = first.new_zeros(b, d, l, 3)
     keys = set().union(*(f.keys() for f in fs))
-    unknown = keys - FEATURE_AXES.keys() - {"sym_transform"}
+    unknown = keys - FEATURE_AXES.keys() - _SYMMETRY_ANNOTATIONS
     if unknown:
         raise ValueError(f"Unregistered RFD3 features: {sorted(unknown)}")
     # Optional features must be made explicit by preprocessing. Missing fields are
@@ -80,7 +91,7 @@ def collate_examples(
     if any(set(f) != keys for f in fs):
         raise ValueError("Feature sets differ; partition examples before collation")
     f = {}
-    for key in sorted(keys - {"sym_transform"}):
+    for key in sorted(keys - _SYMMETRY_ANNOTATIONS):
         axes, value = FEATURE_AXES[key], fs[0][key]
         if not isinstance(value, torch.Tensor):
             raise ValueError(f"Feature {key} must be a tensor")

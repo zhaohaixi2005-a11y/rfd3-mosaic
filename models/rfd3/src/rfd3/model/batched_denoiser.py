@@ -7,6 +7,7 @@ occurs here. The legacy forward remains available as a regression reference.
 
 import torch
 from rfd3._core.model.layers.attention import use_dense_sdpa
+from rfd3.model import batched_representative
 from rfd3.model.layers.batched import (
     downcast,
     gather_nodes,
@@ -57,6 +58,7 @@ def encode_tokens(module, f, r, s, z, recycled):
 
 def denoise(module, X_noisy_L, t, f, Q_L_init, C_L, P_LL, S_I, Z_II, n_recycle=None):
     av, tv = f["atom_valid"], f["token_valid"]
+    representative = "mosaic_query_atoms" in f
     x = mask_nodes(X_noisy_L, av)
     atom_t = t[..., None] * (av & ~f["is_motif_atom_with_fixed_coord"].bool())[:, None]
     token_t = (
@@ -127,16 +129,46 @@ def denoise(module, X_noisy_L, t, f, Q_L_init, C_L, P_LL, S_I, Z_II, n_recycle=N
                 sdpa=use_dense_sdpa(block.attention_pair_bias, ai),
             )
         qi = q
-        for up, block in zip(module.decoder.upcast, module.decoder.atom_transformer):
+        decoder_blocks = len(module.decoder.atom_transformer)
+        for layer, (up, block) in enumerate(
+            zip(module.decoder.upcast, module.decoder.atom_transformer)
+        ):
             qi = upcast(up, qi, ai, f)
             qi = transformer_block(
-                block, qi, c, P_LL, indices, neighbor_valid, av, gathered=True
+                block,
+                qi,
+                c,
+                P_LL,
+                indices,
+                neighbor_valid,
+                av,
+                gathered=True,
+                query_indices=f["mosaic_query_atoms"]
+                if representative and layer == decoder_blocks - 1
+                else None,
             )
         ai = downcast(module.decoder.downcast, qi.detach(), ai.detach(), si.detach(), f)
-        previous_x = mask_nodes(
-            module.scale_positions_out(module.to_r_update(qi), x, atom_t[..., None]), av
-        )
-        logits = mask_nodes(module.sequence_head.linear(ai), tv)
+        if representative:
+            atoms, tokens = f["mosaic_query_atoms"], f["mosaic_query_tokens"]
+            master = module.scale_positions_out(
+                module.to_r_update(gather_nodes(qi, atoms)),
+                gather_nodes(x, atoms),
+                gather_nodes(atom_t[..., None], atoms),
+            )
+            # Expand inside EVERY recycle: subsequent token neighbors and self
+            # distograms must see the representative prediction's full assembly.
+            previous_x = batched_representative.expand_coordinates(master, f)
+            logits = batched_representative.expand_tokens(
+                module.sequence_head.linear(gather_nodes(ai, tokens)), f
+            )
+        else:
+            previous_x = mask_nodes(
+                module.scale_positions_out(
+                    module.to_r_update(qi), x, atom_t[..., None]
+                ),
+                av,
+            )
+            logits = mask_nodes(module.sequence_head.linear(ai), tv)
         probabilities = logits.softmax(-1) * module.sequence_head.valid_out_mask
         selected = torch.where(tv[:, None], probabilities.argmax(-1), 0)
         recycled = mask_pairs(

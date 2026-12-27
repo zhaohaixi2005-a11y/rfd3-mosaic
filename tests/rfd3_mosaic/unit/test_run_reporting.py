@@ -17,7 +17,8 @@ from rfd3_mosaic.run_reporting import (
 class RunReportingTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
-        self.root = Path(self.temporary.name)
+        # The reporter resolves symlinks, including macOS's /var alias.
+        self.root = Path(self.temporary.name).resolve()
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
@@ -194,9 +195,18 @@ class RunReportingTestCase(unittest.TestCase):
 
     def test_relocated_run_resolves_frozen_absolute_audit_paths(self) -> None:
         source = self._completed_run("24681")
+        self._write_json(
+            source / "result_model_0.json",
+            {"inference_settings": {"mode": "fast", "execution_path": "padded"}},
+        )
         target = self.root / "2026-08-19" / "design" / "24681"
         target.parent.mkdir(parents=True)
         source.rename(target)
+        source.mkdir(parents=True)
+        self._write_json(
+            source / "result_model_0.json",
+            {"inference_settings": {"mode": "legacy"}},
+        )
 
         status = collect_run_status(
             RunReference(job_id="24681", run_directory=target),
@@ -204,6 +214,7 @@ class RunReportingTestCase(unittest.TestCase):
         )
 
         self.assertTrue(status["passed"])
+        self.assertEqual(status["inference_profiles"][0]["execution_path"], "padded")
         self.assertTrue(
             all(
                 Path(audit["path"]).is_relative_to(target) for audit in status["audits"]
@@ -337,6 +348,93 @@ class RunReportingTestCase(unittest.TestCase):
         self.assertIn("result:     GENERATED", assessment.read_text())
         payload = json.loads(output.with_suffix(".json").read_text(encoding="utf-8"))
         self.assertTrue(payload["passed"])
+
+    def test_report_groups_recorded_settings_without_assuming_precision(self) -> None:
+        run = self._completed_run()
+        summary = run / "experiment_summary.json"
+        worker = json.loads(summary.read_text())
+        files = [run / f"result_model_{i}.json" for i in range(4)]
+        worker["result_jsons"] = [str(path) for path in files]
+        self._write_json(summary, worker)
+        settings = {
+            "requested_mode": "fast",
+            "mode": "legacy",
+            "execution_path": "legacy",
+            "trainer_precision": "32-true",
+            "override_reason": "test <override>",
+        }
+        for file in files[:2]:
+            self._write_json(file, {"inference_settings": settings})
+        self._write_json(
+            files[2],
+            {"inference_settings": {"mode": "fast", "execution_path": "legacy"}},
+        )
+        files[3].write_text("{")
+        status = collect_run_status(
+            RunReference(job_id="12345", run_directory=run), include_scheduler=False
+        )
+        self.assertTrue(status["passed"])
+        profiles = status["inference_profiles"]
+        self.assertEqual([p["count"] for p in profiles], [2, 1, 1])
+        self.assertEqual(profiles[0], {**settings, "count": 2})
+        self.assertEqual(profiles[1]["mode"], "fast")
+        self.assertEqual(profiles[1]["execution_path"], "legacy")
+        self.assertIsNone(profiles[1]["trainer_precision"])
+        self.assertIsNone(profiles[2]["mode"])
+        output = write_report(status)
+        self.assertIn("test &lt;override&gt;", output.read_text())
+        self.assertNotIn("test <override>", output.read_text())
+        text = output.with_suffix(".txt").read_text()
+        self.assertIn("requested=fast mode=legacy path=legacy precision=32-true", text)
+        self.assertIn("mode=fast path=legacy precision=unknown", text)
+        self.assertEqual(
+            json.loads(output.with_suffix(".json").read_text())["inference_profiles"],
+            profiles,
+        )
+
+    def test_profiles_distinguish_network_precision_with_same_geometry(self) -> None:
+        run = self._completed_run()
+        summary = run / "experiment_summary.json"
+        worker = json.loads(summary.read_text())
+        files = [run / f"result_model_{i}.json" for i in range(2)]
+        worker["result_jsons"] = [str(path) for path in files]
+        self._write_json(summary, worker)
+        for path, precision in zip(files, ("32-true", "bf16-mixed")):
+            self._write_json(
+                path,
+                {
+                    "inference_settings": {
+                        "mode": "legacy",
+                        "trainer_precision": "32-true",
+                        "network_precision": precision,
+                        "geometry_precision": "32-true",
+                        "mosaic_denoiser_backend": "legacy",
+                    }
+                },
+            )
+        status = collect_run_status(
+            RunReference(job_id="12345", run_directory=run), include_scheduler=False
+        )
+        profiles = status["inference_profiles"]
+        self.assertEqual(len(profiles), 2)
+        self.assertEqual(
+            {p["network_precision"] for p in profiles}, {"32-true", "bf16-mixed"}
+        )
+        text = write_report(status).with_suffix(".txt").read_text()
+        self.assertIn("network=bf16-mixed geometry=32-true denoiser=legacy", text)
+
+    def test_report_ignores_undeclared_metadata_and_external_symlinks(self) -> None:
+        run = self._completed_run()
+        external = self.root / "other.json"
+        self._write_json(external, {"inference_settings": {"mode": "wrong"}})
+        (run / "result_model_0.json").symlink_to(external)
+        self._write_json(run / "stale.json", {"inference_settings": {"mode": "wrong"}})
+        status = collect_run_status(
+            RunReference(job_id="12345", run_directory=run), include_scheduler=False
+        )
+        self.assertEqual(len(status["inference_profiles"]), 1)
+        self.assertIsNone(status["inference_profiles"][0]["mode"])
+        self.assertNotIn("wrong", format_status_text(status))
 
     def test_status_exposes_final_graph_packing_metrics(self) -> None:
         run = self._completed_run("97531")

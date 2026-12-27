@@ -78,6 +78,25 @@ def fixture(symmetry="C3"):
 
 
 class HoyeungDragTests(unittest.TestCase):
+    def test_schedule_scale_preserves_uniform_rigid_motion(self):
+        for symmetry in ("C3", "D2", "D3"):
+            f, xyz, transforms = fixture(symmetry)
+            outputs = []
+            for scale in (1.0, 0.25):
+                drag = HoyeungRigidDrag(f, xyz, transforms, seed=123)
+                drag.initialize(xyz)
+                candidate, target = drag.step(
+                    xyz, step_num=1, timesteps=50, motion_scale=scale
+                )
+                self.assertLess(
+                    drag.diagnostics(candidate)["interface_internal_distance_error_A"],
+                    1e-5,
+                )
+                outputs.append(target)
+            torch.testing.assert_close(
+                outputs[1] - xyz, (outputs[0] - xyz) * 0.25, rtol=0, atol=1e-6
+            )
+
     def test_literal_ca_formula_and_rigid_all_atom_motion(self):
         f, xyz, transforms = fixture()
         drag = HoyeungRigidDrag(f, xyz, transforms, seed=123, random_drag=False)

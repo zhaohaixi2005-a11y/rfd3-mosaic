@@ -13,8 +13,11 @@ class DnDragRefresh:
     The output buffers are mutable and belong to a single trajectory.
     """
 
-    def __init__(self, initializer):
+    def __init__(self, initializer, *, pool_mode="full"):
+        if pool_mode not in {"full", "affected_tokens"}:
+            raise ValueError("drag pair pooling must be full or affected_tokens")
         self.initializer = initializer
+        self.pool_mode = pool_mode
         self.outputs = None
         self.refreshes = 0
         self.pair_bias_cache = None
@@ -77,10 +80,29 @@ class DnDragRefresh:
             outputs["P_LL"][self.atoms[:, None], self.atoms] = pairs
         else:
             self.pair_bias_cache.replace_block(outputs["P_LL"], self.atoms, pairs)
-        # Keep the original reduction shape. Compact GEMMs can change the
-        # summation order and amplify tiny differences over the trajectory.
-        outputs["Z_II"] = self.base_z + self.initializer._pool_atom_pairs(
-            outputs["P_LL"], f["atom_to_token_map"]
-        )
+        if self.pool_mode == "full":
+            # Reference reduction shape for paired numerical comparisons.
+            outputs["Z_II"] = self.base_z + self.initializer._pool_atom_pairs(
+                outputs["P_LL"], f["atom_to_token_map"]
+            )
+        elif self.tokens.numel():
+            # Only fixed x fixed atom pairs changed. Pool *all* atoms of each
+            # affected token, including its nonfixed atoms and denominator.
+            # Assign an absolute fresh value, avoiding accumulated BF16 deltas.
+            # Compact GEMMs may round differently; this remains opt-in.
+            pooled = self.initializer._pool_atom_pairs(pairs, self.local_tokens)
+            updated_z = outputs["Z_II"].clone()
+            index = (self.tokens[:, None], self.tokens)
+            updated_z[index] = self.base_z[index] + pooled
+            outputs["Z_II"] = updated_z
         self.refreshes += 1
         return outputs
+
+    def diagnostics(self):
+        return {
+            "mode": self.pool_mode,
+            "affected_atoms": self.atoms.numel(),
+            "affected_tokens": self.tokens.numel(),
+            "total_atoms": self.outputs["P_LL"].shape[0],
+            "total_tokens": self.outputs["Z_II"].shape[0],
+        }
