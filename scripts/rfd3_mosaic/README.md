@@ -50,7 +50,11 @@ the requested name.
   report.
 - `check_public_surface.py` and `release_smoke.sh`: release checks.
 - `setup_local_cpu_dev.sh` and `activate_local_dev.sh`: local development
-  environment helpers.
+  environment helpers for Bash. Setup requires Python 3.12 on PATH (or an
+  executable supplied through `MOSAIC_PYTHON`) and creates `.venv-local` with
+  CPU PyTorch, the editable project, pytest, Ruff and the build frontend.
+  It does not install GPU support. Other shells can use
+  `source .venv-local/bin/activate` directly.
 - `pymol_fixed_orbit_alignment.py`: visualization only.
 
 Historical direct-execution scripts and personal campaign records are kept

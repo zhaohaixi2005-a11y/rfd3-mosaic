@@ -10,7 +10,7 @@ LHD101/C3 draw sequence. The public source revision is not the historical
 `1479db7` variant.
 
 ```sh
-rfd3-mosaic prepare-poses examples/rfd3_mosaic/simple_interface_seed.yaml --output-dir ./lhd101-poses --count 1000 --seed 0
+rfd3-mosaic prepare-poses examples/rfd3_mosaic/hoyeung_contig_cn.yaml --output-dir ./lhd101-poses --count 1000 --seed 0
 rfd3-mosaic run ./lhd101-poses/trial-0000/mosaic.yaml
 ```
 
@@ -45,17 +45,20 @@ An explicit timestep count in an existing design is preserved during pose
 preparation; set it to 50 when using a previously saved 200-step configuration.
 
 The current pipeline is **interface seed -> Ho-Yeung pose initialization ->
-frozen per-pose task -> Mosaic/RFD3 diffusion -> complete C3 CIF**. Both retained
-generation paths use standard memory, 50 timesteps, static atom-pair bias caching
-and the output-overhead optimization:
+frozen per-pose task -> Mosaic/RFD3 diffusion -> complete C3 CIF**. Compatible
+C3 drag tasks now use standard memory, 50 noise levels, padded BF16, FP32
+geometry and early-stop drag, with the legacy pair-bias cache disabled:
 
-- Default all-copy: `simple_interface_seed.yaml` in the command above.
-- Optional decoder dependency pruning: substitute
-  `simple_interface_seed_decoder_cached.yaml` in that same command.
+- Default full-copy: `hoyeung_contig_cn.yaml` in the command above.
+- Pruned comparison: copy that template and set
+  `execution_backend: representative_monomer` and
+  `representative_hidden_policy: decoder_dependencies` in `sampling`.
 
 Pose preparation preserves the chosen backend, hidden policy and cache settings
-in every emitted task. The older `representative_monomer_c3.yaml` example now
-explicitly selects the same decoder pruning policy and cache. Earlier head-only,
+in every emitted task. The older `simple_interface_seed.yaml`,
+`simple_interface_seed_decoder_cached.yaml` and `representative_monomer_c3.yaml`
+examples explicitly keep legacy cache settings for historical comparisons.
+See [padded inference](PADDED_INFERENCE.md) for current defaults. Earlier head-only,
 hidden-state-sharing and shared-FFN modes are historical experiments, not the
 recommended pipeline. See [the two inference paths](REPRESENTATIVE_MONOMER.md).
 MPNN and downstream folding validation remain subsequent stages.
@@ -65,15 +68,17 @@ MPNN and downstream folding validation remain subsequent stages.
 New standard-memory C3 pose tasks use drag by default with both supported
 backends. For a fixed placement set `sampling.enable_rigid_drag` to
 `false` in the template. The switch affects diffusion only. Existing direct
-runs and the initial random draw are unchanged. The standard dense checkpoint refreshes
-the moved atom pairs and cached attention biases at each update. The model
+runs and the initial random draw are unchanged. Active drag updates refresh
+conditioning for the moved atom pairs before denoising. The model
 reuses fixed sequence-neighbour information within a trajectory and repeats
-the spatial search at each step. See the [cache diagnostics and reference
-settings](EXPERIMENTAL_DIHEDRAL.md#inference-options) for Cn and Dn.
+the spatial search at each step. Legacy cached attention biases are refreshed
+only when that cache is enabled. See [padded inference](PADDED_INFERENCE.md)
+for C3 and the [experimental Dn settings](EXPERIMENTAL_DIHEDRAL.md#inference-options)
+for the separate dihedral path.
 
 ## Preparation readiness check (2026-12-08)
 
-The current local implementation prepared 1000/1000 tasks with 1000 distinct
+The implementation evaluated on that date prepared 1000/1000 tasks with 1000 distinct
 coordinate digests. All retained one design per pose, 50 timesteps, standard
 memory, all-copy execution and check-only geometry postprocessing. The neighbour
 directions were +1 for 510 draws and -1 for 490; linker lengths covered 70–100.

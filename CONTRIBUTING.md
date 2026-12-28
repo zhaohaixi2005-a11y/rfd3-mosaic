@@ -12,17 +12,16 @@ welcome while the project is under active development.
 
 ## Development setup
 
+Follow the [installation guide](docs/rfd3_mosaic/INSTALLATION.md) to select the
+integration branch, create a Python 3.12 environment and install the appropriate
+PyTorch build. Then install the development dependencies from the checkout root:
+
 ```bash
-git clone --branch integration/mosaic-foundry-20261222 \
-  https://github.com/Khmelinskaia-Lab/foundry.git rfd3-mosaic
-cd rfd3-mosaic
-python -m venv .venv
-source .venv/bin/activate
 python -m pip install -e ".[rfd3,dev]"
 ```
 
-Install a PyTorch build compatible with the target CPU or CUDA environment
-before installing the project if the default resolver is unsuitable.
+Keep the environment active for the Make targets. The public mirror is available
+without access to the private laboratory repository.
 
 ## Change policy
 
@@ -38,11 +37,22 @@ before installing the project if the default resolver is unsuitable.
 
 ## Validation
 
-Run the CPU suite:
+Run the Mosaic CPU tests:
 
 ```bash
 make local-test
 ```
+
+Before a release, include the RFD3 model regression tests as well:
+
+```bash
+DEBUG=false TYPE_CHECK=false NAN_CHECK=true CCD_MIRROR_PATH= PDB_MIRROR_PATH= \
+  python -m pytest -q -rs tests/rfd3_mosaic/unit models/rfd3/tests
+```
+
+Use pytest for the full suite; `unittest discover` does not collect pytest-style
+test functions. Review skips separately, particularly CUDA- and weight-dependent
+checks.
 
 Build and test the installable artifact:
 
@@ -57,8 +67,8 @@ environment are acceptable; no institutional server is required.
 ## Formatting
 
 ```bash
-python -m ruff check src/rfd3_mosaic tests/rfd3_mosaic
-python -m ruff format --check src/rfd3_mosaic tests/rfd3_mosaic
+python -m ruff check src models tests scripts/rfd3_mosaic
+python -m ruff format --check src models tests scripts/rfd3_mosaic
 git diff --check
 ```
 
@@ -85,9 +95,9 @@ Preserve source attributions and license notices.
 
 ## Pull requests
 
-Create a descriptively named development branch in the
-`Khmelinskaia-Lab/foundry` repository. Do not commit directly to its default
-branch.
+Use the agreed development branch or a descriptively named contributor branch.
+Target the Mosaic integration branch for this preview; the repository's default
+branch is not the current Mosaic release line.
 
 Describe:
 

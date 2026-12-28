@@ -1,6 +1,6 @@
 # Choosing a Mosaic workflow
 
-Updated 20 December 2026 · Research preview
+Updated 28 December 2026 · Research preview
 
 | Goal | Entry point | Scope |
 | --- | --- | --- |
@@ -15,7 +15,9 @@ Updated 20 December 2026 · Research preview
 - `prepare-poses` creates tasks. It records all draws in `pose_tasks.json`.
   A successful draw produces a YAML file. Only a separate `run` starts generation.
 - The [two Mosaic backends](REPRESENTATIVE_MONOMER.md) share full-chain context.
-  Native RFD3 is the reference in the [comparison figures](../../README.md#how-mosaic-works).
+  Full-copy is the recommended starting path; Pruned is retained as a comparison.
+  Compatible C3 drag tasks use [padded BF16 with FP32 geometry](PADDED_INFERENCE.md).
+  Native RFD3 remains the reference method; the archived diagrams are conceptual.
 - The standard schedule has 50 noise levels and 49 denoiser calls.
   For compatible standard-memory random starts, rigid drag is on by default.
   Existing task files retain their own settings.

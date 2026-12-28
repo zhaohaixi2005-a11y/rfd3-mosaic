@@ -5,29 +5,40 @@ around a supplied interface. It supports cyclic assemblies and experimental
 dihedral assemblies. The input specifies the interface fragments, symmetry
 and linker length. Initial placements may be supplied or sampled.
 
+This is a **research preview**. Full-copy C3 with rigid drag is the recommended
+starting workflow; Pruned is retained for controlled comparisons. CPU preparation
+does not require weights. Backbone generation requires a compatible NVIDIA GPU
+and an RFdiffusion3 checkpoint. See the [validation scope](DEVELOPMENT_STATUS.md)
+before extending a tested configuration to other inputs or symmetry groups.
+
 [Installation](#getting-started) · [C3 example](#first-c3-example) · [Inputs](#design-workflows) · [Sampling](#configure-sampling) · [Methods](#how-mosaic-works) · [Outputs](#outputs-and-interpretation) · [Documentation](docs/rfd3_mosaic/README.md)
-
-[![C3 sampling overview. Native RFD3 uses scheduled symmetry. Mosaic uses orbit-coupled noise with full-copy averaging or a pruned atom decoder.](docs/rfd3_mosaic/assets/c3-overview.png)](docs/rfd3_mosaic/assets/c3-overview.png)
-
-*Figure 1. C₃ sampling with native RFD3, Mosaic full-copy and Mosaic
-decoder pruning. Colors identify chains A, B and C. Intermediate point
-clouds are schematic.*
 
 ## Getting started
 
 [Install from scratch](docs/rfd3_mosaic/INSTALLATION.md) · [Worked C3 example](docs/rfd3_mosaic/WORKED_EXAMPLE.md) · [Batch runs](docs/rfd3_mosaic/BATCH_RUNS.md) · [Troubleshooting](docs/rfd3_mosaic/TROUBLESHOOTING.md)
 
-Run the following commands from the repository root with Python 3.12.
-GPU inference requires a CUDA-compatible PyTorch installation and an
-RFdiffusion3 checkpoint.
+Clone the Mosaic integration branch explicitly. The repository's default
+branch does not contain this preview. The public checkout is shown below;
+the [installation guide](docs/rfd3_mosaic/INSTALLATION.md) also covers the
+laboratory repository, which requires access permission.
 
 ```bash
+git clone --single-branch --branch integration/mosaic-foundry-20261222 \
+  https://github.com/zhaohaixi2005-a11y/rfd3-mosaic.git rfd3-mosaic
+cd rfd3-mosaic
+git rev-parse HEAD
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --require-hashes -r .github/requirements-pip-bootstrap.txt
-# Install a PyTorch build compatible with the local CUDA runtime.
+# Install the appropriate CPU or CUDA PyTorch build before the next command.
 python -m pip install -e ".[rfd3]"
+python -m pip check
 ```
+
+Use the [PyTorch installation instructions](https://pytorch.org/get-started/locally/)
+for the execution host. Python 3.12 is the validated environment; preparation
+can run on CPU, while inference needs CUDA. Record the commit printed above
+with each experiment. Keep the checkout in place for the editable installation.
 
 For inference, place an authorized RFdiffusion3 checkpoint at
 `~/.foundry/checkpoints/rfd3_latest.ckpt` or set its path in an execution
@@ -44,6 +55,7 @@ uses the interface supplied with the checkout.
 rfd3-mosaic prepare-poses examples/rfd3_mosaic/hoyeung_contig_cn.yaml \
   --count 1 --seed 0 --output-dir ./c3-poses
 rfd3-mosaic plan ./c3-poses/trial-0000/mosaic.yaml
+rfd3-mosaic validate ./c3-poses/trial-0000/mosaic.yaml
 ```
 
 Preparation stops after writing the task. Check the backend in the preparation
@@ -108,7 +120,7 @@ sampling:
 - **Seed movement** — Rigid drag translates both interface fragments together
   during diffusion. Set `enable_rigid_drag: false` to keep their initial
   placement fixed. Use this setting for low-memory inference.
-- **Decoder pruning** — Set `execution_backend: representative_monomer` and
+- **Decoder pruning (comparison)** — Set `execution_backend: representative_monomer` and
   `representative_hidden_policy: decoder_dependencies` together. Both Mosaic
   backends support rigid drag.
 
@@ -118,15 +130,35 @@ for scope, precision, trajectory recording and historical settings.
 
 ## How Mosaic works
 
-The diagrams show the **fixed-seed** case. With drag enabled, Mosaic updates
-the seed target before denoising and restores the interface at that updated
-position. The initial random draw is independent of this setting.
+With drag enabled, Mosaic updates the conditioning seed target before denoising
+and restores the interface at that updated position. Early stopping freezes
+this target for the remaining steps; denoising and symmetry projection continue.
+The initial random draw is independent of the drag schedule.
 
 | Method | How each step uses the chains |
 | --- | --- |
-| Native RFD3 · reference | Jointly denoises the chains. In the illustrated schedule, it expands one asymmetric unit for steps 1–44 and keeps the three predictions for steps 45–49. |
+| Native RFD3 · reference | Uses the upstream denoiser and configured native symmetry schedule. It does not use Mosaic rigid drag. |
 | Mosaic full-copy · default | Decodes every chain, maps their predictions into one reference frame, averages corresponding coordinates and expands the result by symmetry. |
-| Mosaic decoder-pruned · optional | Keeps all chains in the encoder and token transformer. The atom decoder computes the rows needed for chain A, including dependencies on its neighbors. Mosaic expands that prediction to the assembly. |
+| Mosaic decoder-pruned · comparison | Keeps full-chain context. In the padded path, earlier atom-decoder blocks compute all rows; the final block computes representative query rows using full-assembly keys and values. Mosaic expands the representative coordinates after each recycle. |
+
+Both Mosaic variants use the same selected C3 drag schedule. Pruning changes
+decoder computation, not the drag protocol, and does not establish a speed or
+quality advantage. See [backend details](docs/rfd3_mosaic/REPRESENTATIVE_MONOMER.md)
+for the distinction between padded and legacy execution.
+
+### Historical method illustrations
+
+The illustrations below describe the earlier **fixed-seed, legacy** workflow.
+They explain orbit averaging and decoder dependencies, but do not depict the
+current padded Pruned implementation or early-stop drag. Point clouds and final
+structures are schematic, not a comparison of measured design quality.
+
+<details>
+<summary><strong>C3 overview</strong> · Historical fixed-seed workflow</summary>
+
+[![Historical fixed-seed C3 sampling overview.](docs/rfd3_mosaic/assets/c3-overview.png)](docs/rfd3_mosaic/assets/c3-overview.png)
+
+</details>
 
 <details>
 <summary><strong>Native RFD3</strong> · Scheduled symmetry</summary>

@@ -14,15 +14,16 @@ details. Both paths use the same Foundry installation.
 
 ## 1. Get the Mosaic branch
 
-Choose **one** checkout. The laboratory branch includes the CLI, examples
-and input files used in this guide.
+Choose **one** checkout. Both integration branches include the CLI, examples
+and input files used in this guide. The laboratory repository is private and
+requires repository access; laboratory membership alone does not grant access.
 
 ```bash
 git clone --single-branch --branch integration/mosaic-foundry-20261222 \
   https://github.com/Khmelinskaia-Lab/foundry.git rfd3-mosaic
 ```
 
-Alternatively, use the project repository.
+The public project mirror can be cloned without laboratory repository access.
 
 ```bash
 git clone --single-branch --branch integration/mosaic-foundry-20261222 \
@@ -37,8 +38,11 @@ git branch --show-current
 git rev-parse HEAD
 ```
 
-If you already have the branch, start at its root. Keep the checkout in
-place while using an editable install.
+Select the integration branch explicitly: the default branches of these
+repositories are not the Mosaic preview. There is no stable release tag for
+this preview; record the commit hash with each run. If you already have the
+branch, start at its root. Keep the checkout in place while using an editable
+install.
 
 ## 2. Install from the current checkout
 
@@ -69,6 +73,10 @@ rfd3-mosaic capabilities
 The executable should resolve inside `.venv/bin/`. In a new shell, return
 to the repository root and run `source .venv/bin/activate` again. You can
 now [prepare the example on CPU](WORKED_EXAMPLE.md#prepare-one-task).
+
+Python 3.12 is the tested Python version. CPU validation has been exercised on
+macOS; model inference is evaluated on Linux with NVIDIA CUDA. An import or
+package installation on another platform is not an inference validation.
 
 ## 3. Configure the checkpoint for inference
 
@@ -133,6 +141,13 @@ make local-test
 make mosaic-release-smoke
 ```
 
-The release smoke builds a wheel, installs it in a temporary environment,
-changes out of the checkout, and verifies `capabilities` plus `doctor`. This
-prevents a wheel that silently depends on repository-only configuration files.
+The release smoke uses the active virtual environment's Python, builds a wheel
+and source archive, and installs the wheel into a temporary directory. It runs
+outside the checkout using the selected environment's dependencies. It verifies
+the CLI, bundled resources and job rendering with a placeholder checkpoint;
+it does not load a model or create a fresh dependency environment.
+
+If no environment is active, Make uses `.venv-local/bin/python`. To select a
+different interpreter explicitly, pass `LOCAL_PYTHON=/absolute/path/to/python`.
+The build frontend is included in the `dev` extra; `uv` is not required.
+For the full CPU regression command, see [contributing](../../CONTRIBUTING.md#validation).

@@ -3,28 +3,33 @@ set -euo pipefail
 
 REPOSITORY_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 VENV_PATH="$REPOSITORY_ROOT/.venv-local"
-UV_BIN=${UV_BIN:-$HOME/.local/bin/uv}
+PYTHON_BIN=${MOSAIC_PYTHON:-python3.12}
 
-if [[ ! -x "$UV_BIN" ]]; then
-  python3 -m pip install --user --no-cache-dir uv
+if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
+  echo "Python 3.12 is required. Install it or set MOSAIC_PYTHON to its executable." >&2
+  exit 1
 fi
+"$PYTHON_BIN" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else "Python 3.12 or later is required")'
+PYTHON_BIN=$("$PYTHON_BIN" -c 'import sys; print(sys.executable)')
 
 cd "$REPOSITORY_ROOT"
-"$UV_BIN" python install 3.12
-"$UV_BIN" venv --python 3.12 "$VENV_PATH"
+"$PYTHON_BIN" -m venv "$VENV_PATH"
+"$VENV_PATH/bin/python" -m pip install \
+  --require-hashes -r .github/requirements-pip-bootstrap.txt
 
 # Install CPU torch first so resolving the editable project does not pull the
 # much larger CUDA wheel set on a workstation without an NVIDIA device.
-UV_NO_CACHE=1 "$UV_BIN" pip install \
-  --python "$VENV_PATH/bin/python" \
-  torch \
+"$VENV_PATH/bin/python" -m pip install \
+  'torch>=2.11.0' \
   --index-url https://download.pytorch.org/whl/cpu
 
-UV_NO_CACHE=1 "$UV_BIN" pip install \
-  --python "$VENV_PATH/bin/python" \
+"$VENV_PATH/bin/python" -m pip install \
   -e '.[rfd3]' \
   pytest \
+  build \
   ruff==0.8.3
+
+"$VENV_PATH/bin/python" -m pip check
 
 DEBUG=false TYPE_CHECK=false NAN_CHECK=true \
   "$VENV_PATH/bin/python" - <<'PY'

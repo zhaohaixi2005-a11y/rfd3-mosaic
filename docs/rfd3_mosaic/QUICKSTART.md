@@ -59,18 +59,19 @@ architecture from the structure alone.
 rfd3-mosaic run my-design.yaml
 ```
 
-The default is standard-memory, all-copy inference (`low_memory_mode: false`,
-`execution_backend: explicit_all_copy`), with 50 timesteps and static atom-pair
-bias caching. Both retained generation paths include the output-overhead
-optimization and all geometry diagnostics:
+The direct, locked-pose task created above uses standard-memory, all-copy
+inference (`low_memory_mode: false`, `execution_backend: explicit_all_copy`),
+with 50 timesteps and legacy static atom-pair bias caching. This differs from
+compatible C3 rigid-drag tasks, which select padded BF16 and disable the legacy
+cache. Inspect `plan my-design.yaml` for the resolved settings.
 
 | Path | Sampling configuration |
 | --- | --- |
 | All-copy (default) | `execution_backend: explicit_all_copy` |
-| Decoder dependency pruning (optional, [scope](REPRESENTATIVE_MONOMER.md)) | `execution_backend: representative_monomer` and `representative_hidden_policy: decoder_dependencies` |
+| Decoder dependency pruning (comparison, [scope](REPRESENTATIVE_MONOMER.md)) | `execution_backend: representative_monomer` and `representative_hidden_policy: decoder_dependencies` |
 
-Both use `low_memory_mode: false` and `cache_static_atom_pair_bias: true`.
-The cache reuses fixed atom-pair projections within each trajectory; neighbour
+The static legacy examples below explicitly use `low_memory_mode: false` and
+`cache_static_atom_pair_bias: true`. The cache reuses fixed atom-pair projections within each trajectory; neighbour
 geometry and hidden states still update at every step. It does not change the
 GPU memory limit. Ready-to-edit examples are
 [all-copy](../../examples/rfd3_mosaic/simple_interface_seed.yaml) and
@@ -78,7 +79,9 @@ GPU memory limit. Ready-to-edit examples are
 Both write under `./runs` relative to the YAML. Use `--run-root` to choose
 a different location. See the
 [matched timing and numerical checks](archive/INFERENCE_2026-12-09.md#shared-cache-integration-2026-12-09)
-for the tested scope.
+for the historical tested scope. Use the [current C3 drag configuration](PADDED_INFERENCE.md)
+for padded BF16; copying a legacy cache setting into that configuration selects
+the legacy path instead.
 
 For a task with rigid drag, set `sampling.enable_rigid_drag` to `false`
 before using low-memory mode. For the direct example above, use

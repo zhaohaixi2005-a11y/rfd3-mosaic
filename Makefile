@@ -18,8 +18,8 @@ clean:
 
 ## Format source and test files and apply Ruff fixes.
 format:
-	ruff format src models tests
-	ruff check --fix src models tests
+	ruff format src models tests scripts/rfd3_mosaic
+	ruff check --fix src models tests scripts/rfd3_mosaic
 
 ## Check model imports and the Mosaic CLI.
 local-smoke:
@@ -33,7 +33,7 @@ local-test: local-smoke
 
 ## Build the distributable RFD3-Mosaic wheel and source archive.
 mosaic-build:
-	@uv build
+	@"$(LOCAL_PYTHON)" -m build
 
 ## Reject private deployment details and broken links in public documentation.
 mosaic-public-check:
@@ -41,7 +41,7 @@ mosaic-public-check:
 
 ## Verify the installed wheel outside the source tree.
 mosaic-release-smoke: mosaic-public-check mosaic-build
-	@bash scripts/rfd3_mosaic/release_smoke.sh
+	@PYTHON="$(LOCAL_PYTHON)" bash scripts/rfd3_mosaic/release_smoke.sh
 
 #################################################################################
 # Self Documenting Commands                                                     #

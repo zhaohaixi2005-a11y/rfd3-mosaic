@@ -64,8 +64,9 @@ symmetry:   C3
 task:       preserve supplied interface geometry
 designs:    1 (one shared initial pose)
 memory:     standard
-Rigid drag enabled. Conditioning refreshes on every move.
-pair cache: on
+network:    padded / bf16-mixed
+Rigid drag: early_stop; pooling=full; transport=none.
+pair cache: off
 ```
 
 In this draw, the linker length resolves to 100 residues. The placement

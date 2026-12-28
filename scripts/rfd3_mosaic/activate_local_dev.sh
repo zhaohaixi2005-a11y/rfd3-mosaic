@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Source this file from the repository root:
+# Source this file in Bash from the repository root:
 #   source scripts/rfd3_mosaic/activate_local_dev.sh
+
+if [ -z "${BASH_VERSION:-}" ]; then
+  echo "This helper requires Bash. In other shells, use: source .venv-local/bin/activate" >&2
+  return 1
+fi
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   echo "This script must be sourced, not executed." >&2
@@ -17,9 +22,8 @@ if [[ ! -x "$MOSAIC_LOCAL_VENV/bin/python" ]]; then
   return 1
 fi
 
-export VIRTUAL_ENV="$MOSAIC_LOCAL_VENV"
-export PATH="$VIRTUAL_ENV/bin:$PATH"
-export PYTHONPATH="$MOSAIC_LOCAL_ROOT/src:$MOSAIC_LOCAL_ROOT/models/rfd3/src${PYTHONPATH:+:$PYTHONPATH}"
+# Use standard activation so that interpreter selection and deactivate work.
+source "$MOSAIC_LOCAL_VENV/bin/activate"
 
 # Foundry parses these values as booleans. Desktop shells sometimes define
 # DEBUG=release, which is not a valid environs boolean and breaks imports.

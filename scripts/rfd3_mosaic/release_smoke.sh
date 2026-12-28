@@ -4,14 +4,21 @@ set -euo pipefail
 REPOSITORY=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 SMOKE_ROOT=$(mktemp -d)
 trap 'rm -rf "$SMOKE_ROOT"' EXIT
-PYTHON_BIN=${PYTHON:-"$REPOSITORY/.venv-local/bin/python"}
-if [[ ! -x "$PYTHON_BIN" ]]; then
+if [[ -n "${PYTHON:-}" ]]; then
+    PYTHON_BIN=$(command -v "$PYTHON" || true)
+elif [[ -n "${VIRTUAL_ENV:-}" && -x "$VIRTUAL_ENV/bin/python" ]]; then
+    PYTHON_BIN="$VIRTUAL_ENV/bin/python"
+elif [[ -x "$REPOSITORY/.venv-local/bin/python" ]]; then
+    PYTHON_BIN="$REPOSITORY/.venv-local/bin/python"
+else
     PYTHON_BIN=$(command -v python3 || command -v python || true)
 fi
 if [[ -z "$PYTHON_BIN" || ! -x "$PYTHON_BIN" ]]; then
     echo "No Python interpreter is available for the wheel smoke" >&2
     exit 1
 fi
+# Resolve relative interpreter paths before leaving the checkout.
+PYTHON_BIN=$("$PYTHON_BIN" -c 'import sys; print(sys.executable)')
 
 WHEEL=$("$PYTHON_BIN" - "$REPOSITORY/dist" <<'PY'
 from pathlib import Path
@@ -93,6 +100,7 @@ for path in (source / "examples/rfd3_mosaic").glob("*.yaml"):
         raise SystemExit(f"Missing example in wheel: {path.name}")
 PYTHON
 
+# A placeholder checks path resolution only; this smoke never loads weights.
 printf 'release-smoke-checkpoint\n' > "$SMOKE_ROOT/rfd3_latest.ckpt"
 printf 'data_release_smoke\n' > "$SMOKE_ROOT/source.cif"
 cat > "$SMOKE_ROOT/template.json" <<'EOF'
