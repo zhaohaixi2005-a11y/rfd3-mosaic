@@ -1,6 +1,8 @@
 """Load many Mosaic CIF outputs into one PyMOL multi-state object.
 
-Run inside PyMOL, then call for example::
+Run inside PyMOL, then enter these PyMOL commands:
+
+.. code-block:: text
 
     run /path/to/load_cif_ensemble.py
     load_cif_ensemble /path/to/generated_structures, mosaic_batch
@@ -93,9 +95,10 @@ def load_cif_ensemble(
             paths = []
             for index, member in enumerate(members, start=1):
                 destination = temporary_root / f"{index:05d}_{Path(member).name}"
-                with archive.open(member) as input_handle, destination.open(
-                    "wb"
-                ) as output_handle:
+                with (
+                    archive.open(member) as input_handle,
+                    destination.open("wb") as output_handle,
+                ):
                     shutil.copyfileobj(input_handle, output_handle)
                 paths.append(destination)
             for state, path in enumerate(paths, start=1):

@@ -46,9 +46,7 @@ def _find_run_files(run_dir: Path) -> tuple[Path, Path]:
         None,
     )
     if compiled_input is None:
-        raise FileNotFoundError(
-            f"No compiled rfd3_input.json found below {run_dir}"
-        )
+        raise FileNotFoundError(f"No compiled rfd3_input.json found below {run_dir}")
     result_paths = sorted(run_dir.glob("*model_0.json"))
     if len(result_paths) != 1:
         raise ValueError(
@@ -73,17 +71,13 @@ def _result_structure(result_path: Path) -> Path:
         candidate = Path(f"{stem}{suffix}")
         if candidate.is_file():
             return candidate
-    raise FileNotFoundError(
-        f"No result CIF/PDB exists beside {result_path}"
-    )
+    raise FileNotFoundError(f"No result CIF/PDB exists beside {result_path}")
 
 
 def _parse_selector(value: str) -> tuple[str, int, int]:
     match = _SELECTOR.fullmatch(value)
     if match is None:
-        raise ValueError(
-            f"Fixed selector {value!r} is not a contiguous chain range"
-        )
+        raise ValueError(f"Fixed selector {value!r} is not a contiguous chain range")
     chain, start, end = match.groups()
     return chain, int(start), int(end)
 
@@ -114,11 +108,7 @@ def _atom_lookup(
     *,
     label_order: bool = False,
 ) -> dict[tuple[str, int, str], np.ndarray]:
-    atoms = [
-        atom
-        for atom in cmd.get_model(object_name).atom
-        if _is_heavy(atom)
-    ]
+    atoms = [atom for atom in cmd.get_model(object_name).atom if _is_heavy(atom)]
     label_residue: dict[tuple[str, int], int] = {}
     if label_order:
         next_index: dict[str, int] = {}
@@ -136,17 +126,11 @@ def _atom_lookup(
         auth_residue = _residue_number(str(atom.resi))
         key = (
             chain,
-            (
-                label_residue[(chain, auth_residue)]
-                if label_order
-                else auth_residue
-            ),
+            (label_residue[(chain, auth_residue)] if label_order else auth_residue),
             str(atom.name).upper(),
         )
         if key in lookup:
-            raise ValueError(
-                f"Object {object_name!r} has duplicate heavy atom {key}"
-            )
+            raise ValueError(f"Object {object_name!r} has duplicate heavy atom {key}")
         lookup[key] = np.asarray(atom.coord, dtype=float)
     return lookup
 
@@ -173,9 +157,7 @@ def _runtime_action_index(value, registry_order: list[str]) -> int:
         try:
             index = int(str(value))
         except (TypeError, ValueError) as error:
-            raise ValueError(
-                f"Unknown runtime symmetry action {value!r}"
-            ) from error
+            raise ValueError(f"Unknown runtime symmetry action {value!r}") from error
     if not 0 <= index < len(registry_order):
         raise ValueError(
             f"Runtime symmetry action {index} is outside the declared "
@@ -273,8 +255,7 @@ def _fixed_alignment_coordinates(
             observed.append(output_coordinate)
         if not expected:
             raise ValueError(
-                "No preexpanded globally fixed atoms were available for "
-                "alignment"
+                "No preexpanded globally fixed atoms were available for " "alignment"
             )
         return np.asarray(expected, dtype=float), np.asarray(observed, dtype=float)
 
@@ -283,14 +264,12 @@ def _fixed_alignment_coordinates(
     fixed_orbits = [
         orbit
         for orbit in orbits or []
-        if isinstance(orbit, dict)
-        and orbit.get("mobility_mode", "fixed") == "fixed"
+        if isinstance(orbit, dict) and orbit.get("mobility_mode", "fixed") == "fixed"
     ]
     alignment_orbits = fixed_orbits or [
         orbit
         for orbit in orbits or []
-        if isinstance(orbit, dict)
-        and orbit.get("mobility_mode") == "orbit_rigid"
+        if isinstance(orbit, dict) and orbit.get("mobility_mode") == "orbit_rigid"
     ]
 
     if alignment_orbits and isinstance(groups, list) and groups:
@@ -316,10 +295,7 @@ def _fixed_alignment_coordinates(
             ]
             group_ids = orbit.get("group_ids")
             if isinstance(group_ids, list) and group_ids:
-                by_id = {
-                    str(group.get("group_id")): group
-                    for group in selected_groups
-                }
+                by_id = {str(group.get("group_id")): group for group in selected_groups}
                 missing = [
                     str(group_id)
                     for group_id in group_ids
@@ -330,9 +306,7 @@ def _fixed_alignment_coordinates(
                         f"Fixed constraint orbit {orbit_id!r} is missing "
                         f"runtime groups {missing}"
                     )
-                selected_groups = [
-                    by_id[str(group_id)] for group_id in group_ids
-                ]
+                selected_groups = [by_id[str(group_id)] for group_id in group_ids]
             if not selected_groups:
                 raise ValueError(
                     f"Fixed constraint orbit {orbit_id!r} has no runtime groups"
@@ -357,9 +331,7 @@ def _fixed_alignment_coordinates(
                         _parse_component(str(value)) for value in components
                     }
                     member_keys = sorted(
-                        key
-                        for key in orbit_keys
-                        if (key[0], key[1]) in member_residues
+                        key for key in orbit_keys if (key[0], key[1]) in member_residues
                     )
                     if not member_keys:
                         raise ValueError(
@@ -383,9 +355,7 @@ def _fixed_alignment_coordinates(
                     )
                     for key in member_keys:
                         coordinate = source_lookup[key]
-                        expected.append(
-                            coordinate @ matrix[:3, :3].T + matrix[:3, 3]
-                        )
+                        expected.append(coordinate @ matrix[:3, :3].T + matrix[:3, 3])
                         observed.append(
                             _mapped_output_coordinate(
                                 key,
@@ -412,9 +382,7 @@ def _fixed_alignment_coordinates(
             )
             for key in atom_keys:
                 coordinate = source_lookup[key]
-                expected.append(
-                    coordinate @ matrix[:3, :3].T + matrix[:3, 3]
-                )
+                expected.append(coordinate @ matrix[:3, :3].T + matrix[:3, 3])
                 observed.append(
                     _mapped_output_coordinate(
                         key,
@@ -470,8 +438,7 @@ def _sequence_coverage(
     """Fraction of source residues in chains found intact inside target."""
 
     target_sequences = [
-        tuple(residue["resn"] for residue in residues)
-        for residues in target.values()
+        tuple(residue["resn"] for residue in residues) for residues in target.values()
     ]
     covered = 0
     total = 0
@@ -501,8 +468,7 @@ def _infer_loaded_objects(
         return reference, design
     if reference or design:
         raise ValueError(
-            "Provide both reference and design, or omit both for automatic "
-            "detection"
+            "Provide both reference and design, or omit both for automatic " "detection"
         )
     reference_candidates = [
         name
@@ -514,8 +480,7 @@ def _infer_loaded_objects(
     design_candidates = [
         name
         for name in objects
-        if "model_0" in name.lower()
-        or "design" in name.lower()
+        if "model_0" in name.lower() or "design" in name.lower()
     ]
     if len(reference_candidates) == 1 and len(design_candidates) == 1:
         if reference_candidates[0] != design_candidates[0]:
@@ -563,14 +528,10 @@ def _matched_fragment_coordinates(
         strict=True,
     ):
         common_atoms = sorted(
-            set(reference_residue["atoms"]).intersection(
-                design_residue["atoms"]
-            )
+            set(reference_residue["atoms"]).intersection(design_residue["atoms"])
         )
         for atom_name in common_atoms:
-            reference_coordinates.append(
-                reference_residue["atoms"][atom_name]
-            )
+            reference_coordinates.append(reference_residue["atoms"][atom_name])
             design_coordinates.append(design_residue["atoms"][atom_name])
     return (
         np.asarray(reference_coordinates, dtype=float),
@@ -591,18 +552,12 @@ def _structure_match_candidates(
     candidates_by_fragment: list[list[dict]] = []
     reference_residue_count = 0
     for reference_chain, reference_residues in reference_chains.items():
-        reference_sequence = tuple(
-            residue["resn"] for residue in reference_residues
-        )
+        reference_sequence = tuple(residue["resn"] for residue in reference_residues)
         reference_residue_count += len(reference_sequence)
         fragment_candidates: list[dict] = []
         for design_chain, design_residues in design_chains.items():
-            design_sequence = tuple(
-                residue["resn"] for residue in design_residues
-            )
-            for start in range(
-                len(design_sequence) - len(reference_sequence) + 1
-            ):
+            design_sequence = tuple(residue["resn"] for residue in design_residues)
+            for start in range(len(design_sequence) - len(reference_sequence) + 1):
                 if (
                     design_sequence[start : start + len(reference_sequence)]
                     != reference_sequence
@@ -701,8 +656,7 @@ def _select_structural_correspondence(
             if residual <= inlier_rmsd
         )
         robust_error = sum(
-            len(candidate["observed"])
-            * min(residual, inlier_rmsd * 2.0) ** 2
+            len(candidate["observed"]) * min(residual, inlier_rmsd * 2.0) ** 2
             for candidate, residual in zip(selection, residuals, strict=True)
         )
         key = (-inlier_atoms, robust_error, proposal["internal_rmsd"])
@@ -730,17 +684,12 @@ def _select_structural_correspondence(
         inliers = [
             candidate
             for candidate in selected
-            if _transformed_rmsd(candidate, rotation, translation)
-            <= inlier_rmsd
+            if _transformed_rmsd(candidate, rotation, translation) <= inlier_rmsd
         ]
         if not inliers:
             break
-        expected = np.concatenate(
-            [candidate["expected"] for candidate in inliers]
-        )
-        observed = np.concatenate(
-            [candidate["observed"] for candidate in inliers]
-        )
+        expected = np.concatenate([candidate["expected"] for candidate in inliers])
+        observed = np.concatenate([candidate["observed"] for candidate in inliers])
         rotation, translation, _ = _kabsch(observed, expected)
         best_selection = selected
 
@@ -754,12 +703,8 @@ def _select_structural_correspondence(
             "The two CIFs share motif sequences but no consistent rigid "
             "three-dimensional correspondence"
         )
-    expected = np.concatenate(
-        [candidate["expected"] for candidate in inliers]
-    )
-    observed = np.concatenate(
-        [candidate["observed"] for candidate in inliers]
-    )
+    expected = np.concatenate([candidate["expected"] for candidate in inliers])
+    observed = np.concatenate([candidate["observed"] for candidate in inliers])
     rotation, translation, rmsd = _kabsch(observed, expected)
     return inliers, rotation, translation, rmsd
 
@@ -777,7 +722,10 @@ def mosaic_align_cifs(
         if required not in objects:
             raise ValueError(f"PyMOL object {required!r} is not loaded")
     replace_existing = str(replace).lower() not in {
-        "0", "false", "no", "off",
+        "0",
+        "false",
+        "no",
+        "off",
     }
     if output_object in objects:
         if not replace_existing:
@@ -786,21 +734,15 @@ def mosaic_align_cifs(
                 "replace=1 or delete it before rerunning"
             )
         if output_object in {reference, design}:
-            raise ValueError(
-                "The aligned output object cannot overwrite either input"
-            )
+            raise ValueError("The aligned output object cannot overwrite either input")
         cmd.delete(output_object)
 
     candidates, reference_residue_count = _structure_match_candidates(
         reference,
         design,
     )
-    inliers, rotation, translation, rmsd = (
-        _select_structural_correspondence(candidates)
-    )
-    matched_residues = sum(
-        candidate["residue_count"] for candidate in inliers
-    )
+    inliers, rotation, translation, rmsd = _select_structural_correspondence(candidates)
+    matched_residues = sum(candidate["residue_count"] for candidate in inliers)
     matched_atoms = sum(len(candidate["observed"]) for candidate in inliers)
 
     cmd.create(output_object, design)
@@ -876,14 +818,12 @@ def _fixed_source_residues(example: dict) -> set[tuple[str, int]]:
     fixed_components = [
         orbit
         for orbit in orbits
-        if isinstance(orbit, dict)
-        and orbit.get("mobility_mode", "fixed") == "fixed"
+        if isinstance(orbit, dict) and orbit.get("mobility_mode", "fixed") == "fixed"
     ]
     alignment_components = fixed_components or [
         orbit
         for orbit in orbits
-        if isinstance(orbit, dict)
-        and orbit.get("mobility_mode") == "orbit_rigid"
+        if isinstance(orbit, dict) and orbit.get("mobility_mode") == "orbit_rigid"
     ]
     if not alignment_components:
         raise ValueError(
@@ -908,15 +848,11 @@ def _kabsch(
     reference_zero = reference - reference_center
     left, _, right_t = np.linalg.svd(moving_zero.T @ reference_zero)
     correction = np.eye(3)
-    correction[-1, -1] = (
-        -1.0 if np.linalg.det(left @ right_t) < 0.0 else 1.0
-    )
+    correction[-1, -1] = -1.0 if np.linalg.det(left @ right_t) < 0.0 else 1.0
     rotation = left @ correction @ right_t
     translation = reference_center - moving_center @ rotation
     aligned = moving @ rotation + translation
-    rmsd = float(
-        np.sqrt(np.mean(np.sum((aligned - reference) ** 2, axis=-1)))
-    )
+    rmsd = float(np.sqrt(np.mean(np.sum((aligned - reference) ** 2, axis=-1))))
     return rotation, translation, rmsd
 
 
@@ -934,7 +870,10 @@ def mosaic_align_fixed(
         if required not in objects:
             raise ValueError(f"PyMOL object {required!r} is not loaded")
     replace_existing = str(replace).lower() not in {
-        "0", "false", "no", "off",
+        "0",
+        "false",
+        "no",
+        "off",
     }
     if output_object in objects:
         if not replace_existing:
@@ -949,9 +888,7 @@ def mosaic_align_fixed(
             )
         cmd.delete(output_object)
 
-    compiled_path, result_path = _find_run_files(
-        Path(run_dir).expanduser().resolve()
-    )
+    compiled_path, result_path = _find_run_files(Path(run_dir).expanduser().resolve())
     example = _single_example(compiled_path)
     result = json.loads(result_path.read_text(encoding="utf-8"))
     source_residues = _fixed_source_residues(example)
@@ -965,8 +902,7 @@ def mosaic_align_fixed(
     }
     if not source_lookup:
         raise ValueError(
-            "The loaded reference object contains none of the compiled "
-            "fixed atoms"
+            "The loaded reference object contains none of the compiled " "fixed atoms"
         )
     output_lookup = _atom_lookup(design, label_order=True)
     output_chains = sorted(
@@ -1020,8 +956,7 @@ def mosaic_align_fixed(
 
     orbits = extra.get("motif_constraint_orbits") or []
     has_global_fixed_orbit = any(
-        isinstance(orbit, dict)
-        and orbit.get("mobility_mode", "fixed") == "fixed"
+        isinstance(orbit, dict) and orbit.get("mobility_mode", "fixed") == "fixed"
         for orbit in orbits
     )
     alignment_basis = (
@@ -1059,18 +994,18 @@ def mosaic_load_run(
     aligned_object = f"{prefix}_design_aligned"
     existing = set(cmd.get_names("objects", enabled_only=0))
     collisions = sorted(
-        existing.intersection(
-            {reference_object, design_object, aligned_object}
-        )
+        existing.intersection({reference_object, design_object, aligned_object})
     )
     if collisions:
         replace_existing = str(replace).lower() not in {
-            "0", "false", "no", "off",
+            "0",
+            "false",
+            "no",
+            "off",
         }
         if not replace_existing:
             raise ValueError(
-                "Refusing to overwrite existing PyMOL objects: "
-                + ", ".join(collisions)
+                "Refusing to overwrite existing PyMOL objects: " + ", ".join(collisions)
             )
         for object_name in collisions:
             cmd.delete(object_name)
@@ -1098,10 +1033,7 @@ def mosaic_load_run(
 
     print(f"reference: {reference_path}")
     print(f"raw design: {design_path}")
-    print(
-        "objects: "
-        f"{reference_object}, {design_object}, {aligned_object}"
-    )
+    print("objects: " f"{reference_object}, {design_object}, {aligned_object}")
 
 
 def mosaic_align(
@@ -1184,8 +1116,7 @@ def mosaic_align(
         "[compiled pre-diffusion input]"
     )
     print(
-        f"mosaic_align generated result (original object hidden): "
-        f"{design_object}"
+        f"mosaic_align generated result (original object hidden): " f"{design_object}"
     )
     print(
         f"mosaic_align display copy (magenta): {output_object} "

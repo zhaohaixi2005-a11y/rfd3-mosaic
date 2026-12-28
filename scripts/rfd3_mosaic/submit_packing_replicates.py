@@ -16,12 +16,10 @@ import yaml
 
 BASE_DESIGNS = {
     "locked": (
-        "experiments/"
-        "lrz_public_c3_locked_packing_patch_capture_v100_50step.yaml"
+        "experiments/" "lrz_public_c3_locked_packing_patch_capture_v100_50step.yaml"
     ),
     "guided": (
-        "experiments/"
-        "lrz_public_c3_joint_packing_patch_capture_v100_50step.yaml"
+        "experiments/" "lrz_public_c3_joint_packing_patch_capture_v100_50step.yaml"
     ),
 }
 DEFAULT_PROFILE = "configs/rfd3_mosaic/sites/lrz/any_gpu.yaml"
@@ -163,9 +161,7 @@ def main() -> None:
         if not source_input.is_absolute():
             source_input = (source.parent / source_input).resolve()
         if not source_input.is_file():
-            raise FileNotFoundError(
-                f"Input structure does not exist: {source_input}"
-            )
+            raise FileNotFoundError(f"Input structure does not exist: {source_input}")
         for seed in seeds:
             profile = profiles[job_index % len(profiles)]
             job_index += 1
@@ -191,9 +187,7 @@ def main() -> None:
             payload["name"] = f"c3-{mode}-packing-t50-s{seed}"
             payload["output"] = dict(base["output"])
             payload["output"]["root"] = str(run_root)
-            payload["output"]["campaign"] = (
-                f"public-c3-packing-evidence-{stamp}"
-            )
+            payload["output"]["campaign"] = f"public-c3-packing-evidence-{stamp}"
             generated = output / f"{mode}_s{seed}.yaml"
             generated.write_text(
                 yaml.safe_dump(payload, sort_keys=False),
@@ -203,20 +197,14 @@ def main() -> None:
                 sys.executable,
                 "-m",
                 "rfd3_mosaic.cli",
-                (
-                    "plan"
-                    if arguments.defer_runtime_preflight
-                    else "validate"
-                ),
+                ("plan" if arguments.defer_runtime_preflight else "validate"),
                 str(generated),
                 "--profile",
                 profile,
             ]
             validation = _run(validation_command)
             if validation.returncode != 0:
-                raise SystemExit(
-                    f"Packing validation failed for {mode} seed {seed}"
-                )
+                raise SystemExit(f"Packing validation failed for {mode} seed {seed}")
             record: dict[str, Any] = {
                 "mode": mode,
                 "seed": seed,
@@ -251,13 +239,9 @@ def main() -> None:
                 job_match = JOB_ID_PATTERN.search(submission.stdout)
                 index_match = RUN_INDEX_PATTERN.search(submission.stdout)
                 record["returncode"] = submission.returncode
-                record["job_id"] = (
-                    job_match.group(1) if job_match is not None else None
-                )
+                record["job_id"] = job_match.group(1) if job_match is not None else None
                 record["run_index"] = (
-                    index_match.group(1).strip()
-                    if index_match is not None
-                    else None
+                    index_match.group(1).strip() if index_match is not None else None
                 )
                 record["submitted"] = submission.returncode == 0
                 if submission.returncode != 0:
@@ -278,9 +262,7 @@ def main() -> None:
             "same campaign seed gives locked and guided the same ordered "
             "pre-diffusion pose seeds; each design uses one pose"
         ),
-        "requested_output_count": len(modes)
-        * len(seeds)
-        * arguments.designs_per_job,
+        "requested_output_count": len(modes) * len(seeds) * arguments.designs_per_job,
         "records": records,
     }
     manifest_path = output / "campaign_manifest.json"
@@ -291,8 +273,7 @@ def main() -> None:
     print(f"campaign manifest: {manifest_path}")
     if submission_failures:
         raise SystemExit(
-            "Packing campaign submission failed for: "
-            + ", ".join(submission_failures)
+            "Packing campaign submission failed for: " + ", ".join(submission_failures)
         )
 
 

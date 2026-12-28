@@ -23,9 +23,7 @@ DEFAULT_RUN_ROOT = Path(
         str(Path.home() / "rfd3-mosaic-runs"),
     )
 )
-DEFAULT_TEMPLATE = Path(
-    "experiments/lrz_mosaic_lhd101_c3_guided_50step_template.yaml"
-)
+DEFAULT_TEMPLATE = Path("experiments/lrz_mosaic_lhd101_c3_guided_50step_template.yaml")
 DEFAULT_PROFILE = Path("configs/rfd3_mosaic/sites/lrz/any_gpu.yaml")
 JOB_ID_PATTERN = re.compile(r"Submitted batch job ([0-9]+)")
 
@@ -132,17 +130,10 @@ def main() -> None:
         raise ValueError("--diffusion-seeds-per-pose must be positive")
     if pose_seeds and arguments.mode != "pilot":
         raise ValueError("--pose-seeds is reserved for independent pilot jobs")
-    if (
-        arguments.diffusion_seeds_per_pose != 1
-        and not pose_seeds
-    ):
-        raise ValueError(
-            "--diffusion-seeds-per-pose requires explicit --pose-seeds"
-        )
+    if arguments.diffusion_seeds_per_pose != 1 and not pose_seeds:
+        raise ValueError("--diffusion-seeds-per-pose requires explicit --pose-seeds")
     pilot_matrix_size = (
-        len(pose_seeds) * arguments.diffusion_seeds_per_pose
-        if pose_seeds
-        else 0
+        len(pose_seeds) * arguments.diffusion_seeds_per_pose if pose_seeds else 0
     )
     if (
         pose_seeds
@@ -155,9 +146,7 @@ def main() -> None:
         )
 
     default_total = (
-        pilot_matrix_size
-        if pose_seeds
-        else (1 if arguments.mode == "pilot" else 1000)
+        pilot_matrix_size if pose_seeds else (1 if arguments.mode == "pilot" else 1000)
     )
     total = arguments.total_designs or default_total
     per_job = 1 if arguments.mode == "pilot" else arguments.designs_per_job
@@ -205,27 +194,20 @@ def main() -> None:
         design_start = shard_index * per_job
         diffusion_seed = arguments.seed_start + design_start
         pose_seed = (
-            pilot_pose_schedule[shard_index]
-            if pilot_pose_schedule
-            else diffusion_seed
+            pilot_pose_schedule[shard_index] if pilot_pose_schedule else diffusion_seed
         )
         payload = deepcopy(source)
         payload["name"] = (
-            f"lhd101-c3-guided-{shard_index:04d}"
-            f"-p{pose_seed}-s{diffusion_seed}"
+            f"lhd101-c3-guided-{shard_index:04d}" f"-p{pose_seed}-s{diffusion_seed}"
         )
         payload["input"] = str(source_input)
         payload["sampling"] = dict(payload["sampling"])
         payload["sampling"]["designs"] = shard_designs
         payload["sampling"]["seed"] = diffusion_seed
-        payload["sampling"]["initial_pose"] = dict(
-            payload["sampling"]["initial_pose"]
-        )
+        payload["sampling"]["initial_pose"] = dict(payload["sampling"]["initial_pose"])
         payload["sampling"]["initial_pose"]["seed"] = pose_seed
         payload["output"] = dict(payload["output"])
-        payload["output"]["root"] = str(
-            arguments.run_root.expanduser().resolve()
-        )
+        payload["output"]["root"] = str(arguments.run_root.expanduser().resolve())
         payload["output"]["campaign"] = campaign_tag
 
         frozen = designs_dir / f"shard_{shard_index:04d}.yaml"

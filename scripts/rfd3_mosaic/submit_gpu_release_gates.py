@@ -24,10 +24,7 @@ LARGE_PROFILE = "configs/rfd3_mosaic/sites/lrz/large_gpu.yaml"
 GATES: dict[str, dict[str, Any]] = {
     "cross-chain-topology": {
         "tier": "closure",
-        "design": (
-            "experiments/"
-            "lrz_mosaic_lhd101_c3_guided_50step_template.yaml"
-        ),
+        "design": ("experiments/" "lrz_mosaic_lhd101_c3_guided_50step_template.yaml"),
         "profile": SMALL_PROFILE,
         "designs": 6,
         "defer_runtime_preflight": True,
@@ -53,8 +50,7 @@ GATES: dict[str, dict[str, Any]] = {
     "locked-packing": {
         "tier": "core",
         "design": (
-            "experiments/"
-            "lrz_public_c3_locked_packing_patch_capture_v100_50step.yaml"
+            "experiments/" "lrz_public_c3_locked_packing_patch_capture_v100_50step.yaml"
         ),
         "profile": SMALL_PROFILE,
         "designs": 4,
@@ -71,8 +67,7 @@ GATES: dict[str, dict[str, Any]] = {
     "guided-packing": {
         "tier": "core",
         "design": (
-            "experiments/"
-            "lrz_public_c3_joint_packing_patch_capture_v100_50step.yaml"
+            "experiments/" "lrz_public_c3_joint_packing_patch_capture_v100_50step.yaml"
         ),
         "profile": SMALL_PROFILE,
         "designs": 4,
@@ -89,10 +84,7 @@ GATES: dict[str, dict[str, Any]] = {
     },
     "d3-dynamic": {
         "tier": "core",
-        "design": (
-            "experiments/"
-            "lrz_public_d3_two_orbit_mobility_v100_canary.yaml"
-        ),
+        "design": ("experiments/" "lrz_public_d3_two_orbit_mobility_v100_canary.yaml"),
         "profile": SMALL_PROFILE,
         "designs": 1,
         "claim": "six-action D3 dynamic multi-orbit control",
@@ -106,8 +98,7 @@ GATES: dict[str, dict[str, Any]] = {
     "c4-c2-quotient": {
         "tier": "closure",
         "design": (
-            "experiments/"
-            "lrz_public_c4_c2_quotient_orbit_v100_canary_s943.yaml"
+            "experiments/" "lrz_public_c4_c2_quotient_orbit_v100_canary_s943.yaml"
         ),
         "profile": SMALL_PROFILE,
         "designs": 1,
@@ -122,8 +113,7 @@ GATES: dict[str, dict[str, Any]] = {
     "t-static": {
         "tier": "core",
         "design": (
-            "experiments/"
-            "lrz_public_t_two_orbit_initialized_short_v100_smoke.yaml"
+            "experiments/" "lrz_public_t_two_orbit_initialized_short_v100_smoke.yaml"
         ),
         "profile": LARGE_PROFILE,
         "designs": 1,
@@ -132,8 +122,7 @@ GATES: dict[str, dict[str, Any]] = {
     "t-packing": {
         "tier": "core",
         "design": (
-            "experiments/"
-            "lrz_public_t_designed_interface_packing_v4_v100_canary.yaml"
+            "experiments/" "lrz_public_t_designed_interface_packing_v4_v100_canary.yaml"
         ),
         "profile": LARGE_PROFILE,
         "designs": 1,
@@ -148,8 +137,7 @@ GATES: dict[str, dict[str, Any]] = {
     "t-dynamic": {
         "tier": "closure",
         "design": (
-            "experiments/"
-            "lrz_public_t_two_orbit_mobility_t50_large_gpu_canary.yaml"
+            "experiments/" "lrz_public_t_two_orbit_mobility_t50_large_gpu_canary.yaml"
         ),
         "profile": LARGE_PROFILE,
         "designs": 1,
@@ -165,8 +153,7 @@ GATES: dict[str, dict[str, Any]] = {
     "o-static": {
         "tier": "extended",
         "design": (
-            "experiments/"
-            "lrz_public_o_static_runtime_t50_large_gpu_canary.yaml"
+            "experiments/" "lrz_public_o_static_runtime_t50_large_gpu_canary.yaml"
         ),
         "profile": LARGE_PROFILE,
         "designs": 1,
@@ -176,8 +163,7 @@ GATES: dict[str, dict[str, Any]] = {
     "o-dynamic": {
         "tier": "closure",
         "design": (
-            "experiments/"
-            "lrz_public_o_orbit_mobility_t50_large_gpu_canary.yaml"
+            "experiments/" "lrz_public_o_orbit_mobility_t50_large_gpu_canary.yaml"
         ),
         "profile": LARGE_PROFILE,
         "designs": 1,
@@ -193,8 +179,7 @@ GATES: dict[str, dict[str, Any]] = {
     "i-static": {
         "tier": "extended",
         "design": (
-            "experiments/"
-            "lrz_public_i_static_runtime_t50_large_gpu_canary.yaml"
+            "experiments/" "lrz_public_i_static_runtime_t50_large_gpu_canary.yaml"
         ),
         "profile": LARGE_PROFILE,
         "designs": 1,
@@ -204,8 +189,7 @@ GATES: dict[str, dict[str, Any]] = {
     "i-long-scaffold": {
         "tier": "extended",
         "design": (
-            "experiments/"
-            "lrz_public_i_long_scaffold_t50_large_gpu_canary.yaml"
+            "experiments/" "lrz_public_i_long_scaffold_t50_large_gpu_canary.yaml"
         ),
         "profile": LARGE_PROFILE,
         "designs": 1,
@@ -306,9 +290,7 @@ def main() -> None:
         selected_names = tuple(GATES)
     else:
         selected_names = tuple(
-            name
-            for name, gate in GATES.items()
-            if gate["tier"] == arguments.tier
+            name for name, gate in GATES.items() if gate["tier"] == arguments.tier
         )
     if not selected_names:
         raise ValueError("No GPU gates selected")
@@ -355,9 +337,7 @@ def main() -> None:
             encoding="utf-8",
         )
         profile = str((project / str(gate["profile"])).resolve())
-        defer_runtime_preflight = bool(
-            gate.get("defer_runtime_preflight", False)
-        )
+        defer_runtime_preflight = bool(gate.get("defer_runtime_preflight", False))
         validation_command = "plan" if defer_runtime_preflight else "validate"
         validate = _run(
             [
@@ -420,9 +400,7 @@ def main() -> None:
     print(f"campaign manifest: {manifest_path}")
 
     failed_validations = [
-        record["gate"]
-        for record in records
-        if record["validation_returncode"] != 0
+        record["gate"] for record in records if record["validation_returncode"] != 0
     ]
     failed_submissions = [
         record["gate"]

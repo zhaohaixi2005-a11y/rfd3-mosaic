@@ -4,18 +4,17 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import gzip
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
 import shlex
 import subprocess
-import sys
 import tarfile
 import tempfile
 import zlib
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path, PurePosixPath
 
 OWNER = "rfd3-mosaic-final-cif-sync-v1"
 STATE_NAME = ".mosaic_sync.json"
@@ -23,7 +22,7 @@ CHUNK = 1024 * 1024
 
 # Executed read-only on the remote host. JSON sidecars identify final outputs;
 # trajectory filenames alone must never qualify as completed designs.
-REMOTE = r'''
+REMOTE = r"""
 import gzip, hashlib, json, pathlib, sys, tarfile, time
 root = pathlib.Path(sys.argv[2]).resolve(strict=True)
 if not root.is_dir():
@@ -82,7 +81,7 @@ elif sys.argv[1] == "transfer":
             archive.add(source(name), arcname=name, recursive=False)
 else:
     raise ValueError("Unknown operation")
-'''
+"""
 
 
 def digest_stream(handle, target=None):
@@ -115,7 +114,10 @@ def ssh_command(args, operation, run_dir, names=None):
 def invoke(args, operation, run_dir, *, names=None, stdout=subprocess.PIPE):
     process = subprocess.run(
         ssh_command(args, operation, run_dir, names),
-        stdout=stdout, stderr=subprocess.PIPE, timeout=args.timeout, check=False,
+        stdout=stdout,
+        stderr=subprocess.PIPE,
+        timeout=args.timeout,
+        check=False,
     )
     if process.returncode:
         raise RuntimeError(process.stderr.decode("utf-8", errors="replace").strip())
@@ -137,7 +139,9 @@ def output_directory(root, relative):
 
 
 def write_state(directory, state):
-    with tempfile.NamedTemporaryFile("w", dir=directory, prefix=".sync-state-", delete=False) as handle:
+    with tempfile.NamedTemporaryFile(
+        "w", dir=directory, prefix=".sync-state-", delete=False
+    ) as handle:
         temporary = Path(handle.name)
         try:
             json.dump(state, handle, indent=2, sort_keys=True)
@@ -159,7 +163,9 @@ def sync_run(args, run):
     try:
         descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError:
-        raise RuntimeError("Sync lock exists; check for an active process before removing " + str(lock))
+        raise RuntimeError(
+            "Sync lock exists; check for an active process before removing " + str(lock)
+        )
     os.close(descriptor)
     try:
         return sync_inventory(args, inventory, directory)
@@ -169,22 +175,30 @@ def sync_run(args, run):
 
 def sync_inventory(args, inventory, directory):
     state_path = directory / STATE_NAME
-    identity = {"owner": OWNER, "host": args.host, "remote_run_dir": inventory["remote_run_dir"]}
+    identity = {
+        "owner": OWNER,
+        "host": args.host,
+        "remote_run_dir": inventory["remote_run_dir"],
+    }
     state = {**identity, "files": {}}
     if state_path.is_symlink():
         raise ValueError("Refusing symlink state file")
     if state_path.exists():
         state = json.loads(state_path.read_text())
         if any(state.get(key) != value for key, value in identity.items()):
-            raise ValueError("Destination already belongs to a different run or unknown manifest")
+            raise ValueError(
+                "Destination already belongs to a different run or unknown manifest"
+            )
     state["pending"] = inventory.get("pending", [])
     required, seen, original = [], set(), {}
     for entry in inventory["files"]:
         name, source = entry["name"], entry["source"]
         if (
-            Path(name).name != name or not name.endswith("_model_0.cif")
+            Path(name).name != name
+            or not name.endswith("_model_0.cif")
             or name.endswith(("_noisy_model_0.cif", "_denoised_model_0.cif"))
-            or source not in (name, name + ".gz") or name in seen
+            or source not in (name, name + ".gz")
+            or name in seen
         ):
             raise ValueError("Invalid or duplicate inventory member: " + name)
         seen.add(name)
@@ -200,27 +214,48 @@ def sync_inventory(args, inventory, directory):
                 continue
             previous = state["files"].get(name)
             if previous is None or observed != previous["plain"]:
-                raise ValueError("Refusing to overwrite unrecognized or locally modified file: " + str(target))
+                raise ValueError(
+                    "Refusing to overwrite unrecognized or locally modified file: "
+                    + str(target)
+                )
         required.append(entry)
     if required:
-        with tempfile.TemporaryDirectory(prefix=".mosaic-sync-", dir=directory) as temporary:
+        with tempfile.TemporaryDirectory(
+            prefix=".mosaic-sync-", dir=directory
+        ) as temporary:
             staging = Path(temporary)
             bundle = staging / "transfer.tar"
             with bundle.open("wb") as handle:
-                invoke(args, "transfer", inventory["remote_run_dir"],
-                       names=[entry["source"] for entry in required], stdout=handle)
+                invoke(
+                    args,
+                    "transfer",
+                    inventory["remote_run_dir"],
+                    names=[entry["source"] for entry in required],
+                    stdout=handle,
+                )
             with tarfile.open(bundle, "r:") as archive:
                 members = archive.getmembers()
                 expected = {entry["source"] for entry in required}
-                if (len(members) != len(expected) or {item.name for item in members} != expected
-                        or any(not item.isfile() for item in members)):
-                    raise ValueError("Archive members do not match requested regular files")
+                if (
+                    len(members) != len(expected)
+                    or {item.name for item in members} != expected
+                    or any(not item.isfile() for item in members)
+                ):
+                    raise ValueError(
+                        "Archive members do not match requested regular files"
+                    )
                 for entry in required:
                     raw = staging / "source.bin"
-                    with archive.extractfile(entry["source"]) as source, raw.open("wb") as target:
+                    with (
+                        archive.extractfile(entry["source"]) as source,
+                        raw.open("wb") as target,
+                    ):
                         observed = digest_stream(source, target)
                     if observed != entry["raw"]:
-                        raise ValueError("Compressed/source hash or size mismatch: " + entry["source"])
+                        raise ValueError(
+                            "Compressed/source hash or size mismatch: "
+                            + entry["source"]
+                        )
                     plain = staging / "output.cif"
                     opener = gzip.open if entry["source"].endswith(".gz") else open
                     with opener(raw, "rb") as source, plain.open("wb") as target:
@@ -228,44 +263,80 @@ def sync_inventory(args, inventory, directory):
                         target.flush()
                         os.fsync(target.fileno())
                     if observed != entry["plain"]:
-                        raise ValueError("Plain CIF hash or size mismatch: " + entry["name"])
+                        raise ValueError(
+                            "Plain CIF hash or size mismatch: " + entry["name"]
+                        )
                     destination = directory / entry["name"]
                     if destination.is_symlink() or (
                         (digest_file(destination) if destination.exists() else None)
                         != original[entry["name"]]
                     ):
-                        raise ValueError("Destination changed during transfer: " + str(destination))
+                        raise ValueError(
+                            "Destination changed during transfer: " + str(destination)
+                        )
                     os.replace(plain, destination)
                     state["files"][entry["name"]] = entry
                     write_state(directory, state)
     write_state(directory, state)
-    return {"remote_run_dir": inventory["remote_run_dir"], "destination": str(directory),
-            "final_files": len(seen), "downloaded": len(required), "skipped": len(seen) - len(required),
-            "pending": state["pending"]}
+    return {
+        "remote_run_dir": inventory["remote_run_dir"],
+        "destination": str(directory),
+        "final_files": len(seen),
+        "downloaded": len(required),
+        "skipped": len(seen) - len(required),
+        "pending": state["pending"],
+    }
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--manifest", type=Path, help='JSON: {"runs": [{"remote_run_dir": "/run", "destination": "task/job"}]}')
+    source.add_argument(
+        "--manifest",
+        type=Path,
+        help='JSON: {"runs": [{"remote_run_dir": "/run", "destination": "task/job"}]}',
+    )
     source.add_argument("--run-dir", help="One absolute remote run directory")
-    parser.add_argument("--relative-destination", help="Required with --run-dir; task/job under destination root")
+    parser.add_argument(
+        "--relative-destination",
+        help="Required with --run-dir; task/job under destination root",
+    )
     parser.add_argument("--destination-root", type=Path, required=True)
     parser.add_argument("--host", required=True)
     parser.add_argument("--socket", help="Existing SSH control socket")
-    parser.add_argument("--ssh-option", action="append", default=[], help="Repeat SSH -o options, e.g. UserKnownHostsFile=/path")
+    parser.add_argument(
+        "--ssh-option",
+        action="append",
+        default=[],
+        help="Repeat SSH -o options, e.g. UserKnownHostsFile=/path",
+    )
     parser.add_argument("--remote-python", default="python3")
-    parser.add_argument("--timeout", type=float, default=600, help="Timeout per SSH invocation, seconds")
-    parser.add_argument("--jobs", type=int, choices=range(1, 5), default=1,
-                        help="Independent runs to sync concurrently (1-4, default 1)")
+    parser.add_argument(
+        "--timeout", type=float, default=600, help="Timeout per SSH invocation, seconds"
+    )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        choices=range(1, 5),
+        default=1,
+        help="Independent runs to sync concurrently (1-4, default 1)",
+    )
     args = parser.parse_args(argv)
     if args.host.startswith("-") or not args.host or args.timeout <= 0:
         parser.error("Invalid host or timeout")
     if bool(args.run_dir) != bool(args.relative_destination):
         parser.error("--relative-destination is required only with --run-dir")
     try:
-        runs = (json.loads(args.manifest.read_text())["runs"] if args.manifest else
-                [{"remote_run_dir": args.run_dir, "destination": args.relative_destination}])
+        runs = (
+            json.loads(args.manifest.read_text())["runs"]
+            if args.manifest
+            else [
+                {
+                    "remote_run_dir": args.run_dir,
+                    "destination": args.relative_destination,
+                }
+            ]
+        )
         if not isinstance(runs, list) or not runs:
             raise ValueError("Manifest runs must be a nonempty list")
         destinations = [str(PurePosixPath(run["destination"])) for run in runs]
@@ -279,13 +350,29 @@ def main(argv=None):
                     result = future.result()
                     incomplete += bool(result.get("pending"))
                 except Exception as error:
-                    result = {**futures[future], "error": str(error), "status": "failed"}
+                    result = {
+                        **futures[future],
+                        "error": str(error),
+                        "status": "failed",
+                    }
                     incomplete += 1
                 print(json.dumps(result, ensure_ascii=False), flush=True)
         if incomplete:
-            parser.exit(1, f"Sync incomplete: {incomplete} run(s) failed or have pending metadata; rerun to retry.\n")
-    except (OSError, ValueError, KeyError, TypeError, RuntimeError, EOFError,
-            tarfile.TarError, subprocess.TimeoutExpired, zlib.error) as error:
+            parser.exit(
+                1,
+                f"Sync incomplete: {incomplete} run(s) failed or have pending metadata; rerun to retry.\n",
+            )
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        RuntimeError,
+        EOFError,
+        tarfile.TarError,
+        subprocess.TimeoutExpired,
+        zlib.error,
+    ) as error:
         parser.exit(1, "Sync failed: " + str(error) + "\n")
 
 
