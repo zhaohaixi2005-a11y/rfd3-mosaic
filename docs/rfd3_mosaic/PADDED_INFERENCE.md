@@ -45,6 +45,24 @@ Static tasks, other symmetry groups, partial diffusion and low-memory requests
 retain their existing defaults. An explicit legacy backend or legacy pair-bias
 cache keeps the legacy network selection.
 
+## Switch an existing task
+
+Prepared tasks record all resolved settings. To disable drag in an existing
+task, change these fields together; denoising can still use padded BF16:
+
+```yaml
+  enable_rigid_drag: false
+  drag_schedule: constant
+  drag_pair_pooling: full
+  drag_transport: none
+```
+
+For low-memory inference, also set `mosaic_denoiser_backend: legacy` and
+`mosaic_network_precision: 32-true`, then use `--low-memory` or set
+`low_memory_mode: true`. The CLI rejects a low-memory override that conflicts
+with padded inference or rigid drag. It does not silently change the recorded
+sampling protocol.
+
 ## What changes during sampling
 
 At 50 noise levels there are 49 denoiser calls and 48 possible drag updates.

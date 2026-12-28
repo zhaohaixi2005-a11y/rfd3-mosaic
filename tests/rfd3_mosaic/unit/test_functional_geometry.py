@@ -121,7 +121,7 @@ class FunctionalGeometrySchemaTestCase(unittest.TestCase):
 
     def test_load_resolves_the_structure_relative_to_specification(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
+            root = Path(temporary).resolve()
             (root / "site.pdb").write_text("END\n", encoding="utf-8")
             path = root / "functional.yaml"
             path.write_text(

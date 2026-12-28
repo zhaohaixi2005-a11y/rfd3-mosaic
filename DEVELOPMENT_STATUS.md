@@ -19,12 +19,17 @@ The December 28 review used Python 3.12, PyTorch 2.11.0 and AtomWorks 3.0.4.
 The inference implementation is unchanged from commit
 `fc2799c996fd7685f2e0fb64decdb1e212cb13bf`.
 
-- The Mosaic and RFD3 CPU suites passed **1,995 tests and 484 subtests**, with
+- The Mosaic and RFD3 CPU suites passed **2,016 tests and 492 subtests**, with
   **50 skips** for platform-specific or opt-in tests. This includes CUDA,
   Metal and checkpoint-dependent cases that were not run in the CPU review.
 - The worked tutorial prepared and validated its single C3 input: 2,988 atoms,
   483 residues and three protein chains. The batch tutorial prepared all three
   requested starts. These commands did not run diffusion.
+- Follow-up checks cover saved-task switches to static padded and legacy
+  low-memory execution for both full-copy and Pruned. CLI memory overrides
+  are revalidated, equivalent public boolean values select the same defaults,
+  and checkpoint diagnostics resolve profile-relative paths consistently
+  with execution.
 - The code and maintained Python helpers pass Ruff checks. Public documentation
   links and deployment boundaries are checked by `check_public_surface.py`.
 - Prior GPU acceptance and benchmark scope are recorded in

@@ -28,7 +28,7 @@ from rfd3_mosaic.result_auditing import (
 class PosthocAuditTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
-        self.run = Path(self.temporary.name) / "12345"
+        self.run = Path(self.temporary.name).resolve() / "12345"
         (self.run / "input").mkdir(parents=True)
         self.input = self.run / "input" / "rfd3_input.json"
         self.result = self.run / "result_model_0.json"

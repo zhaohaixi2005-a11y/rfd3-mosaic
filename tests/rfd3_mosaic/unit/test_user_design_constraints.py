@@ -1,6 +1,6 @@
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -127,6 +127,48 @@ class UserDesignConstraintTestCase(unittest.TestCase):
                         display.call_args.args[0].sampling.low_memory_mode, expected
                     )
                     self.assertEqual(config.read_bytes(), original)
+
+    def test_memory_override_rejects_incompatible_sampling_before_dispatch(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "motif.pdb").write_text("END\n")
+            config = root / "design.yaml"
+            for sampling in (
+                {"enable_rigid_drag": True},
+                {
+                    "mosaic_denoiser_backend": "padded",
+                    "cache_static_atom_pair_bias": False,
+                },
+            ):
+                config.write_text(
+                    yaml.safe_dump(
+                        {
+                            "name": "incompatible-memory",
+                            "input": "motif.pdb",
+                            "symmetry": "C3",
+                            "sampling": sampling,
+                        }
+                    )
+                )
+                original = config.read_bytes()
+                for command in ("plan", "validate", "render", "run"):
+                    with self.subTest(sampling=sampling, command=command):
+                        stream = StringIO()
+                        with (
+                            patch(
+                                "rfd3_mosaic.cli._print_public_design_plan"
+                            ) as display,
+                            redirect_stderr(stream),
+                        ):
+                            with self.assertRaises(SystemExit) as caught:
+                                main([command, str(config), "--low-memory"])
+                        self.assertEqual(caught.exception.code, 2)
+                        self.assertIn("standard memory", stream.getvalue())
+                        self.assertNotIn("Traceback", stream.getvalue())
+                        display.assert_not_called()
+                        self.assertEqual(config.read_bytes(), original)
 
     @staticmethod
     def _expert_supplied_interface(**updates: object) -> UserDesignSpec:

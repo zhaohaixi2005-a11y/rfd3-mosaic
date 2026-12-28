@@ -118,8 +118,10 @@ sampling:
 - **Schedule** — `timesteps` accepts integers from 2 to 200. The illustrated
   50 noise levels give 49 denoising steps.
 - **Seed movement** — Rigid drag translates both interface fragments together
-  during diffusion. Set `enable_rigid_drag: false` to keep their initial
-  placement fixed. Use this setting for low-memory inference.
+  during diffusion. To keep their initial placement fixed in a prepared task,
+  set `enable_rigid_drag: false` and `drag_schedule: constant`; keep
+  `drag_pair_pooling: full` and `drag_transport: none`. Low-memory inference
+  also requires the legacy network; see the [configuration switches](docs/rfd3_mosaic/PADDED_INFERENCE.md#switch-an-existing-task).
 - **Decoder pruning (comparison)** — Set `execution_backend: representative_monomer` and
   `representative_hidden_policy: decoder_dependencies` together. Both Mosaic
   backends support rigid drag.

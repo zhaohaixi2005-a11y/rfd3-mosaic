@@ -80,6 +80,8 @@ def installation_diagnostics(
         declared_checkpoint = Path(
             checkpoint or payload.get("checkpoint", "")
         ).expanduser()
+        if checkpoint is None and not declared_checkpoint.is_absolute():
+            declared_checkpoint = profile_path.parent / declared_checkpoint
     except Exception as error:
         record("execution_profile", False, str(error))
         declared_checkpoint = Path(checkpoint).expanduser() if checkpoint else None

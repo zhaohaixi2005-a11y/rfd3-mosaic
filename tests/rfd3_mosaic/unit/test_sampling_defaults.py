@@ -18,6 +18,41 @@ from rfd3_mosaic.sampling_plan import compile_sampling_plan
 from rfd3_mosaic.schema import UserDesignSpec
 
 
+@pytest.mark.parametrize("value", [True, "true", "True", "on", 1])
+@pytest.mark.parametrize("key", ["enable_rigid_drag", "enable_hoyeung_rigid_drag"])
+def test_equivalent_public_boolean_values_select_the_same_protocol(key, value):
+    raw = {
+        "name": "boolean-drag",
+        "input": "motif.pdb",
+        "symmetry": "C3",
+        "sampling": {key: value, "low_memory_mode": "false"},
+    }
+    before = copy.deepcopy(raw)
+    design = UserDesignSpec.model_validate(raw)
+    assert design.sampling.enable_rigid_drag
+    assert not design.sampling.low_memory_mode
+    assert raw == before
+    for name, expected in C3_DRAG_DEFAULTS.items():
+        assert getattr(design.sampling, name) == expected
+
+
+@pytest.mark.parametrize("cache", [True, "true", 1])
+def test_public_legacy_cache_boolean_preserves_the_network(cache):
+    design = UserDesignSpec.model_validate(
+        {
+            "name": "legacy-cache",
+            "input": "motif.pdb",
+            "symmetry": "C3",
+            "sampling": {
+                "enable_rigid_drag": True,
+                "cache_static_atom_pair_bias": cache,
+            },
+        }
+    )
+    assert design.sampling.cache_static_atom_pair_bias
+    assert design.sampling.mosaic_denoiser_backend == "legacy"
+
+
 @pytest.mark.parametrize("pruned", [False, True])
 def test_public_c3_drag_default_reaches_the_worker(pruned):
     raw = {
@@ -163,3 +198,44 @@ def test_direct_default_example_is_copyable(tmp_path):
     assert design.sampling.enable_rigid_drag
     for name, value in C3_DRAG_DEFAULTS.items():
         assert getattr(design.sampling, name) == value
+
+
+@pytest.mark.parametrize("pruned", [False, True])
+@pytest.mark.parametrize("low_memory", [False, True])
+def test_saved_drag_task_can_switch_to_documented_static_configuration(
+    tmp_path, pruned, low_memory
+):
+    from rfd3_mosaic.onboarding import copy_example
+    from rfd3_mosaic.schema import load_user_design
+
+    path = copy_example("default-c3-drag", tmp_path / "design.yaml", overwrite=False)
+    payload = load_user_design(path).model_dump()
+    payload["sampling"].update(
+        enable_rigid_drag=False,
+        drag_schedule="constant",
+        drag_pair_pooling="full",
+        drag_transport="none",
+        low_memory_mode=low_memory,
+    )
+    if pruned:
+        payload["sampling"].update(
+            execution_backend="representative_monomer",
+            representative_hidden_policy="decoder_dependencies",
+        )
+    if low_memory:
+        payload["sampling"].update(
+            mosaic_denoiser_backend="legacy",
+            mosaic_network_precision="32-true",
+        )
+
+    design = UserDesignSpec.model_validate(payload)
+    settings = compile_sampling_plan(design).diffusion.model_dump()
+    settings["sampler"] = dict(SAMPLER_PRESETS[settings["preset"]])
+    runtime = _sampler_dispatch_overrides(settings, {})
+
+    assert not runtime.get("enable_hoyeung_rigid_drag", False)
+    assert runtime["drag_schedule"] == "constant"
+    assert _network_inference_arguments(settings) == [
+        f"mosaic_denoiser_backend={'legacy' if low_memory else 'padded'}",
+        f"mosaic_network_precision={'32-true' if low_memory else 'bf16-mixed'}",
+    ]

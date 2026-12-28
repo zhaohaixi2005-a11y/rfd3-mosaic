@@ -74,6 +74,7 @@ from rfd3_mosaic.schema import (
     UserDesignSpec,
     UserDesignTask,
     UserOutputSpec,
+    UserSamplingSpec,
     load_simple_cage_intent,
     load_user_design,
 )
@@ -2778,13 +2779,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     if public_design is not None:
         low_memory = getattr(arguments, "low_memory", None)
         if low_memory is not None:
-            public_design = public_design.model_copy(
-                update={
-                    "sampling": public_design.sampling.model_copy(
-                        update={"low_memory_mode": low_memory}
-                    ),
-                }
-            )
+            try:
+                sampling = UserSamplingSpec.model_validate(
+                    {
+                        **public_design.sampling.model_dump(),
+                        "low_memory_mode": low_memory,
+                    }
+                )
+            except ValueError as error:
+                parser.error(str(error))
+            public_design = public_design.model_copy(update={"sampling": sampling})
         if arguments.command == "resolve":
             parser.error(
                 "resolve expects kind: simple_cage_intent; this file is "

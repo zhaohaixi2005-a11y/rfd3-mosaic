@@ -83,8 +83,10 @@ for the historical tested scope. Use the [current C3 drag configuration](PADDED_
 for padded BF16; copying a legacy cache setting into that configuration selects
 the legacy path instead.
 
-For a task with rigid drag, set `sampling.enable_rigid_drag` to `false`
-before using low-memory mode. For the direct example above, use
+For a prepared task with rigid drag, disable drag and reset its schedule;
+for a padded task, also select the legacy network before using low-memory
+mode. The [configuration switches](PADDED_INFERENCE.md#switch-an-existing-task)
+list the fields to change together. For the static legacy example above, use
 
 ```bash
 rfd3-mosaic run my-design.yaml --low-memory
