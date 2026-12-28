@@ -1,9 +1,9 @@
 # Ho-Yeung-style interface seed input
 
-The public `contig` shorthand specifies the two seed fragments, their N-to-C
-sequence order, and the generated linker length. It expands into the existing
-Mosaic generation and rigid-interface constraints. There is no second C-to-N
-connection table to maintain.
+Use `contig` to specify one rigid interface between two input chains for
+cyclic symmetry Cn with n ≥ 3. Each side can contain one or more fixed
+fragments. List them in the intended N-to-C order and specify a generated
+linker length between each successive pair.
 
 ```yaml
 name: my-interface-c4
@@ -23,7 +23,7 @@ output:
 ```
 
 - `X` means input chain **A**, and `Y` means input chain **B**, following
-  Ho Yeung's two-fragment convention. Other alphabetic chain IDs can be used
+  Ho Yeung's convention. Other alphabetic chain IDs can be used
   directly. X and Y are reserved aliases in this shorthand.
 - `Y211-241/70-100/X165-194` means B211–241, then 70–100 new residues,
   then A165–194. This connects the C terminus of the first selected fragment
@@ -31,10 +31,35 @@ output:
 - `X165-194/80/Y211-241` reverses the sequence order and fixes the linker
   length at 80 residues. Reversing order does not reverse residue order within
   a fragment.
-- Brackets around the single string are optional. This is a two-fragment subset
-  of Ho Yeung's contig syntax, not the full RFdiffusion contig language.
+- Brackets around the single string are optional. Mosaic supports a subset
+  of RFdiffusion contig syntax.
 - Do not also supply `generation`, `constraints`, or an assembly graph.
   Generated task YAMLs contain the expanded, explicit representation.
+
+## Discontinuous motifs
+
+The [discontinuous C3 example](../../examples/rfd3_mosaic/discontinuous_contig_cn.yaml)
+keeps two ranges from each side of the interface. Copy it with
+`rfd3-mosaic examples --copy discontinuous-cn --output split.yaml`.
+
+```yaml
+contig: Y211-220/5/Y226-241/70-100/X165-174/5/X180-194
+```
+
+Mosaic preserves all four fragments as one rigid interface. It skips the input
+coordinates of B221–225 and A175–179 and generates five residues at each gap.
+A linker of 70–100 residues connects B226–241 in copy k to A165–174 in a
+neighboring copy. Both shorter links stay within their respective copies.
+
+Use non-overlapping ranges and change input chains exactly once. A single
+range on either side is fine. Each linker needs a positive length or inclusive
+range. Mosaic never infers its length from the skipped residue numbers.
+
+The separate `resolve` workflow also accepts comma-separated ranges for a
+participant in a single binary interface, such as `A165-174,A180-194`.
+It orders each side by input residue number and applies `generation.length`
+to every link. This requires a full cyclic orbit. Use the slash-delimited
+`contig` above when the gaps and the bridge need different lengths.
 
 ## Prepare random starts, then run
 
@@ -56,7 +81,7 @@ experiment size nor a promise of 1,000 successful structures. For example, use
 
 This example draws 200 independent initializations and saves each one without ranking,
 replacement, or deduplication. Every draw records its random seed, rotation,
-translation, linker length, selected orbit offset, and expected pre-model seed
+translation, linker lengths, selected orbit offset, and expected pre-model seed
 coordinates. This command prepares inputs; it does not run GPU diffusion or
 filter out infeasible poses. Every staged draw must still pass compilation and
 runtime geometry checks.
@@ -79,43 +104,48 @@ For a first GPU smoke test, use the generated task:
 rfd3-mosaic run /path/to/new-pose-batch/trial-0000/mosaic.yaml
 ```
 
-During preparation, the program compares mean backbone N-atom positions for the
-two adjacent copies, following the original initializer. It chooses which
-adjacent copy supplies the second fragment. This is a geometric heuristic, not
-an optimization over all terminal distances, knotting, or linker routings.
-`orbit_offset` in the ledger always means **first fragment at k -> second at
-k+offset**. The historical `B_to_A_orbit_offset` alias is retained only for actual
-B-to-A connections.
+The initializer samples three independent integer Euler angles in [−180, 180]
+degrees and an integer x translation in [20, 30] Å. The rotations use the
+original coordinate frame and sample orientations nonuniformly. Symmetry
+copies use 360/n degree increments.
 
-The original random distribution is retained: three independent integer Euler
-angles in [-180, 180], an integer x translation in [20, 30] angstrom, then a linker
-length drawn uniformly from the inclusive bounds. Symmetry copies use 360/n
-degree increments. This reproduces the original initialization; it is not
-uniform sampling on SO(3). The input coordinates are not recentered before the
-random rotation, so prepare the seed's coordinate frame consistently.
+To choose between adjacent copies, the initializer compares mean backbone
+N-atom positions across all selected ranges on each side. This heuristic
+does not guarantee a feasible linker. It draws the bridge length first,
+then the same-side lengths in N-to-C order, uniformly within their inclusive
+bounds. In explicit YAML, linkers sharing a `tie_group` get one draw from
+the intersection of their ranges.
+
+In `pose_tasks.json`, `from_selector` and `to_selector` identify the fragments
+across the chain transition. Each attempt's `linker_length` and `orbit_offset`
+describe that bridge from copy k to copy k + offset. The historical
+`B_to_A_orbit_offset` alias appears only for B-to-A connections. For multiple
+linkers, `fragment_selectors` and each attempt's `linker_lengths` follow the
+contig order. The zero-based `bridge_index` identifies the crossing linker
+(index 1 in the example above).
 
 ## Scope and validation
 
 Supported in this input/preparation route:
 
-- One rigid interface comprising two contiguous fragments on different chains.
+- One rigid interface with one or more fixed ranges on each of two chains.
 - Pure standard protein residues with complete N, CA, C, O atoms in each selected
   residue; missing selected residues and insertion codes are rejected.
 - PDB or mmCIF (including `.pdb.gz`/`.cif.gz`); mmCIF selections use
   `label_asym_id` and `label_seq_id`, the same identifiers as the compiler.
 - Cyclic Cn with n >= 3, using the standard z axis and origin.
-- Both fragment orders. Extra unselected atoms in the input do not influence the
+- Either chain order. Extra unselected atoms in the input do not influence the
   random pose center or the neighbor choice.
 
 C2, Dn, T/O/I, multiple independent seed orbits, terminal extensions, and chain
 breaks are not enabled by this shorthand. For Dn, use the
-[experimental Dn guide](EXPERIMENTAL_DIHEDRAL.md).
+[experimental Dn guide](EXPERIMENTAL_DIHEDRAL.md) with one fragment per side.
 
 ## Choose whether the interface can move
 
 For standard-memory full-copy and pruned decoder runs with one fixed interface
 group, `prepare-poses` enables rigid drag by default in newly generated tasks.
-The two fragments move together during diffusion. Check the linker junctions
+All fixed fragments move together during diffusion. Check the linker junctions
 in the output even if the interface itself is preserved. To keep the initial
 placement fixed, add the following field to the existing sampling section.
 

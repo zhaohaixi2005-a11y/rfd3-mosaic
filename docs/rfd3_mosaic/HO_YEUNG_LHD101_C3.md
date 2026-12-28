@@ -5,7 +5,7 @@ interface-seed source](https://github.com/Khmelinskaia-Lab/RFdiffusion_interface
 The BSD notice is in [HO_YEUNG_INITIALIZER_BSD_NOTICE.txt](HO_YEUNG_INITIALIZER_BSD_NOTICE.txt).
 The original benchmark was scoped to the published LHD101 C3 interface and two
 exact input-file encodings. The public preparation route now also accepts
-[two-fragment Cn contigs](HOYEUNG_CONTIG_INPUT.md), while retaining the original
+[Cn contigs with multiple ranges per side](HOYEUNG_CONTIG_INPUT.md), while retaining the original
 LHD101/C3 draw sequence. The public source revision is not the historical
 `1479db7` variant.
 
@@ -28,7 +28,7 @@ Preparation writes 1000 independent pose tasks and a ledger; it does not launch
 1000 GPU jobs. Explicit smaller counts are supported for smoke checks. Counts up
 to 4096 are supported. This is 1000 unranked draws, not a best-of-1000 shortlist.
 
-For other two-fragment protein seeds with cyclic symmetry, use the
+For other two-chain protein interfaces with cyclic symmetry, use the
 [contig input guide](HOYEUNG_CONTIG_INPUT.md). For the separate geometry-ranking
 workflow, select the retained generic method (subject to its own capabilities):
 

@@ -429,6 +429,7 @@ class OnboardingTestCase(unittest.TestCase):
                 "supplied-interface-oligomer",
                 "supplied-interface-decoder",
                 "random-cn",
+                "discontinuous-cn",
                 "experimental-dn",
                 "experimental-dn-decoder",
             },
@@ -449,6 +450,7 @@ class OnboardingTestCase(unittest.TestCase):
                 )
                 if identifier in {
                     "random-cn",
+                    "discontinuous-cn",
                     "experimental-dn",
                     "experimental-dn-decoder",
                 }:

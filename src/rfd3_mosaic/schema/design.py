@@ -1075,7 +1075,11 @@ class UserDesignSpec(StrictModel):
     contig: str | None = Field(
         default=None,
         exclude=True,
-        description="Ho-Yeung two-fragment contig, e.g. Y211-241/70-100/X165-194; X=A, Y=B.",
+        description=(
+            "Cn interface contig with one or more fixed ranges per side and "
+            "a linker between successive ranges, e.g. Y211-241/70-100/X165-194 "
+            "(X=A, Y=B)."
+        ),
     )
     generation: tuple[GenerationClause, ...] = ()
     constraints: tuple[ConstraintClause, ...] = ()

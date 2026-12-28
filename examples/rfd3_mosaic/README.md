@@ -17,7 +17,7 @@ the input path and sets an output location next to the copied YAML.
 
 ## Random starting poses
 
-Use `prepare-poses` with these templates. The Cn example uses the default
+Use `prepare-poses` with these templates. The Cn examples use the default
 initializer. The two experimental Dn examples require `--method experimental-dihedral`
 and an explicit `--dihedral-height`. See the dihedral guide in the repository
 before interpreting contacts between the two cyclic components.
@@ -25,6 +25,7 @@ before interpreting contacts between the two cyclic components.
 | Copy ID | Input | Scope |
 | --- | --- | --- |
 | `random-cn` | [C3 with a two-fragment contig](hoyeung_contig_cn.yaml) | Cyclic, full-copy |
+| `discontinuous-cn` | [C3 with two fixed ranges per side](discontinuous_contig_cn.yaml) | Cyclic, full-copy |
 | `experimental-dn` | [D3 with explicit connections](experimental_dihedral_seed.yaml) | Dihedral, full-copy |
 | `experimental-dn-decoder` | [D3 with decoder pruning](experimental_dihedral_decoder_drag.yaml) | Dihedral, pruned decoder |
 

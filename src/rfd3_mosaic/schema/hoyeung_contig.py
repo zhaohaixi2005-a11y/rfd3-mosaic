@@ -1,9 +1,51 @@
-"""Lower the two-fragment Ho-Yeung input shorthand into the public schema."""
+"""Lower a two-sided Ho-Yeung interface contig into the public schema."""
 
 import re
+from collections.abc import Sequence
+from itertools import pairwise
 
 _FRAGMENT = re.compile(r"([A-Za-z]+)([1-9][0-9]*)(?:-([1-9][0-9]*))?")
 _LENGTH = re.compile(r"([1-9][0-9]*)(?:-([1-9][0-9]*))?")
+_CHAIN_ALIASES = {"X": "A", "Y": "B"}
+
+
+def parse_fragment(selector: str) -> tuple[str, int, int]:
+    """Parse one inclusive range, leaving explicit chain identifiers unchanged."""
+    match = _FRAGMENT.fullmatch(selector)
+    if match is None:
+        raise ValueError(f"Invalid contig fragment: {selector!r}")
+    chain, first, last = match.groups()
+    start, end = int(first), int(last or first)
+    if start > end:
+        raise ValueError(f"contig fragment range is reversed: {selector!r}")
+    return chain, start, end
+
+
+def validate_interface_fragments(fragments: Sequence[tuple[str, int, int]]) -> int:
+    """Return the zero-based index of the sole cross-chain linker in sequence order."""
+    crossings = [
+        i for i, (left, right) in enumerate(pairwise(fragments)) if left[0] != right[0]
+    ]
+    if len(crossings) != 1:
+        raise ValueError(
+            "contig requires two different protein chains with exactly one chain transition"
+        )
+    # Sort only for overlap detection. The declared order determines connectivity.
+    for (chain, _, end), (other, start, _) in pairwise(sorted(fragments)):
+        if chain == other and start <= end:
+            raise ValueError(f"contig fragments overlap at {chain}{start}")
+    return crossings[0]
+
+
+def _linker_length(token: str) -> dict[str, int]:
+    length = _LENGTH.fullmatch(token)
+    if length is None:
+        raise ValueError("contig linker must be a positive length or min-max range")
+    low = int(length.group(1))
+    high = int(length.group(2) or length.group(1))
+    if low > high:
+        raise ValueError("contig linker range is reversed")
+    return {"minimum": low, "maximum": high}
 
 
 def expand_interface_contig(value: object) -> object:
@@ -15,33 +57,18 @@ def expand_interface_contig(value: object) -> object:
     text = raw.strip()
     if text.startswith("[") and text.endswith("]"):
         text = text[1:-1]
-    parts = text.split("/")
-    if len(parts) != 3:
+    parts = [part.strip() for part in text.split("/")]
+    if len(parts) < 3 or len(parts) % 2 == 0:
         raise ValueError(
-            "contig requires exactly fragment/linker/fragment; chain breaks and terminal extensions are not supported"
+            "contig requires fragment/linker/fragment with an explicit linker "
+            "between every pair of successive fragments"
         )
-    selectors = []
-    chains = []
-    for part in (parts[0], parts[2]):
-        match = _FRAGMENT.fullmatch(part.strip())
-        if match is None:
-            raise ValueError(f"Invalid contig fragment: {part!r}")
-        chain, start, end = match.groups()
-        chain = {"X": "A", "Y": "B"}.get(chain, chain)
-        end = end or start
-        if int(start) > int(end):
-            raise ValueError("contig fragment range is reversed")
-        chains.append(chain)
-        selectors.append(f"{chain}{start}-{end}")
-    if chains[0] == chains[1]:
-        raise ValueError("contig requires two different protein chains")
-    length = _LENGTH.fullmatch(parts[1].strip())
-    if length is None:
-        raise ValueError("contig linker must be a positive length or min-max range")
-    low = int(length.group(1))
-    high = int(length.group(2) or length.group(1))
-    if low > high:
-        raise ValueError("contig linker range is reversed")
+    fragments = []
+    for part in parts[::2]:
+        chain, start, end = parse_fragment(part)
+        fragments.append((_CHAIN_ALIASES.get(chain, chain), start, end))
+    crossing = validate_interface_fragments(fragments)
+    selectors = [f"{chain}{start}-{end}" for chain, start, end in fragments]
     for key in (
         "generation",
         "constraints",
@@ -70,11 +97,12 @@ def expand_interface_contig(value: object) -> object:
     result["generation"] = [
         {
             "kind": "between",
-            "from_selector": selectors[0],
-            "to_selector": selectors[1],
-            "orbit_offset": "nearest_adjacent",
-            "length": {"minimum": low, "maximum": high},
+            "from_selector": selectors[i],
+            "to_selector": selectors[i + 1],
+            "orbit_offset": "nearest_adjacent" if i == crossing else 0,
+            "length": _linker_length(token),
         }
+        for i, token in enumerate(parts[1::2])
     ]
     result["constraints"] = [
         {

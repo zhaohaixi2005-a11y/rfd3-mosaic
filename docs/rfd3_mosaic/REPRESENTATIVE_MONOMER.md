@@ -22,8 +22,8 @@ final-block pruning.
 
 ## Where the options apply
 
-- [Cyclic random starts](HOYEUNG_CONTIG_INPUT.md) use the two-fragment
-  contig shortcut for n ≥ 3. Select the backend in the template before
+- [Cyclic random starts](HOYEUNG_CONTIG_INPUT.md) support one or more fixed
+  ranges per side for n ≥ 3. Select the backend in the template before
   preparation.
 - [Experimental Dn starts](EXPERIMENTAL_DIHEDRAL.md) support both paths
   with explicit connections. The two cyclic components can remain disconnected.

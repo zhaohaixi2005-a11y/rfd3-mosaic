@@ -4,7 +4,7 @@ Updated 28 December 2026 · Research preview
 
 | Goal | Entry point | Scope |
 | --- | --- | --- |
-| Explore random cyclic placements | [Cn contig guide](HOYEUNG_CONTIG_INPUT.md) | Two fragments, one connecting segment, n ≥ 3. |
+| Explore random cyclic placements | [Cn contig guide](HOYEUNG_CONTIG_INPUT.md) | Two chains with one or more fixed ranges per side, n ≥ 3. |
 | Use a declared placement or a central motif | [Quick start](QUICKSTART.md) | A task shares one starting pose across its diffusion samples. |
 | Explore dihedral placements | [Dn pilot](EXPERIMENTAL_DIHEDRAL.md) | Experimental. Requires explicit connections and a height. The two cyclic components may remain disconnected. |
 | Describe additional components or connections | [Explicit workflow](WORKFLOW_GUIDE.md) | The input declares the assembly and constraints. Support depends on the chosen combination. |

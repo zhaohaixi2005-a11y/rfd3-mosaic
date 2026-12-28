@@ -336,14 +336,14 @@ def _ordered_fragment_paths(links) -> tuple[tuple[str, ...], ...]:
     for link in links:
         if link.chain_break:
             raise NotImplementedError(
-                "Compact mixed-entity execution requires continuous " "scaffold paths"
+                "Ordered fragment paths require continuous scaffold links"
             )
         left = link.from_fragment_instance_id
         right = link.to_fragment_instance_id
         nodes.update((left, right))
         if left in outgoing or right in incoming:
             raise NotImplementedError(
-                "Compact mixed-entity execution requires nonbranching paths"
+                "Ordered fragment paths require nonbranching scaffold links"
             )
         outgoing[left] = right
         incoming[right] = left
@@ -361,10 +361,33 @@ def _ordered_fragment_paths(links) -> tuple[tuple[str, ...], ...]:
             cursor = outgoing[cursor]
         paths.append(tuple(path))
     if visited != nodes:
-        raise NotImplementedError(
-            "Compact mixed-entity execution cannot encode cyclic scaffold " "paths"
-        )
+        raise NotImplementedError("Ordered fragment paths cannot encode a closed cycle")
     return tuple(paths)
+
+
+def _representative_path_links(
+    links: list[ScaffoldLinkInstance],
+) -> list[ScaffoldLinkInstance]:
+    """Start each native ASU path at copy zero and follow physical endpoints.
+
+    For B(0) -> A1(k) -> A2(k), the second link must start at A1(k).
+    Selecting copy zero per link instead would add A1 twice and break the chain.
+    """
+    paths = _ordered_fragment_paths(links)
+    outgoing = {link.from_fragment_instance_id: link for link in links}
+    selected = [
+        outgoing[fragment]
+        for path in paths
+        if outgoing[path[0]].copy_index == 0
+        for fragment in path[:-1]
+    ]
+    expected = {link.source_id for link in links}
+    if (
+        len(selected) != len(expected)
+        or {link.source_id for link in selected} != expected
+    ):
+        raise ValueError("Each ASU scaffold link must be represented exactly once")
+    return selected
 
 
 def _write_compact_mixed_standalone_artifacts(
@@ -2352,30 +2375,29 @@ def compile_assembly_rfd3_input(
     )
     compact_paths: tuple[tuple[str, ...], ...] | None = None
 
-    link_by_id = {
-        link.id: link
-        for link in instances.scaffold_links.values()
-        if (
-            (preexpanded_runtime_layout and not compact_mixed_runtime)
-            or link.copy_index == 0
-        )
-    }
+    link_by_id = dict(instances.scaffold_links)
     for segment in instances.generated_segments.values():
-        if isinstance(segment, ScaffoldLinkInstance) and (
-            (preexpanded_runtime_layout and not compact_mixed_runtime)
-            or segment.copy_index == 0
-        ):
+        if isinstance(segment, ScaffoldLinkInstance):
             link_by_id.setdefault(segment.id, segment)
-    orbit_links = list(link_by_id.values())
+    all_copies = preexpanded_runtime_layout and not compact_mixed_runtime
+    orbit_links = [
+        link for link in link_by_id.values() if all_copies or link.copy_index == 0
+    ]
     terminal_extensions = [
         segment
         for segment in instances.generated_segments.values()
         if isinstance(segment, TerminalExtensionInstance)
-        and (
-            (preexpanded_runtime_layout and not compact_mixed_runtime)
-            or segment.copy_index == 0
-        )
+        and (all_copies or segment.copy_index == 0)
     ]
+    if (
+        len(orbit_links) > 1
+        and not terminal_extensions
+        and not any(link.chain_break for link in orbit_links)
+        and any(link.target_copy_index != 0 for link in orbit_links)
+        and len(generated_orbit_ids) == 1
+        and spec.symmetry.orbits[next(iter(generated_orbit_ids))].finite_action is None
+    ):
+        orbit_links = _representative_path_links(list(link_by_id.values()))
     if not orbit_links and not terminal_extensions:
         raise ValueError(
             "The native RFD3 adapter requires at least one copy-zero "

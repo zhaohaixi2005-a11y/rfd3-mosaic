@@ -47,9 +47,10 @@ location if the original path is no longer available.
 
 **A selector or contig is rejected.** Check both chain identifiers and
 residue numbers against the supplied structure. In the
-[two-fragment shorthand](HOYEUNG_CONTIG_INPUT.md), `X` maps to A and `Y`
-maps to B. Use a single contig string. Omit explicit `generation` and
-`constraints` sections when using that shorthand.
+[Cn shorthand](HOYEUNG_CONTIG_INPUT.md), `X` maps to A and `Y` maps to B.
+Use one string, change chains exactly once and keep ranges on each side
+non-overlapping. Give a positive linker length or range between every pair
+of consecutive fragments. Omit explicit `generation` and `constraints`.
 
 **The output directory already exists.** Choose a new `--output-dir`.
 The random initializer creates the directory itself. Keep the previous

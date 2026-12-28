@@ -9,6 +9,7 @@ from unittest.mock import patch
 import yaml
 from pydantic import ValidationError
 
+from rfd3_mosaic.assembly_compiler import compile_experiment_assembly
 from rfd3_mosaic.cli import main
 from rfd3_mosaic.compile import expand_symmetry_instances
 from rfd3_mosaic.design_compiler import lower_user_design
@@ -269,6 +270,18 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
             self.assertEqual(len(orbit.transform_ids), 2)
             self.assertEqual(len(orbit.group_instance_ids), 2)
 
+        # The quotient adapter cannot yet continue a split side on the
+        # target copy of a bridge, even when the seed stabilizer is valid.
+        payload = intent.model_dump(mode="json")
+        payload["interface_seeds"]["supplied_interface"]["selectors"] = {
+            "A": "A1,A2",
+            "B": "B1,B2",
+        }
+        with self.assertRaisesRegex(NotImplementedError, "full Cn orbit"):
+            enumerate_simple_design_candidates(
+                SimpleCageIntentSpec.model_validate(payload)
+            )
+
     def test_multi_participant_interface_fails_closed(self) -> None:
         intent = SimpleCageIntentSpec.model_validate(
             {
@@ -300,16 +313,9 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
             message,
         )
 
-    def test_single_three_participant_interface_rebuilds_declared_paths(
-        self,
-    ) -> None:
+    def _write_split_participants(self, chain_offsets) -> None:
         lines = []
         serial = 1
-        chain_offsets = {
-            "A": (0.0, 0.0),
-            "B": (3.2, 0.0),
-            "C": (1.6, 2.7),
-        }
         for chain, (x_offset, y_offset) in chain_offsets.items():
             for residue, z_offset in ((1, 0.0), (2, 1.5), (10, 10.0), (11, 11.5)):
                 for atom_name, atom_offset in (
@@ -332,6 +338,83 @@ class SimpleIntentResolverTestCase(unittest.TestCase):
         self.structure.write_text(
             "".join(lines) + "END\n",
             encoding="utf-8",
+        )
+
+    def test_split_binary_interface_replays_both_directions_and_offsets(self) -> None:
+        self._write_split_participants({"A": (30.0, 0.0), "B": (33.2, 0.0)})
+        payload = self._intent().model_dump(mode="json")
+        payload["interface_seeds"]["supplied_interface"]["selectors"] = {
+            "A": "A10-11,A1-2",
+            "B": "B/1-2/*,B/10-11/*",
+        }
+        intent = SimpleCageIntentSpec.model_validate(payload)
+        candidates = enumerate_simple_design_candidates(intent)
+        self.assertEqual(len(candidates), 4)
+        for candidate in candidates:
+            design = candidate.design
+            self.assertEqual(len(design.components), 1)
+            self.assertEqual(
+                next(iter(design.components.values())).geometry, "joint_rigid"
+            )
+            self.assertEqual(
+                {port.selectors for port in design.ports.values()},
+                {("A/1-2/*", "A/10-11/*"), ("B/1-2/*", "B/10-11/*")},
+            )
+            first, second, bridge = design.connections
+            self.assertEqual(first.copy_relation.orbit_offset, 0)
+            self.assertEqual(second.copy_relation.orbit_offset, 0)
+            for link in design.connections:
+                self.assertEqual(link.length, intent.generation.length)
+            source, target = candidate.connection_order
+            self.assertEqual(bridge.from_endpoint.selector, f"{source}/10-11/*")
+            self.assertEqual(bridge.to_endpoint.selector, f"{target}/1-2/*")
+            self.assertEqual(
+                bridge.copy_relation.orbit_offset, candidate.connection_orbit_offset
+            )
+
+        result = resolve_simple_intent(intent, self.root / "resolved")
+        self.assertEqual(result["resolver"], "rfd3_mosaic.simple_binary_cn_ring_v1")
+        self.assertEqual(result["selected_count"], 4, result["ranking"])
+        for row in result["ranking"]:
+            self.assertTrue(row["replay_validated"])
+            assembly = compile_experiment_assembly(
+                {
+                    "kind": "user_design",
+                    "config": row["resolved_design"],
+                    "example_id": row["candidate_id"],
+                },
+                self.root / row["candidate_id"],
+                project_directory=self.root,
+                experiment_name=row["candidate_id"],
+            )
+            example = json.loads(assembly.input_path.read_text())[assembly.example_id]
+            self.assertEqual(example["extra"]["asu_polymer_chain_count"], 1)
+            self.assertEqual(len(example["select_fixed_atoms"]), 4)
+            self.assertEqual(len(example["extra"]["motif_constraint_groups"]), 3)
+
+    def test_binary_interface_supports_one_split_side_and_rejects_overlap(self) -> None:
+        payload = self._intent().model_dump(mode="json")
+        selectors = payload["interface_seeds"]["supplied_interface"]["selectors"]
+        selectors["A"] = "A1-2,A10-11"
+        candidates = enumerate_simple_design_candidates(
+            SimpleCageIntentSpec.model_validate(payload)
+        )
+        for candidate in candidates:
+            self.assertEqual(len(candidate.design.connections), 2)
+            self.assertEqual(
+                candidate.design.connections[0].copy_relation.orbit_offset, 0
+            )
+        selectors["A"] = "A1-3,A3-4"
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            enumerate_simple_design_candidates(
+                SimpleCageIntentSpec.model_validate(payload)
+            )
+
+    def test_single_three_participant_interface_rebuilds_declared_paths(
+        self,
+    ) -> None:
+        self._write_split_participants(
+            {"A": (0.0, 0.0), "B": (3.2, 0.0), "C": (1.6, 2.7)}
         )
         intent = SimpleCageIntentSpec.model_validate(
             {

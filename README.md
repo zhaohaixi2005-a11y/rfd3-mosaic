@@ -3,7 +3,7 @@
 RFD3-Mosaic extends RFdiffusion3 to generate symmetric protein backbones
 around a supplied interface. It supports cyclic assemblies and experimental
 dihedral assemblies. The input specifies the interface fragments, symmetry
-and linker length. Initial placements may be supplied or sampled.
+and linker lengths. Initial placements may be supplied or sampled.
 
 This is a **research preview**. Full-copy C3 with rigid drag is the recommended
 starting workflow; Pruned is retained for controlled comparisons. CPU preparation
@@ -77,13 +77,16 @@ input path resolved.
 
 | Input | Configuration |
 | --- | --- |
-| A two-fragment interface and random cyclic poses | Copy the [Cn template](examples/rfd3_mosaic/hoyeung_contig_cn.yaml). Set `input`, `symmetry` and `contig`. The [contig guide](docs/rfd3_mosaic/HOYEUNG_CONTIG_INPUT.md) covers residue IDs and chain order for Cn with n ≥ 3. |
+| A two-chain interface and random cyclic poses | Copy the [Cn template](examples/rfd3_mosaic/hoyeung_contig_cn.yaml). Set `input`, `symmetry` and `contig`. The [contig guide](docs/rfd3_mosaic/HOYEUNG_CONTIG_INPUT.md) covers residue IDs and chain order for Cn with n ≥ 3. |
 | A dihedral assembly | Use the [experimental Dn guide](docs/rfd3_mosaic/EXPERIMENTAL_DIHEDRAL.md) and explicit fragment connections. D2 and D3 have four and six chains. Check whether the two cyclic components contact each other. |
 | An existing placement or a single motif | Follow [init → run → report](docs/rfd3_mosaic/QUICKSTART.md). Direct runs keep the task's own settings. |
 
 In the C₃ example, `Y211-241/70-100/X165-194` specifies chain B residues
 211–241, a generated linker of 70–100 residues, then chain A residues
 165–194 from a neighboring copy. The template uses Y for B and X for A.
+For a [discontinuous motif](examples/rfd3_mosaic/discontinuous_contig_cn.yaml),
+list the fixed ranges on each side in sequence order and specify a linker
+between each successive pair.
 
 ## Configure sampling
 

@@ -154,6 +154,7 @@ packages = [
 # Include only maintained examples. Local runs may share their parent directory.
 "examples/rfd3_mosaic/README.md" = "rfd3_mosaic/resources/examples/rfd3_mosaic/README.md"
 "examples/rfd3_mosaic/default_c3_drag.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/default_c3_drag.yaml"
+"examples/rfd3_mosaic/discontinuous_contig_cn.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/discontinuous_contig_cn.yaml"
 "examples/rfd3_mosaic/experimental_dihedral_decoder_drag.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/experimental_dihedral_decoder_drag.yaml"
 "examples/rfd3_mosaic/experimental_dihedral_seed.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/experimental_dihedral_seed.yaml"
 "examples/rfd3_mosaic/hoyeung_contig_cn.yaml" = "rfd3_mosaic/resources/examples/rfd3_mosaic/hoyeung_contig_cn.yaml"

@@ -183,16 +183,13 @@ def _validate_seed_contract(interface_id: str, seed) -> None:
             "Ordinary supplied interfaces must preserve their complete "
             "natural geometry"
         )
-    # Multi-range selectors are handled by the mixed-component incidence
-    # frontend when one supplied interface joins oligomeric building blocks.
-    # The historical single-fragment path-cover frontends retain their
-    # stricter one-range-per-side contract below.
 
 
 def _requires_mixed_component_incidence(seed) -> bool:
+    """Only distinct source chains imply multiple protomers on one side."""
     return len(seed.participants) == 2 and any(
-        len(parse_public_selector(seed.selectors[participant])) > 1
-        for participant in seed.participants
+        len({segment.chain_id for segment in parse_public_selector(selector)}) > 1
+        for selector in seed.selectors.values()
     )
 
 
@@ -517,9 +514,7 @@ def _enumerate_mixed_component_interface_candidates(
 def _supported_seed(intent: SimpleCageIntentSpec):
     if len(intent.interface_seeds) != 1:
         raise ValueError("Expected exactly one supplied interface seed")
-    interface_id, seed = next(iter(intent.interface_seeds.items()))
-    _validate_seed_contract(interface_id, seed)
-    return interface_id, seed
+    return _supported_interface_seeds(intent)[0]
 
 
 def _supported_interface_seeds(
@@ -1146,6 +1141,26 @@ def _ordered_fragment_selectors(selector: str) -> tuple[str, ...]:
             "polymer chain"
         )
     return tuple(segment.assembly_expression for segment in segments)
+
+
+def _internal_fragment_connections(
+    interface_id: str,
+    side_index: int,
+    fragments: tuple[str, ...],
+    intent: SimpleCageIntentSpec,
+) -> list[dict[str, Any]]:
+    """Join successive fixed ranges on a single participant in the same copy."""
+    component = f"seed__{interface_id}"
+    return [
+        {
+            "id": f"internal__{interface_id}__side_{side_index:02d}__link_{index:02d}",
+            "from": {"component": component, "selector": left, "terminus": "c"},
+            "to": {"component": component, "selector": right, "terminus": "n"},
+            "length": intent.generation.length,
+            "copy_relation": {"orbit_offset": 0},
+        }
+        for index, (left, right) in enumerate(zip(fragments, fragments[1:]), start=1)
+    ]
 
 
 def _contact_spanning_tree(
@@ -1862,31 +1877,11 @@ def _enumerate_multi_seed_candidates(
                 "component": component_id,
                 "selectors": list(fragments),
             }
-            for fragment_index, (left, right) in enumerate(
-                zip(fragments, fragments[1:]),
-                start=1,
-            ):
-                internal_connection_payloads.append(
-                    {
-                        "id": (
-                            f"internal__{interface_id}__side_"
-                            f"{side_index + 1:02d}__link_"
-                            f"{fragment_index:02d}"
-                        ),
-                        "from": {
-                            "component": component_id,
-                            "selector": left,
-                            "terminus": "c",
-                        },
-                        "to": {
-                            "component": component_id,
-                            "selector": right,
-                            "terminus": "n",
-                        },
-                        "length": intent.generation.length,
-                        "copy_relation": {"orbit_offset": 0},
-                    }
+            internal_connection_payloads.extend(
+                _internal_fragment_connections(
+                    interface_id, side_index + 1, fragments, intent
                 )
+            )
         participant_ports = dict(zip(seed.participants, interface_ports, strict=True))
         evidence = _validated_input_evidence(intent, interface_id, seed)
         tree = _contact_spanning_tree(
@@ -2313,7 +2308,31 @@ def enumerate_simple_design_candidates(
     symmetry_order = _resolver_symmetry_order(intent, symmetry_ids)
 
     left, right = seed.participants
-    selectors = seed.selectors
+    # Retain the original selector spelling for single-range designs.
+    fragments = {
+        participant: _ordered_fragment_selectors(selector)
+        if "," in selector
+        else (selector,)
+        for participant, selector in seed.selectors.items()
+    }
+    internal_connections = [
+        link
+        for index, participant in enumerate(seed.participants, start=1)
+        for link in _internal_fragment_connections(
+            interface_id, index, fragments[participant], intent
+        )
+    ]
+    if internal_connections:
+        # Continuation past the neighbour bridge requires full-orbit ASU paths.
+        symmetry_order = tuple(
+            symmetry_id
+            for symmetry_id in symmetry_order
+            if seed.use.accepts(symmetry_group_action_count(symmetry_id))
+        )
+        if not symmetry_order:
+            raise NotImplementedError(
+                "Discontinuous binary interface seeds require a full Cn orbit"
+            )
     directions = ((right, left), (left, right))
     candidates: list[SimpleDesignCandidate] = []
     for symmetry_id in symmetry_order:
@@ -2366,7 +2385,7 @@ def enumerate_simple_design_candidates(
                     ),
                     "components": {
                         component_id: {
-                            "selectors": [selectors[left], selectors[right]],
+                            "selectors": [*fragments[left], *fragments[right]],
                             "geometry": "joint_rigid",
                             "pose": _ordinary_component_pose(
                                 intent,
@@ -2377,11 +2396,11 @@ def enumerate_simple_design_candidates(
                     "ports": {
                         left_port: {
                             "component": component_id,
-                            "selectors": [selectors[left]],
+                            "selectors": fragments[left],
                         },
                         right_port: {
                             "component": component_id,
-                            "selectors": [selectors[right]],
+                            "selectors": fragments[right],
                         },
                     },
                     "interfaces": [
@@ -2401,22 +2420,23 @@ def enumerate_simple_design_candidates(
                         }
                     ],
                     "connections": [
+                        *internal_connections,
                         {
                             "id": "polymer_unit",
                             "from": {
                                 "component": component_id,
-                                "selector": selectors[from_participant],
+                                "selector": fragments[from_participant][-1],
                                 "terminus": "c",
                             },
                             "to": {
                                 "component": component_id,
-                                "selector": selectors[to_participant],
+                                "selector": fragments[to_participant][0],
                                 "terminus": "n",
                             },
                             "length": intent.generation.length,
                             "tie_group": "polymer_unit_length",
                             "copy_relation": {"orbit_offset": offset},
-                        }
+                        },
                     ],
                     "sampling": {
                         "timesteps": timesteps,

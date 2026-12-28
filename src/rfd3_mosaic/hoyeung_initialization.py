@@ -1,4 +1,4 @@
-"""Prepare two-fragment cyclic and experimental dihedral poses for Mosaic.
+"""Prepare two-sided cyclic and experimental dihedral poses for Mosaic.
 
 Based on the public Khmelinskaia-Lab/RFdiffusion_interfaceseed initializer
 (e429bab). See docs/rfd3_mosaic/HO_YEUNG_INITIALIZER_BSD_NOTICE.txt.
@@ -12,12 +12,17 @@ import math
 import random
 import re
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import yaml
 
 from rfd3_mosaic.sampling_defaults import apply_c3_drag_defaults
 from rfd3_mosaic.schema import UserDesignSpec, load_user_design
+from rfd3_mosaic.schema.hoyeung_contig import (
+    parse_fragment,
+    validate_interface_fragments,
+)
 from rfd3_mosaic.structure.pdb import read_structure_atoms
 from rfd3_mosaic.structure.selection import select_atoms
 
@@ -49,21 +54,10 @@ def read_lhd101(path: Path):
     return keys, np.array(xyz, dtype=np.float32)
 
 
-def _fragment(selector):
-    match = re.fullmatch(r"([A-Za-z]+)([1-9][0-9]*)(?:-([1-9][0-9]*))?", selector)
-    if match is None:
-        raise ValueError("Ho-Yeung preparation requires one contiguous range per chain")
-    chain, start, end = match.groups()
-    start, end = int(start), int(end or start)
-    if start > end:
-        raise ValueError("Reversed seed residue range")
-    return chain, start, end
-
-
 def read_interface_seed(path: Path, selectors):
-    """Read only the two selected fragments, using the compiler's atom parser."""
+    """Read the selected ranges on both sides, excluding intervening residues."""
     atoms = read_structure_atoms(path, mmcif_identifier_namespace="label")
-    selected_ids = set()
+    selected_ids: set[tuple[str, int, str]] = set()
     protein_residues = {
         "ALA",
         "ARG",
@@ -87,7 +81,7 @@ def read_interface_seed(path: Path, selectors):
         "VAL",
     }
     for selector in selectors:
-        chain, start, end = _fragment(selector)
+        chain, start, end = parse_fragment(selector)
         selected = select_atoms(atoms, f"{chain}/{start}-{end}/*")
         for number in range(start, end + 1):
             residue = [a for a in selected if a.residue_number == number]
@@ -107,9 +101,9 @@ def read_interface_seed(path: Path, selectors):
         selected_ids.update(
             (a.chain_id, a.residue_number, a.atom_name) for a in selected
         )
-    selected = [
+    selected = tuple(
         a for a in atoms if (a.chain_id, a.residue_number, a.atom_name) in selected_ids
-    ]
+    )
     keys = [(a.chain_id, a.residue_number, a.atom_name) for a in selected]
     if len(keys) != len(set(keys)):
         raise ValueError("Ambiguous duplicate seed atom identities")
@@ -204,6 +198,55 @@ def _draw_cyclic_geometry(
     }
 
 
+def _interface_path(segments, fixed):
+    """Order explicit links by connectivity, including unsorted expanded YAML."""
+    by_source = {link["from_selector"]: link for link in segments}
+    starts = set(by_source) - {link["to_selector"] for link in segments}
+    message = "Expected one open N-to-C path through every jointly fixed fragment"
+    if len(starts) != 1 or len(by_source) != len(segments):
+        raise ValueError(message)
+    selectors = [starts.pop()]
+    ordered = []
+    while selectors[-1] in by_source:
+        link = by_source.pop(selectors[-1])
+        ordered.append(link)
+        selectors.append(link["to_selector"])
+    if (
+        by_source
+        or len(set(selectors)) != len(selectors)
+        or set(selectors) != {c["selector"] for c in fixed}
+    ):
+        raise ValueError(message)
+    bridge = validate_interface_fragments([parse_fragment(s) for s in selectors])
+    for index, link in enumerate(ordered):
+        if index != bridge and link["orbit_offset"] != 0:
+            raise ValueError("Within-side linkers require orbit_offset=0")
+    return ordered, selectors, bridge
+
+
+def _linker_bounds(segments):
+    """Each tie group gets one draw from the intersection of its bounds."""
+    groups = []
+    bounds = {}
+    for index, segment in enumerate(segments):
+        group = segment.get("tie_group", index)
+        groups.append(group)
+        length = segment["length"]
+        if isinstance(length, int):
+            low = high = length
+        else:
+            low, high = length["minimum"], length["maximum"]
+        if len(segments) > 1 and low < 1:
+            raise ValueError("Discontinuous interface linkers require positive lengths")
+        if group in bounds:
+            low = max(low, bounds[group][0])
+            high = min(high, bounds[group][1])
+        if low > high:
+            raise ValueError(f"No common linker length for tie_group {group!r}")
+        bounds[group] = (low, high)
+    return groups, bounds
+
+
 def _scope(design: UserDesignSpec, *, dihedral=False):
     payload = design.model_dump(mode="json", exclude_none=True)
     segments = payload["generation"]
@@ -216,23 +259,22 @@ def _scope(design: UserDesignSpec, *, dihedral=False):
         is None
         or int(payload["symmetry"][1:]) < (2 if dihedral else 3)
         or payload.get("task") != "preserve_supplied_geometry"
-        or len(segments) != 1
-        or segments[0]["kind"] != "between"
-        or len(fixed) != 2
-        or {c["selector"] for c in fixed}
-        != {segments[0]["from_selector"], segments[0]["to_selector"]}
+        or not segments
+        or (dihedral and len(segments) != 1)
+        or any(link["kind"] != "between" for link in segments)
+        or len(fixed) != len(segments) + 1
         or not fixed[0].get("coupling_group")
-        or fixed[0]["coupling_group"] != fixed[1].get("coupling_group")
+        or any(c.get("coupling_group") != fixed[0]["coupling_group"] for c in fixed)
     ):
         raise ValueError(
             "Expected "
-            + ("Dn (n >= 2)" if dihedral else "Cn (n >= 3)")
-            + ", two jointly fixed protein fragments and one directed linker"
+            + (
+                "Dn (n >= 2), two jointly fixed protein fragments and one directed linker"
+                if dihedral
+                else "Cn (n >= 3), one jointly fixed two-sided interface and a single linker path"
+            )
         )
-    source = _fragment(segments[0]["from_selector"])
-    target = _fragment(segments[0]["to_selector"])
-    if source[0] == target[0]:
-        raise ValueError("Interface fragments must belong to different chains")
+    payload["generation"], selectors, bridge = _interface_path(segments, fixed)
     if design.components or design.finite_orbit_action or design.conditioning.ligands:
         raise ValueError("Ho-Yeung preparation supports one pure-protein seed orbit")
     sampling = payload["sampling"]
@@ -276,12 +318,7 @@ def _scope(design: UserDesignSpec, *, dihedral=False):
         raise ValueError(
             "Multi-seed pose and complete scaffold modes are not supported here"
         )
-    length = segments[0]["length"]
-    if type(length) is int:
-        length = {"minimum": length, "maximum": length}
-    if type(length["minimum"]) is not int or type(length["maximum"]) is not int:
-        raise ValueError("Expected integer linker length bounds")
-    return payload, length["minimum"], length["maximum"]
+    return payload, selectors, bridge
 
 
 def prepare_hoyeung_poses(config: Path, output: Path, *, count: int, seed: int):
@@ -373,12 +410,14 @@ def _prepare_poses(
     if not 1 <= count <= 4096 or seed < 0:
         raise ValueError("Require 1 <= count <= 4096 and seed >= 0")
     design = load_user_design(config)
-    template, minimum, maximum = _scope(design, dihedral=dihedral)
-    segment = template["generation"][0]
-    selectors = (segment["from_selector"], segment["to_selector"])
+    template, selectors, bridge = _scope(design, dihedral=dihedral)
+    groups, bounds = _linker_bounds(template["generation"])
+    bridge_group = groups[bridge]
+    minimum, maximum = bounds[bridge_group]
     key_xyz = read_interface_seed(design.input, selectors)
     order = int(template["symmetry"][1:])
-    from_chain, to_chain = (_fragment(s)[0] for s in selectors)
+    source, target = selectors[bridge : bridge + 2]
+    from_chain, to_chain = parse_fragment(source)[0], parse_fragment(target)[0]
     output = output.expanduser().resolve()
     output.mkdir(parents=True, exist_ok=False)
     suffix = "".join(design.input.suffixes).lower()
@@ -397,11 +436,11 @@ def _prepare_poses(
         else "hoyeung_lhd101_c3"
         if input_sha in LHD101_INPUTS
         and order == 3
-        and selectors == ("B211-241", "A165-194")
+        and selectors == ["B211-241", "A165-194"]
         else "hoyeung_interface_cn",
         "symmetry": template["symmetry"],
-        "from_selector": selectors[0],
-        "to_selector": selectors[1],
+        "from_selector": source,
+        "to_selector": target,
         "source_commit": AUTHOR_COMMIT,
         "source_input_sha256": input_sha,
         "template_sha256": digest(config),
@@ -414,6 +453,8 @@ def _prepare_poses(
         "atom_order": key_xyz[0],
         "attempts": [],
     }
+    if len(selectors) > 2:
+        plan.update(fragment_selectors=selectors, bridge_index=bridge)
     if dihedral:
         plan.update(
             mode="experimental_dihedral_cyclic_subgroup",
@@ -427,12 +468,13 @@ def _prepare_poses(
     with (output / "attempts.jsonl").open("x") as ledger:
         for idx in range(count):
             draw_seed = seed + idx
-            row = {"index": idx, "pose_seed": draw_seed}
+            row: dict[str, Any] = {"index": idx, "pose_seed": draw_seed}
             try:
                 draw = draw_dihedral_geometry if dihedral else draw_geometry
+                rng = random.Random(draw_seed)
                 trial = draw(
                     key_xyz,
-                    random.Random(draw_seed),
+                    rng,
                     minimum,
                     maximum,
                     order=order,
@@ -443,11 +485,17 @@ def _prepare_poses(
                 xyz = trial.pop("coordinates")
                 row.update(trial)
                 data = json.loads(json.dumps(template))
-                length = trial["linker_length"]
-                data["generation"][0].update(
-                    orbit_offset=trial["orbit_offset"],
-                    length={"minimum": length, "maximum": length},
-                )
+                # Keep the historical bridge draw first. Only that link crosses
+                # between adjacent copies. Freeze all lengths for exact replay.
+                lengths = {bridge_group: trial["linker_length"]}
+                for link, group in zip(data["generation"], groups, strict=True):
+                    if group not in lengths:
+                        lengths[group] = rng.randint(*bounds[group])
+                    length = lengths[group]
+                    link["length"] = {"minimum": length, "maximum": length}
+                data["generation"][bridge]["orbit_offset"] = trial["orbit_offset"]
+                if len(groups) > 1:
+                    row["linker_lengths"] = [lengths[g] for g in groups]
                 data["sampling"].update(
                     initial_pose=trial["initial_pose"],
                     designs=1,

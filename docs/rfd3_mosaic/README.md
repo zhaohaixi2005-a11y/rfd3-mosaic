@@ -9,7 +9,7 @@ available YAML files and their command-line identifiers.
 
 | Task | Documentation |
 | --- | --- |
-| Two-fragment interface input | [Random Cn starts](HOYEUNG_CONTIG_INPUT.md) |
+| Two-chain interfaces with continuous or discontinuous motifs | [Random Cn starts](HOYEUNG_CONTIG_INPUT.md) |
 | Supplied pose or central motif | [Quick start](QUICKSTART.md) |
 | Dihedral assemblies (D2 and D3) | [Experimental Dn starts and connectivity limits](EXPERIMENTAL_DIHEDRAL.md) |
 | Inference backends | [Padded BF16 and C3 defaults](PADDED_INFERENCE.md) · [Inference options](REPRESENTATIVE_MONOMER.md) · [C₃ diagrams](../../README.md#how-mosaic-works) |

@@ -2322,9 +2322,10 @@ def main(argv: Sequence[str] | None = None) -> None:
             print(json.dumps(payload, indent=2, sort_keys=True))
         elif arguments.copy is not None:
             print(f"Copied {arguments.copy} example to {path}")
-            if arguments.copy == "random-cn" or arguments.copy.startswith(
-                "experimental-dn"
-            ):
+            if arguments.copy in {
+                "random-cn",
+                "discontinuous-cn",
+            } or arguments.copy.startswith("experimental-dn"):
                 print(
                     "Next, prepare starting poses. See rfd3-mosaic prepare-poses --help."
                 )
